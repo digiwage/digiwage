@@ -56,12 +56,21 @@ struct Params {
     int height_start_ZC_SerialRangeCheck;
     int height_start_ZC_SerialsV2;
     int height_RHF;
+    // Stake hardening soft fork. From this height:
+    //  - every non-marker coinstake output that is not the trailing free
+    //    output must pay back to the cold-stake script being spent, whatever
+    //    the number of inputs (removes the legacy vin.size() > 3 gate);
+    //  - the outputs paying a cold-stake script must carry at least the value
+    //    of the inputs spent from that script (the owner's principal);
+    //  - a block's nBits must equal GetNextWorkRequired().
+    int height_start_StakeHardening;
 
     int64_t TargetTimespan(const bool fV2 = true) const { return fV2 ? nTargetTimespanV2 : nTargetTimespan; }
     uint256 ProofOfStakeLimit(const bool fV2) const { return fV2 ? posLimitV2 : posLimitV1; }
     bool MoneyRange(const CAmount& nValue) const { return (nValue >= 0 && nValue <= nMaxMoneyOut); }
     bool IsMessSigV2(const int nHeight) const { return nHeight >= height_start_MessSignaturesV2; }
     bool IsPastRHFBlock(const int nHeight) const {return nHeight >= height_RHF; }
+    bool IsStakeHardening(const int nHeight) const { return nHeight >= height_start_StakeHardening; }
     bool IsTimeProtocolV2(const int nHeight) const { return nHeight >= height_start_TimeProtoV2; }
     bool IsStakeModifierV2(const int nHeight) const { return nHeight >= height_start_StakeModifierV2; }
 

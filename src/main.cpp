@@ -2266,10 +2266,17 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                 nFees += view.GetValueIn(tx) - tx.GetValueOut();
             nValueIn += view.GetValueIn(tx);
 
+            const bool fStakeHardening = consensus.IsStakeHardening(pindex->nHeight);
+            if (fStakeHardening && tx.IsCoinStake() && !CheckColdStakePrincipal(tx, view))
+                return state.DoS(100, error("ConnectBlock() : coinstake moves cold-stake principal away from the owner"),
+                    REJECT_INVALID, "bad-cs-coldstake-principal");
+
             std::vector<CScriptCheck> vChecks;
             unsigned int flags = SCRIPT_VERIFY_P2SH | SCRIPT_VERIFY_DERSIG;
             if (fCLTVIsActivated)
                 flags |= SCRIPT_VERIFY_CHECKLOCKTIMEVERIFY;
+            if (fStakeHardening)
+                flags |= SCRIPT_VERIFY_COLDSTAKE_STRICT;
 
             if (!CheckInputs(tx, state, view, fScriptChecks, flags, false, nScriptCheckThreads ? &vChecks : NULL))
                 return false;
@@ -3245,6 +3252,36 @@ bool CheckBlockHeader(const CBlockHeader& block, CValidationState& state, bool f
     return true; //gdiscord
 } 
 
+/**
+ * Stake hardening: a coinstake that spends cold-stake (P2CS) outputs must pay
+ * each spent P2CS script at least the total value it spent from that script,
+ * so the staker can never redirect the owner's principal, whichever output it
+ * tries to use (including the trailing free output). Inputs must be unspent in
+ * `view` (call before UpdateCoins).
+ */
+bool CheckColdStakePrincipal(const CTransaction& tx, const CCoinsViewCache& view)
+{
+    std::map<CScript, std::pair<CAmount, CAmount> > totals; // script -> (in, out)
+    for (const CTxIn& in : tx.vin) {
+        const CTxOut& prev = view.GetOutputFor(in);
+        if (prev.scriptPubKey.IsPayToColdStaking())
+            totals[prev.scriptPubKey].first += prev.nValue;
+    }
+    if (totals.empty())
+        return true;
+    for (const CTxOut& out : tx.vout) {
+        std::map<CScript, std::pair<CAmount, CAmount> >::iterator it = totals.find(out.scriptPubKey);
+        if (it != totals.end())
+            it->second.second += out.nValue;
+    }
+    for (std::map<CScript, std::pair<CAmount, CAmount> >::const_iterator it = totals.begin(); it != totals.end(); ++it) {
+        if (it->second.second < it->second.first)
+            return error("%s: cold-stake outputs pay %s back to the owner script, less than the %s spent from it",
+                         __func__, FormatMoney(it->second.second), FormatMoney(it->second.first));
+    }
+    return true;
+}
+
 bool CheckColdStakeFreeOutput(const CTransaction& tx, const int nHeight)
 {
     if (!tx.HasP2CSOutputs())
@@ -3517,6 +3554,14 @@ bool ContextualCheckBlockHeader(const CBlockHeader& block, CValidationState& sta
         std::string stringErr = strprintf("rejected block version %d at height %d", block.nVersion, nHeight);
         return state.Invalid(error("%s : %s", __func__, stringErr), REJECT_OBSOLETE, stringErr);
     }
+
+    // Stake hardening: the header must commit to the required difficulty.
+    // Before this height nBits was never checked, so a staker could pick an
+    // arbitrarily easy kernel target.
+    if (consensus.IsStakeHardening(nHeight) && block.nBits != GetNextWorkRequired(pindexPrev, &block))
+        return state.DoS(100, error("%s : incorrect difficulty nBits=%08x, expected %08x at height %d", __func__,
+                                    block.nBits, GetNextWorkRequired(pindexPrev, &block), nHeight),
+                         REJECT_INVALID, "bad-diffbits");
 
     return true;
 }

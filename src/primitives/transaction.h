@@ -280,7 +280,9 @@ public:
     }
 
     bool IsCoinStake() const;
-    bool CheckColdStake(const CScript& script) const;
+    // fStrict: check every output between vout[1] and the trailing free
+    // output (stake hardening); otherwise keep the legacy vin.size() > 3 gate.
+    bool CheckColdStake(const CScript& script, bool fStrict) const;
     bool HasP2CSOutputs() const;
 
     friend bool operator==(const CTransaction& a, const CTransaction& b)

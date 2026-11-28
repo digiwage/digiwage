@@ -186,7 +186,7 @@ bool CTransaction::IsCoinStake() const
     return (vout.size() >= 2 && vout[0].IsEmpty());
 }
 
-bool CTransaction::CheckColdStake(const CScript& script) const
+bool CTransaction::CheckColdStake(const CScript& script, bool fStrict) const
 {
 
     // tx is a coinstake tx
@@ -203,7 +203,10 @@ bool CTransaction::CheckColdStake(const CScript& script) const
     // all outputs except first (coinstake marker) and last (masternode payout)
     // have the same pubKeyScript and it matches the script we are spending
     if (vout[1].scriptPubKey != script) return false;
-    if (vin.size() > 3) {
+    // Legacy rule: the loop below only ran with more than three inputs, which
+    // left outputs 2..n-2 unchecked for every real coinstake (one input).
+    // Kept as-is before the stake-hardening height so history validates.
+    if (fStrict || vin.size() > 3) {
         for (unsigned int i=2; i<vout.size()-1; i++)
             if (vout[i].scriptPubKey != script) return false;
     }

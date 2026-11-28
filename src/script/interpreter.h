@@ -81,7 +81,12 @@ enum
     // Verify CHECKLOCKTIMEVERIFY
     //
     // See BIP65 for details.
-    SCRIPT_VERIFY_CHECKLOCKTIMEVERIFY = (1U << 9)
+    SCRIPT_VERIFY_CHECKLOCKTIMEVERIFY = (1U << 9),
+
+    // OP_CHECKCOLDSTAKEVERIFY: require every coinstake output between vout[1]
+    // and the trailing free output to pay the cold-stake script, regardless of
+    // the number of inputs (stake hardening, see height_start_StakeHardening).
+    SCRIPT_VERIFY_COLDSTAKE_STRICT = (1U << 10)
 };
 
 uint256 SignatureHash(const CScript &scriptCode, const CTransaction& txTo, unsigned int nIn, int nHashType);
@@ -99,7 +104,7 @@ public:
          return false;
     }
 
-    virtual bool CheckColdStake(const CScript& script) const
+    virtual bool CheckColdStake(const CScript& script, bool fStrict) const
     {
          return false;
     }
@@ -120,8 +125,8 @@ public:
     TransactionSignatureChecker(const CTransaction* txToIn, unsigned int nInIn) : txTo(txToIn), nIn(nInIn) {}
     bool CheckSig(const std::vector<unsigned char>& scriptSig, const std::vector<unsigned char>& vchPubKey, const CScript& scriptCode) const override;
     bool CheckLockTime(const CScriptNum& nLockTime) const override;
-    bool CheckColdStake(const CScript& script) const override {
-        return txTo->CheckColdStake(script);
+    bool CheckColdStake(const CScript& script, bool fStrict) const override {
+        return txTo->CheckColdStake(script, fStrict);
     }
 };
 

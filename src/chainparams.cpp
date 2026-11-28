@@ -171,6 +171,9 @@ public:
 	/// height-based activations - // Actual figures noted after chain was fixed and moving.
         consensus.height_last_PoW = 1000;
         consensus.height_RHF = 1552000; //82e98476d3865d29dec0a9f75988413248856e774a3434a714a7f1e3b558ef81
+        // TODO(release): set the mainnet stake-hardening activation height
+        // before shipping. Must match digiwage_stake_hardening_height in v3.
+        consensus.height_start_StakeHardening = std::numeric_limits<int>::max();
         consensus.height_last_ZC_AccumCheckpoint = INT_MAX;
         consensus.height_start_BIP65 = consensus.height_RHF;  // 3367b6142ecf62e6526c4b01abd19a3783a9144c20b72311c3e97708b86791b0 - block v5 (default)
         consensus.height_start_MessSignaturesV2 = consensus.height_RHF;  // TimeProtocolV2, Blocks V7 and newMessageSignatures
@@ -274,6 +277,9 @@ public:
         // height based activations
         consensus.height_last_PoW = 200;
         consensus.height_RHF = 350;
+        // TODO(release): set the testnet stake-hardening activation height.
+        // Must match digiwage_stake_hardening_height in v3.
+        consensus.height_start_StakeHardening = std::numeric_limits<int>::max();
         consensus.height_last_ZC_AccumCheckpoint = INT_MAX;;
         consensus.height_start_BIP65 = consensus.height_RHF;
         consensus.height_start_MessSignaturesV2 = consensus.height_RHF;      // TimeProtocolV2, Blocks V7 and newMessageSignatures
@@ -325,6 +331,28 @@ public:
         base58Prefixes[EXT_SECRET_KEY] = boost::assign::list_of(0x04)(0x31)(0x99)(0xf4).convert_to_container<std::vector<unsigned char> >();
         // Testnet DIGIWAGE BIP44 coin type is '1' (All coin's testnet default)
         nExtCoinType = 1;
+    }
+
+    /**
+     * -testnet -paritynet: a private copy of testnet for local v2 -> v3
+     * migration testing. Consensus rules, genesis and address formats stay
+     * testnet's; network identity changes so it can never connect to the
+     * real testnet, and the spork key and stake-hardening height can be set
+     * locally. The v3 codebase has the same switch with identical defaults.
+     */
+    void ApplyParityNet()
+    {
+        pchMessageStart[0] = 0xd7;
+        pchMessageStart[1] = 0x3a;
+        pchMessageStart[2] = 0x91;
+        pchMessageStart[3] = 0x5c;
+        nDefaultPort = (int)GetArg("-parityport", 47003);
+        vSeeds.clear();
+        vFixedSeeds.clear();
+        // Defaults to the well-known regtest spork key (see CRegTestParams).
+        consensus.strSporkPubKey = GetArg("-paritysporkpubkey",
+            "043969b1b0e6f327de37f297a015d37e2235eaaeeb3933deecd8162c075cee0207b13537618bde640879606001a8136091c62ec272dd0133424a178704e6e75bb7");
+        consensus.height_start_StakeHardening = (int)GetArg("-parityhardeningheight", std::numeric_limits<int>::max());
     }
 
     const Checkpoints::CCheckpointData& Checkpoints() const
@@ -461,5 +489,10 @@ bool SelectParamsFromCommandLine()
         return false;
 
     SelectParams(network);
+    if (GetBoolArg("-paritynet", false)) {
+        if (network != CBaseChainParams::TESTNET)
+            throw std::runtime_error("-paritynet requires -testnet");
+        testNetParams.ApplyParityNet();
+    }
     return true;
 }
