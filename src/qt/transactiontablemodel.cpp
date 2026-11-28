@@ -29,6 +29,8 @@
 #include <QList>
 #include <QtConcurrent/QtConcurrent>
 #include <QFuture>
+#include <boost/bind/bind.hpp>
+using namespace boost::placeholders;
 
 #define SINGLE_THREAD_MAX_TXES_SIZE 4000
 

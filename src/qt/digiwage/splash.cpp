@@ -21,6 +21,8 @@
 #include <QDesktopWidget>
 
 #include <iostream>
+#include <boost/bind/bind.hpp>
+using namespace boost::placeholders;
 
 Splash::Splash(Qt::WindowFlags f, const NetworkStyle* networkStyle) :
     QWidget(0, f), ui(new Ui::Splash)

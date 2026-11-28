@@ -29,6 +29,9 @@
 
 #include "util.h"
 
+#include <boost/bind/bind.hpp>
+using namespace boost::placeholders;
+
 #define BASE_WINDOW_WIDTH 1200
 #define BASE_WINDOW_HEIGHT 740
 #define BASE_WINDOW_MIN_HEIGHT 620
