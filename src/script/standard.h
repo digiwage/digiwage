@@ -50,8 +50,11 @@ static const unsigned int STANDARD_SCRIPT_VERIFY_FLAGS = MANDATORY_SCRIPT_VERIFY
                                                          SCRIPT_VERIFY_STRICTENC |
                                                          SCRIPT_VERIFY_MINIMALDATA |
                                                          SCRIPT_VERIFY_NULLDUMMY |
-                                                         SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_NOPS |
-                                                         SCRIPT_VERIFY_COLDSTAKE_STRICT;
+                                                         SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_NOPS;
+// SCRIPT_VERIFY_COLDSTAKE_STRICT is deliberately NOT a standard flag:
+// CheckProofOfStake verifies the stake input with the standard flags in
+// consensus, so adding it here would activate the stake-hardening rule from
+// genesis. It is added by height in ConnectBlock and CheckProofOfStake.
 
 /** For convenience, standard but not mandatory verify flags. */
 static const unsigned int STANDARD_NOT_MANDATORY_VERIFY_FLAGS = STANDARD_SCRIPT_VERIFY_FLAGS & ~MANDATORY_SCRIPT_VERIFY_FLAGS;

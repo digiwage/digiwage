@@ -58,9 +58,11 @@ BOOST_AUTO_TEST_CASE(coldstake_interior_output_theft)
     BOOST_CHECK(Coinstake(1, honest).CheckColdStake(owner, true));
 }
 
-BOOST_AUTO_TEST_CASE(coldstake_strict_is_standard_not_mandatory)
+BOOST_AUTO_TEST_CASE(coldstake_strict_is_not_a_standard_flag)
 {
-    BOOST_CHECK(STANDARD_SCRIPT_VERIFY_FLAGS & SCRIPT_VERIFY_COLDSTAKE_STRICT);
+    // CheckProofOfStake verifies stake inputs with STANDARD_SCRIPT_VERIFY_FLAGS
+    // in consensus; the strict rule must only come in by height.
+    BOOST_CHECK(!(STANDARD_SCRIPT_VERIFY_FLAGS & SCRIPT_VERIFY_COLDSTAKE_STRICT));
     BOOST_CHECK(!(MANDATORY_SCRIPT_VERIFY_FLAGS & SCRIPT_VERIFY_COLDSTAKE_STRICT));
 }
 
