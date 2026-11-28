@@ -1843,11 +1843,17 @@ CAmount GetBlockSubsidy(int nHeight, const Consensus::Params& consensusParams)
         // The premine is therefore paid by block 1, not by genesis.
         if (nHeight == 0) return 120 * COIN; // Serialized genesis output.
         if (nHeight == 1) return 27179800 * COIN;
-        if (nHeight <= 86400) return 120 * COIN;
-        if (nHeight <= 259200) return 60 * COIN;
-        if (nHeight <= 432000) return 30 * COIN;
-        if (nHeight <= 604800) return 15 * COIN;
-        CAmount nSubsidy = 75 * COIN / 10;
+        // Legacy GetBlockValue tiers (identical on every DigiWage network).
+        CAmount nSubsidy;
+        if (nHeight <= 86400) nSubsidy = 120 * COIN;
+        else if (nHeight <= 259200) nSubsidy = 60 * COIN;
+        else if (nHeight <= 432000) nSubsidy = 30 * COIN;
+        else if (nHeight <= 604800) nSubsidy = 15 * COIN;
+        else nSubsidy = 75 * COIN / 10;
+        // Halving divides whichever tier applies. Mainnet starts halving at
+        // the contract fork (4,000,000), long past the last tier, so it halves
+        // the frozen 7.5 COIN; a test network that forks earlier halves its
+        // current tier, which keeps the mechanism live-testable.
         if (nHeight >= consensusParams.digiwage_halving_start_height) {
             int halvings = (nHeight - consensusParams.digiwage_halving_start_height)
                             / consensusParams.nSubsidyHalvingInterval;
