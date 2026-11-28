@@ -81,12 +81,25 @@ BOOST_AUTO_TEST_CASE(coldstake_interior_output_theft)
     BOOST_CHECK(!Check(mixed, owner, true));
 }
 
-BOOST_AUTO_TEST_CASE(coldstake_strict_flag_is_standard)
+BOOST_AUTO_TEST_CASE(coldstake_strict_flag_only_by_height)
 {
     // Wallet signing verifies against the standard flags, so a v3 wallet never
     // produces a coinstake the hardened consensus rule would reject.
-    BOOST_CHECK(STANDARD_SCRIPT_VERIFY_FLAGS & SCRIPT_VERIFY_COLDSTAKE_STRICT);
+    // Never a policy flag: the strict rule only comes in by height, through
+    // the block script flags and the legacy stake-input flags.
+    BOOST_CHECK(!(STANDARD_SCRIPT_VERIFY_FLAGS & SCRIPT_VERIFY_COLDSTAKE_STRICT));
     BOOST_CHECK(!(MANDATORY_SCRIPT_VERIFY_FLAGS & SCRIPT_VERIFY_COLDSTAKE_STRICT));
+    Consensus::Params p{};
+    p.BIP65Height = 350;
+    p.digiwage_stake_hardening_height = 1000;
+    // exactly v2's ConnectBlock flags: no WITNESS/TAPROOT, always DERSIG,
+    // CLTV from the block after BIP65Height
+    BOOST_CHECK_EQUAL(DigiwageLegacyBlockScriptFlags(350, p), (unsigned)(SCRIPT_VERIFY_P2SH | SCRIPT_VERIFY_DERSIG));
+    BOOST_CHECK_EQUAL(DigiwageLegacyBlockScriptFlags(351, p), (unsigned)(SCRIPT_VERIFY_P2SH | SCRIPT_VERIFY_DERSIG | SCRIPT_VERIFY_CHECKLOCKTIMEVERIFY));
+    BOOST_CHECK(DigiwageLegacyBlockScriptFlags(1000, p) & SCRIPT_VERIFY_COLDSTAKE_STRICT);
+    BOOST_CHECK(!(DigiwageLegacyBlockScriptFlags(999, p) & SCRIPT_VERIFY_COLDSTAKE_STRICT));
+    BOOST_CHECK(!(DigiwageLegacyStakeScriptFlags(999, p) & SCRIPT_VERIFY_COLDSTAKE_STRICT));
+    BOOST_CHECK(DigiwageLegacyStakeScriptFlags(1000, p) & SCRIPT_VERIFY_COLDSTAKE_STRICT);
 }
 
 BOOST_AUTO_TEST_CASE(mainnet_fork_parameters)
@@ -97,6 +110,8 @@ BOOST_AUTO_TEST_CASE(mainnet_fork_parameters)
     BOOST_CHECK_EQUAL(c.nOfflineStakeHeight, std::numeric_limits<int>::max());
     // Stake hardening is active at the latest from the fork.
     BOOST_CHECK(c.digiwage_stake_hardening_height <= c.digiwage_contract_height);
+    // SegWit/Taproot (Ordinals-capable) with the contract fork.
+    BOOST_CHECK_EQUAL(c.SegwitHeight, c.digiwage_contract_height);
     // Header signatures and the EVM forks at the contract height.
     BOOST_CHECK_EQUAL(c.nEnableHeaderSignatureHeight, c.digiwage_contract_height);
     BOOST_CHECK_EQUAL(c.nShanghaiHeight, c.digiwage_contract_height);
@@ -119,6 +134,8 @@ BOOST_AUTO_TEST_CASE(testnet_never_halves)
     const auto test = CChainParams::TestNet();
     const Consensus::Params& c = test->GetConsensus();
     BOOST_CHECK_EQUAL(c.digiwage_halving_start_height, std::numeric_limits<int>::max());
+    // Testnet must not inherit mainnet's SegWit height either.
+    BOOST_CHECK_EQUAL(c.SegwitHeight, std::numeric_limits<int>::max());
     BOOST_CHECK_EQUAL(GetBlockSubsidy(20000000, c), 75 * COIN / 10);
     BOOST_CHECK_EQUAL(GetBlockSubsidy(4000000 + 7 * 985500, c), 75 * COIN / 10);
     // Low heights keep the legacy tiers (testnet's fork is at 1000).
@@ -151,6 +168,7 @@ BOOST_AUTO_TEST_CASE(paritynet_is_isolated_copy_of_testnet)
     BOOST_CHECK_EQUAL(c.digiwage_contract_height, 500);
     BOOST_CHECK_EQUAL(c.nShanghaiHeight, 500);
     BOOST_CHECK_EQUAL(c.nEnableHeaderSignatureHeight, 500);
+    BOOST_CHECK_EQUAL(c.SegwitHeight, 500);
     BOOST_CHECK_EQUAL(c.digiwage_stake_hardening_height, 420);
     BOOST_CHECK_EQUAL(c.nOfflineStakeHeight, std::numeric_limits<int>::max());
     BOOST_CHECK(c.digiwage_cold_staking_allowed);

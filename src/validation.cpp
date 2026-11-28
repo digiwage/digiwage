@@ -2444,9 +2444,38 @@ public:
 
 static std::array<ThresholdConditionCache, VERSIONBITS_NUM_BITS> warningcache GUARDED_BY(cs_main);
 
+// The script flags the legacy (v2) codebase uses for every transaction in
+// ConnectBlock. Below the contract fork a DigiWage block must validate exactly
+// as v2 validates it, or mixed v2/v3 networks split: v3's default
+// P2SH|WITNESS|TAPROOT would reject v2-valid spends of witness-program-shaped
+// outputs (v2 has no segwit), and without DERSIG v3 would accept non-DER
+// signatures v2 rejects.
+unsigned int DigiwageLegacyBlockScriptFlags(int nHeight, const Consensus::Params& consensusparams)
+{
+    unsigned int flags = SCRIPT_VERIFY_P2SH | SCRIPT_VERIFY_DERSIG;
+    // v2: fCLTVIsActivated = pindex->pprev->nHeight >= height_start_BIP65
+    if (nHeight - 1 >= consensusparams.BIP65Height) flags |= SCRIPT_VERIFY_CHECKLOCKTIMEVERIFY;
+    if (nHeight >= consensusparams.digiwage_stake_hardening_height) flags |= SCRIPT_VERIFY_COLDSTAKE_STRICT;
+    return flags;
+}
+
+// v2's STANDARD_SCRIPT_VERIFY_FLAGS, which its CheckProofOfStake (AcceptBlock)
+// applies to the coinstake's first input in consensus.
+unsigned int DigiwageLegacyStakeScriptFlags(int nHeight, const Consensus::Params& consensusparams)
+{
+    unsigned int flags = SCRIPT_VERIFY_P2SH | SCRIPT_VERIFY_DERSIG | SCRIPT_VERIFY_STRICTENC |
+                         SCRIPT_VERIFY_MINIMALDATA | SCRIPT_VERIFY_NULLDUMMY |
+                         SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_NOPS;
+    if (nHeight >= consensusparams.digiwage_stake_hardening_height) flags |= SCRIPT_VERIFY_COLDSTAKE_STRICT;
+    return flags;
+}
+
 static unsigned int GetBlockScriptFlags(const CBlockIndex& block_index, const ChainstateManager& chainman)
 {
     const Consensus::Params& consensusparams = chainman.GetConsensus();
+    if (consensusparams.digiwage_history && block_index.nHeight < consensusparams.digiwage_contract_height) {
+        return DigiwageLegacyBlockScriptFlags(block_index.nHeight, consensusparams);
+    }
 
     // BIP16 didn't become active until Apr 1 2012 (on mainnet, and
     // retroactively applied to testnet)
@@ -2490,6 +2519,11 @@ static unsigned int GetBlockScriptFlags(const CBlockIndex& block_index, const Ch
     // DigiWage stake hardening: strict OP_CHECKCOLDSTAKEVERIFY output checks
     if (block_index.nHeight >= consensusparams.digiwage_stake_hardening_height) {
         flags |= SCRIPT_VERIFY_COLDSTAKE_STRICT;
+    }
+    // DigiWage has always enforced strict DER signatures (v2 ConnectBlock);
+    // do not drop it at the contract fork (mainnet's BIP66Height is unset).
+    if (consensusparams.digiwage_history) {
+        flags |= SCRIPT_VERIFY_DERSIG;
     }
 
     return flags;

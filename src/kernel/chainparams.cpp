@@ -114,7 +114,11 @@ public:
         consensus.BIP65Height = 1552000;
         consensus.BIP66Height = std::numeric_limits<int>::max();
         consensus.CSVHeight = std::numeric_limits<int>::max();
-        consensus.SegwitHeight = std::numeric_limits<int>::max();
+        // SegWit (and with it Taproot/tapscript, whose script flags are always
+        // on from the contract fork) activates with the contract fork, enabling
+        // native witness transactions and Ordinals-style inscriptions. Below the
+        // fork v3 validates with the legacy v2 script flags (no witness).
+        consensus.SegwitHeight = consensus.digiwage_contract_height;
         consensus.MinBIP9WarningHeight = std::numeric_limits<int>::max();
         consensus.QIP5Height = consensus.digiwage_contract_height;
         consensus.QIP6Height = consensus.digiwage_contract_height;
@@ -151,10 +155,12 @@ public:
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].nTimeout = Consensus::BIP9Deployment::NO_TIMEOUT;
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].min_activation_height = 0; // No activation delay
 
-        // Deployment of Taproot (BIPs 340-342) -- not part of DigiWage's own
-        // roadmap, left permanently disabled (NEVER_ACTIVE).
+        // Taproot (BIPs 340-342): the script rules are enforced from the
+        // contract fork through the block script flags, and witness spends
+        // only exist from SegwitHeight (= the contract fork), so report the
+        // deployment as active.
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].bit = 2;
-        consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].nStartTime = Consensus::BIP9Deployment::NEVER_ACTIVE;
+        consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].nStartTime = Consensus::BIP9Deployment::ALWAYS_ACTIVE;
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].nTimeout = Consensus::BIP9Deployment::NO_TIMEOUT;
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].min_activation_height = 0; // No activation delay
 
@@ -281,6 +287,10 @@ public:
         // (src/test/digiwage_header_tests.cpp) and exercised live on the
         // -paritynet test network.
         consensus.digiwage_halving_start_height = std::numeric_limits<int>::max();
+        // SegWit: the live testnet is already past its contract fork, so it
+        // must not inherit mainnet's SegwitHeight (4,000,000) and must not
+        // activate retroactively. TODO(release): choose a future height.
+        consensus.SegwitHeight = std::numeric_limits<int>::max();
         // TODO(release): set the testnet stake-hardening height (must equal
         // the v2 testnet height_start_StakeHardening). Never re-validates the
         // existing testnet history while unset.
@@ -401,6 +411,7 @@ public:
         consensus.nLondonHeight = consensus.digiwage_contract_height;
         consensus.nShanghaiHeight = consensus.digiwage_contract_height;
         consensus.nEnableHeaderSignatureHeight = consensus.digiwage_contract_height;
+        consensus.SegwitHeight = consensus.digiwage_contract_height; // as on mainnet
         consensus.nOfflineStakeHeight = opts.offline_stake_height;
         consensus.digiwage_stake_hardening_height = opts.hardening_height;
         consensus.digiwage_halving_start_height = opts.halving_start_height;

@@ -471,6 +471,10 @@ bool GetSpentCoinFromBlock(const CBlockIndex* pindex, COutPoint prevout, Coin* c
 bool GetSpentCoinFromMainChain(const CBlockIndex* pforkPrev, COutPoint prevoutStake, Coin* coin, CChain& chain);
 
 unsigned int GetContractScriptFlags(int nHeight, const Consensus::Params& consensusparams);
+/** Legacy (v2) ConnectBlock script flags, used below the contract fork. */
+unsigned int DigiwageLegacyBlockScriptFlags(int nHeight, const Consensus::Params& consensusparams);
+/** Legacy (v2) CheckProofOfStake flags for the coinstake's first input. */
+unsigned int DigiwageLegacyStakeScriptFlags(int nHeight, const Consensus::Params& consensusparams);
 
 std::vector<ResultExecute> CallContract(const dev::Address& addrContract, std::vector<unsigned char> opcode, Chainstate& chainstate, const dev::Address& sender = dev::Address(), uint64_t gasLimit=0, CAmount nAmount=0);
 
