@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <iterator>
 #include <map>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -178,6 +179,20 @@ public:
     };
 
     static std::unique_ptr<const CChainParams> RegTest(const RegTestOptions& options);
+
+    /**
+     * ParityNetOptions configures -testnet -paritynet (see CParityNetParams).
+     * Defaults must match the v2 codebase's -paritynet mode.
+     */
+    struct ParityNetOptions {
+        uint16_t port{47003};
+        int contract_height{1000};
+        int hardening_height{std::numeric_limits<int>::max()};
+        int halving_start_height{std::numeric_limits<int>::max()};
+        int halving_interval{0}; // 0: keep testnet's
+        int offline_stake_height{std::numeric_limits<int>::max()};
+    };
+    static std::unique_ptr<const CChainParams> ParityNet(const ParityNetOptions& options);
     static std::unique_ptr<const CChainParams> SigNet(const SigNetOptions& options);
     static std::unique_ptr<const CChainParams> Main();
     static std::unique_ptr<const CChainParams> TestNet();

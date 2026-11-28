@@ -112,6 +112,17 @@ struct Params {
     // Legacy SPORK_17_COLDSTAKING_ENFORCEMENT: whether P2CS outputs may be
     // created before the contract fork.
     bool digiwage_cold_staking_allowed{true};
+    // Stake hardening soft fork, shared with the v2 codebase
+    // (height_start_StakeHardening there; the two must be equal). From this
+    // height:
+    //  - OP_CHECKCOLDSTAKEVERIFY checks every coinstake output between vout[1]
+    //    and the trailing free output whatever the number of inputs
+    //    (SCRIPT_VERIFY_COLDSTAKE_STRICT); below it the legacy vin.size() > 3
+    //    gate applies, so history validates exactly as v2 validated it;
+    //  - a coinstake spending P2CS must pay each spent P2CS script at least the
+    //    value it spent from it (the owner's principal);
+    //  - PoS block headers must carry nBits == GetNextWorkRequired().
+    int digiwage_stake_hardening_height{std::numeric_limits<int>::max()};
     uint256 hashGenesisBlock;
     int nSubsidyHalvingInterval;
     int nSubsidyHalvingIntervalV2;
