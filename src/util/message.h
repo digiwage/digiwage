@@ -13,6 +13,7 @@
 class CKey;
 
 extern const std::string MESSAGE_MAGIC;
+extern const std::string MESSAGE_MAGIC_V2;
 
 /** The result of a signed message verification.
  * Message verification takes as an input:

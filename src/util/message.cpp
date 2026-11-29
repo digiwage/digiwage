@@ -25,6 +25,9 @@
  */
 const std::string MESSAGE_MAGIC = SignStr::strMessageMagic;
 
+/** Prefix used by DigiWage v2 wallets. Still accepted when verifying so older signatures stay valid. */
+const std::string MESSAGE_MAGIC_V2 = "DarkNet Signed Message:\n";
+
 MessageVerificationResult MessageVerify(
     const std::string& address,
     const std::string& signature,
@@ -49,11 +52,18 @@ MessageVerificationResult MessageVerify(
         return MessageVerificationResult::ERR_PUBKEY_NOT_RECOVERED;
     }
 
-    if (!(CTxDestination(PKHash(pubkey)) == destination)) {
-        return MessageVerificationResult::ERR_NOT_SIGNED;
+    if (CTxDestination(PKHash(pubkey)) == destination) {
+        return MessageVerificationResult::OK;
     }
 
-    return MessageVerificationResult::OK;
+    // Fall back to the v2 prefix for signatures made by v2 wallets.
+    CPubKey pubkey_v2;
+    if (pubkey_v2.RecoverCompact(MessageHash(message, MESSAGE_MAGIC_V2), *signature_bytes) &&
+        CTxDestination(PKHash(pubkey_v2)) == destination) {
+        return MessageVerificationResult::OK;
+    }
+
+    return MessageVerificationResult::ERR_NOT_SIGNED;
 }
 
 bool MessageSign(
