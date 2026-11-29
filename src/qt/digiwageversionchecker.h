@@ -3,7 +3,11 @@
 
 #include <QObject>
 
-#define DIGIWAGE_RELEASES "https://github.com/digiwageproject/digiwage/releases"
+class QNetworkAccessManager;
+class QNetworkReply;
+
+#define DIGIWAGE_RELEASES "https://github.com/digiwage/digiwage/releases"
+#define DIGIWAGE_RELEASES_API "https://api.github.com/repos/digiwage/digiwage/releases?per_page=30"
 
 class Version {
 
@@ -83,15 +87,22 @@ class DigiWageVersionChecker : public QObject
 {
     Q_OBJECT
 public:
-    explicit DigiWageVersionChecker(QObject *parent = 0);
+    explicit DigiWageVersionChecker(QObject *parent = nullptr);
     ~DigiWageVersionChecker();
 
-    bool newVersionAvailable();
+    /** Start a background check. Emits newVersionAvailable() if a newer release exists. Never blocks. */
+    void checkAsync();
+
+    /** Highest version found in a GitHub releases API response (exposed for tests). */
+    static Version parseReleases(const QByteArray& json);
+
+Q_SIGNALS:
+    void newVersionAvailable(const QString& version);
 
 private:
-    QList<Version> getVersions();
-    Version getMaxReleaseVersion();
+    void onFinished(QNetworkReply* reply);
 
+    QNetworkAccessManager* m_manager = nullptr;
     Version currentVersion;
 };
 

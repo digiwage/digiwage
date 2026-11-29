@@ -1,3 +1,4 @@
+#include <limits>
 #include <key_io.h>
 #include <core_io.h>
 #include <rpc/util.h>
@@ -898,6 +899,10 @@ RPCHelpMan removedelegationforaddress()
 
     LOCK(pwallet->cs_wallet);
 
+    if (Params().GetConsensus().nOfflineStakeHeight == std::numeric_limits<int>::max()) {
+        throw JSONRPCError(RPC_MISC_ERROR, "Delegated staking is not enabled on this network");
+    }
+
     // Get send to contract parameters for removing delegation for address
     UniValue params(UniValue::VARR);
     UniValue contractaddress = HexStr(Params().GetConsensus().delegationsAddress);
@@ -958,6 +963,10 @@ RPCHelpMan setdelegateforaddress()
     ChainstateManager& chainman = pwallet->chain().chainman();
 
     LOCK(pwallet->cs_wallet);
+
+    if (Params().GetConsensus().nOfflineStakeHeight == std::numeric_limits<int>::max()) {
+        throw JSONRPCError(RPC_MISC_ERROR, "Delegated staking is not enabled on this network");
+    }
 
     // Get send to contract parameters for add delegation for address
     UniValue params(UniValue::VARR);

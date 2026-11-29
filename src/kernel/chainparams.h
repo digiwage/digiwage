@@ -222,7 +222,7 @@ protected:
     CCheckpointData checkpointData;
     MapAssumeutxo m_assumeutxo_data;
     ChainTxData chainTxData;
-    bool fHasHardwareWalletSupport;
+    bool fHasHardwareWalletSupport{false};
 };
 
 #endif // BITCOIN_KERNEL_CHAINPARAMS_H

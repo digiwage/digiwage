@@ -39,6 +39,7 @@
 #include <functional>
 #include <chain.h>
 #include <chainparams.h>
+#include <limits>
 #include <interfaces/handler.h>
 #include <interfaces/node.h>
 #include <node/interface_ui.h>
@@ -292,6 +293,11 @@ BitcoinGUI::BitcoinGUI(interfaces::Node& node, const PlatformStyle *_platformSty
 
     modalOverlay = new ModalOverlay(enableWallet, this);
     digiwageVersionChecker = new DigiWageVersionChecker(this);
+    connect(digiwageVersionChecker, &DigiWageVersionChecker::newVersionAvailable, this, [this](const QString& version) {
+        QString link = QString("<a href=\"%1\">%1</a>").arg(DIGIWAGE_RELEASES);
+        QString message(tr("DigiWage wallet %1 is available on the DigiWage releases page: <br /> %2 <br />It is recommended to download it and update this application.").arg(version.toHtmlEscaped(), link));
+        QMessageBox::information(this, tr("Check for updates"), message);
+    });
 
     connect(labelBlocksIcon, &GUIUtil::ClickableLabel::clicked, this, &BitcoinGUI::showModalOverlay);
     connect(progressBar, &GUIUtil::ClickableProgressBar::clicked, this, &BitcoinGUI::showModalOverlay);
@@ -733,8 +739,11 @@ void BitcoinGUI::createToolBars()
         appNavigationBar->mapGroup(smartContractAction, contractActions);
         QList<QAction*> walletStakeActions;
         walletStakeActions.append(stakeAction);
-        walletStakeActions.append(delegationAction);
-        walletStakeActions.append(superStakerAction);
+        // Delegated staking pages are only offered on networks where it can activate.
+        if (Params().GetConsensus().nOfflineStakeHeight != std::numeric_limits<int>::max()) {
+            walletStakeActions.append(delegationAction);
+            walletStakeActions.append(superStakerAction);
+        }
         appNavigationBar->mapGroup(walletStakeAction, walletStakeActions);
         appNavigationBar->addAction(QRCTokenAction);
         appNavigationBar->buildUi();
@@ -784,11 +793,10 @@ void BitcoinGUI::setClientModel(ClientModel *_clientModel, interfaces::BlockAndH
     {
 
         // Check for updates
-        if(_clientModel->getOptionsModel()->getCheckForUpdates() && digiwageVersionChecker->newVersionAvailable())
+        // Runs in the background; the link always points at the fixed releases page.
+        if(_clientModel->getOptionsModel()->getCheckForUpdates())
         {
-            QString link = QString("<a href=%1>%2</a>").arg(DIGIWAGE_RELEASES, DIGIWAGE_RELEASES);
-            QString message(tr("New version of DigiWage wallet is available on the DigiWage source code repository: <br /> %1. <br />It is recommended to download it and update this application").arg(link));
-            QMessageBox::information(this, tr("Check for updates"), message);
+            digiwageVersionChecker->checkAsync();
         }
 
         // Create system tray menu (or setup the dock menu) that late to prevent users from calling actions,

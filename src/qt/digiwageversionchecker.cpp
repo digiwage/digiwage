@@ -1,84 +1,60 @@
 #include <qt/digiwageversionchecker.h>
 #include <clientversion.h>
 
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QNetworkAccessManager>
-#include <QNetworkRequest>
 #include <QNetworkReply>
-#include <QEventLoop>
+#include <QNetworkRequest>
 #include <QRegularExpression>
-#include <QRegularExpressionMatchIterator>
-#include <QTimer>
-
-#define paternVersion "digiwage-([0-9]+\\.)?([0-9]+\\.)?([0-9]+)-"
 
 DigiWageVersionChecker::DigiWageVersionChecker(QObject *parent) : QObject(parent)
 {
-    currentVersion = Version(CLIENT_VERSION_MAJOR, CLIENT_VERSION_MINOR, 0);
+    currentVersion = Version(CLIENT_VERSION_MAJOR, CLIENT_VERSION_MINOR, CLIENT_VERSION_BUILD);
 }
 
-DigiWageVersionChecker::~DigiWageVersionChecker()
+DigiWageVersionChecker::~DigiWageVersionChecker() = default;
+
+void DigiWageVersionChecker::checkAsync()
 {
-
-}
-
-bool DigiWageVersionChecker::newVersionAvailable()
-{
-    Version maxReleaseVersion = getMaxReleaseVersion();
-    return maxReleaseVersion > currentVersion;
-}
-
-QList<Version> DigiWageVersionChecker::getVersions()
-{
-    QNetworkAccessManager manager;
-    QNetworkReply *response = manager.get(QNetworkRequest(QUrl(DIGIWAGE_RELEASES)));
-    QTimer timer;
-    timer.setSingleShot(true);
-    QEventLoop event;
-    connect(&timer, &QTimer::timeout, &event, &QEventLoop::quit);
-    connect(response, &QNetworkReply::finished, &event, &QEventLoop::quit);
-    timer.start(30000); // 30 seconds
-    event.exec();
-
-    QList<Version> versions;
-    if(timer.isActive())
-    {
-        timer.stop();
-        if(response->error() == QNetworkReply::NoError)
-        {
-            QString html = response->readAll();
-
-            QRegularExpression regEx(paternVersion);
-            QRegularExpressionMatchIterator regExIt = regEx.globalMatch(html);
-
-            while (regExIt.hasNext())
-            {
-                QRegularExpressionMatch match = regExIt.next();
-                QString versionString = match.captured().mid(5, match.captured().length() - 6); // get version string in format XX.XX.XX
-                Version version(versionString);
-                if(!versions.contains(version))
-                {
-                    versions.append(version);
-                }
-            }
-        }
-    } else
-    {
-        // timeout
-        disconnect(response, &QNetworkReply::finished, &event, &QEventLoop::quit);
-        response->abort();
+    if (!m_manager) {
+        m_manager = new QNetworkAccessManager(this);
     }
-
-    return versions;
+    QNetworkRequest request{QUrl(DIGIWAGE_RELEASES_API)};
+    request.setRawHeader("Accept", "application/vnd.github+json");
+    request.setHeader(QNetworkRequest::UserAgentHeader, "DigiWage-Qt");
+    request.setTransferTimeout(30000);
+    QNetworkReply* reply = m_manager->get(request);
+    connect(reply, &QNetworkReply::finished, this, [this, reply] { onFinished(reply); });
 }
 
-Version DigiWageVersionChecker::getMaxReleaseVersion()
+void DigiWageVersionChecker::onFinished(QNetworkReply* reply)
 {
-    QList<Version> versions = getVersions();
-    Version maxVersion;
-
-    if(!versions.isEmpty())
-    {
-        maxVersion = *std::max_element(versions.begin(), versions.end());
+    reply->deleteLater();
+    if (reply->error() != QNetworkReply::NoError) return;
+    // Cap the response size; the releases list is small.
+    const QByteArray body = reply->read(2 * 1024 * 1024);
+    const Version latest = parseReleases(body);
+    if (latest > currentVersion) {
+        Q_EMIT newVersionAvailable(QString("%1.%2.%3").arg(latest._major).arg(latest._minor).arg(latest._revision));
     }
-    return maxVersion;
+}
+
+Version DigiWageVersionChecker::parseReleases(const QByteArray& json)
+{
+    Version best;
+    const QJsonDocument doc = QJsonDocument::fromJson(json);
+    if (!doc.isArray()) return best;
+    // Tags like "v3.1.0" or "3.1.0"; drafts and pre-releases are ignored.
+    static const QRegularExpression tag_re("^v?([0-9]+)\\.([0-9]+)(?:\\.([0-9]+))?$");
+    for (const QJsonValue& value : doc.array()) {
+        const QJsonObject rel = value.toObject();
+        if (rel.value("draft").toBool() || rel.value("prerelease").toBool()) continue;
+        const QRegularExpressionMatch m = tag_re.match(rel.value("tag_name").toString());
+        if (!m.hasMatch()) continue;
+        const Version v(m.captured(1).toInt(), m.captured(2).toInt(), m.captured(3).toInt());
+        if (v > best) best = v;
+    }
+    return best;
 }

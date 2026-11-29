@@ -209,7 +209,7 @@ public:
         fMineBlocksOnDemand = false;
         m_is_test_chain = false;
         m_is_mockable_chain = false;
-        fHasHardwareWalletSupport = true;
+        fHasHardwareWalletSupport = false; // no DigiWage hardware wallet app yet
 
         checkpointData = {
             {
