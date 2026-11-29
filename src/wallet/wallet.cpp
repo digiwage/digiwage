@@ -4551,6 +4551,20 @@ bool DoMigration(CWallet& wallet, WalletContext& context, bilingual_str& error, 
 {
     AssertLockHeld(wallet.cs_wallet);
 
+    // Descriptor wallets cannot describe v2 cold-stake scripts. Converting a wallet
+    // that took part in cold staking would hide the owner's cold-staked coins and
+    // leave the staker's coinstakes unassigned, so keep such wallets as they are.
+    for (const auto& [txid, wtx] : wallet.mapWallet) {
+        for (const CTxOut& txout : wtx.tx->vout) {
+            std::vector<std::vector<unsigned char>> solutions;
+            if (Solver(txout.scriptPubKey, solutions) == TxoutType::COLDSTAKE) {
+                error = _("This wallet contains cold-staking transactions and cannot be converted to a descriptor wallet. "
+                          "It keeps working as it is. To convert, first send all funds to an address of a new descriptor wallet.");
+                return false;
+            }
+        }
+    }
+
     // Get all of the descriptors from the legacy wallet
     std::optional<MigrationData> data = wallet.GetDescriptorsForLegacy(error);
     if (data == std::nullopt) return false;

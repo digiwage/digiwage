@@ -134,6 +134,32 @@ BOOST_AUTO_TEST_CASE(ismine_standard)
         BOOST_CHECK(keystore.GetLegacyScriptPubKeyMan()->GetScriptPubKeys().count(scriptPubKey) == 1);
     }
 
+    // v2 cold-stake output - Legacy. Only the owner key makes it ours.
+    {
+        const CKeyID staker_id = pubkeys[0].GetID();
+        const CKeyID owner_id = pubkeys[1].GetID();
+        CScript cold = CScript{} << OP_DUP << OP_HASH160 << OP_ROT << OP_IF
+            << OP_CHECKCOLDSTAKEVERIFY << ToByteVector(staker_id) << OP_ELSE << ToByteVector(owner_id) << OP_ENDIF
+            << OP_EQUALVERIFY << OP_CHECKSIG;
+
+        CWallet staker_wallet(chain.get(), "", CreateDummyWalletDatabase());
+        staker_wallet.SetupLegacyScriptPubKeyMan();
+        {
+            LOCK(staker_wallet.GetLegacyScriptPubKeyMan()->cs_KeyStore);
+            BOOST_CHECK(staker_wallet.GetLegacyScriptPubKeyMan()->AddKey(keys[0]));
+            BOOST_CHECK_EQUAL(staker_wallet.GetLegacyScriptPubKeyMan()->IsMine(cold), ISMINE_NO);
+        }
+
+        CWallet owner_wallet(chain.get(), "", CreateDummyWalletDatabase());
+        owner_wallet.SetupLegacyScriptPubKeyMan();
+        {
+            LOCK(owner_wallet.GetLegacyScriptPubKeyMan()->cs_KeyStore);
+            BOOST_CHECK_EQUAL(owner_wallet.GetLegacyScriptPubKeyMan()->IsMine(cold), ISMINE_NO);
+            BOOST_CHECK(owner_wallet.GetLegacyScriptPubKeyMan()->AddKey(keys[1]));
+            BOOST_CHECK_EQUAL(owner_wallet.GetLegacyScriptPubKeyMan()->IsMine(cold), ISMINE_SPENDABLE);
+        }
+    }
+
     // P2PKH compressed - Descriptor
     {
         CWallet keystore(chain.get(), "", CreateDummyWalletDatabase());
