@@ -112,12 +112,12 @@ static RPCHelpMan setsuperstakervaluesforaddress()
                         }
                     },
                     RPCExamples{
-                        HelpExampleCli("setsuperstakervaluesforaddress", "\"{\\\"address\\\":\\\"QM72Sfpbz1BPpXFHz9m3CdqATR44Jvaydd\\\",\\\"stakingminutxovalue\\\": \\\"100\\\",\\\"stakingminfee\\\": 10}\"")
-                        + HelpExampleCli("setsuperstakervaluesforaddress", "\"{\\\"address\\\":\\\"QM72Sfpbz1BPpXFHz9m3CdqATR44Jvaydd\\\",\\\"stakingminutxovalue\\\": \\\"100\\\",\\\"stakingminfee\\\": 10,\\\"allow\\\":[\\\"QD1ZrZNe3JUo7ZycKEYQQiQAWd9y54F4XX\\\"]}\"")
-                        + HelpExampleCli("setsuperstakervaluesforaddress", "\"{\\\"address\\\":\\\"QM72Sfpbz1BPpXFHz9m3CdqATR44Jvaydd\\\",\\\"stakingminutxovalue\\\": \\\"100\\\",\\\"stakingminfee\\\": 10,\\\"exclude\\\":[\\\"QD1ZrZNe3JUo7ZycKEYQQiQAWd9y54F4XX\\\"]}\"")
-                        + HelpExampleRpc("setsuperstakervaluesforaddress", "\"{\\\"address\\\":\\\"QM72Sfpbz1BPpXFHz9m3CdqATR44Jvaydd\\\",\\\"stakingminutxovalue\\\": \\\"100\\\",\\\"stakingminfee\\\": 10}\"")
-                        + HelpExampleRpc("setsuperstakervaluesforaddress", "\"{\\\"address\\\":\\\"QM72Sfpbz1BPpXFHz9m3CdqATR44Jvaydd\\\",\\\"stakingminutxovalue\\\": \\\"100\\\",\\\"stakingminfee\\\": 10,\\\"allow\\\":[\\\"QD1ZrZNe3JUo7ZycKEYQQiQAWd9y54F4XX\\\"]}\"")
-                        + HelpExampleRpc("setsuperstakervaluesforaddress", "\"{\\\"address\\\":\\\"QM72Sfpbz1BPpXFHz9m3CdqATR44Jvaydd\\\",\\\"stakingminutxovalue\\\": \\\"100\\\",\\\"stakingminfee\\\": 10,\\\"exclude\\\":[\\\"QD1ZrZNe3JUo7ZycKEYQQiQAWd9y54F4XX\\\"]}\"")
+                        HelpExampleCli("setsuperstakervaluesforaddress", "\"{\\\"address\\\":\\\"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\\\",\\\"stakingminutxovalue\\\": \\\"100\\\",\\\"stakingminfee\\\": 10}\"")
+                        + HelpExampleCli("setsuperstakervaluesforaddress", "\"{\\\"address\\\":\\\"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\\\",\\\"stakingminutxovalue\\\": \\\"100\\\",\\\"stakingminfee\\\": 10,\\\"allow\\\":[\\\"DLtHGdKrsRy92sDGeuYoKL3vX1CVrZ5YVc\\\"]}\"")
+                        + HelpExampleCli("setsuperstakervaluesforaddress", "\"{\\\"address\\\":\\\"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\\\",\\\"stakingminutxovalue\\\": \\\"100\\\",\\\"stakingminfee\\\": 10,\\\"exclude\\\":[\\\"DLtHGdKrsRy92sDGeuYoKL3vX1CVrZ5YVc\\\"]}\"")
+                        + HelpExampleRpc("setsuperstakervaluesforaddress", "\"{\\\"address\\\":\\\"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\\\",\\\"stakingminutxovalue\\\": \\\"100\\\",\\\"stakingminfee\\\": 10}\"")
+                        + HelpExampleRpc("setsuperstakervaluesforaddress", "\"{\\\"address\\\":\\\"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\\\",\\\"stakingminutxovalue\\\": \\\"100\\\",\\\"stakingminfee\\\": 10,\\\"allow\\\":[\\\"DLtHGdKrsRy92sDGeuYoKL3vX1CVrZ5YVc\\\"]}\"")
+                        + HelpExampleRpc("setsuperstakervaluesforaddress", "\"{\\\"address\\\":\\\"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\\\",\\\"stakingminutxovalue\\\": \\\"100\\\",\\\"stakingminfee\\\": 10,\\\"exclude\\\":[\\\"DLtHGdKrsRy92sDGeuYoKL3vX1CVrZ5YVc\\\"]}\"")
                     },
             [&](const RPCHelpMan& self, const JSONRPCRequest& request) -> UniValue
 {
@@ -302,8 +302,8 @@ static RPCHelpMan listsuperstakervaluesforaddress()
                         }
                     },
                     RPCExamples{
-                    HelpExampleCli("listsuperstakervaluesforaddress", "QM72Sfpbz1BPpXFHz9m3CdqATR44Jvaydd")
-                    + HelpExampleRpc("listsuperstakervaluesforaddress", "QM72Sfpbz1BPpXFHz9m3CdqATR44Jvaydd")
+                    HelpExampleCli("listsuperstakervaluesforaddress", "D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY")
+                    + HelpExampleRpc("listsuperstakervaluesforaddress", "D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY")
                     },
             [&](const RPCHelpMan& self, const JSONRPCRequest& request) -> UniValue
 {
@@ -353,8 +353,8 @@ static RPCHelpMan removesuperstakervaluesforaddress()
                     },
                     RPCResult{RPCResult::Type::NONE, "", ""},
                     RPCExamples{
-                    HelpExampleCli("removesuperstakervaluesforaddress", "QM72Sfpbz1BPpXFHz9m3CdqATR44Jvaydd")
-                    + HelpExampleRpc("removesuperstakervaluesforaddress", "QM72Sfpbz1BPpXFHz9m3CdqATR44Jvaydd")
+                    HelpExampleCli("removesuperstakervaluesforaddress", "D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY")
+                    + HelpExampleRpc("removesuperstakervaluesforaddress", "D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY")
                     },
             [&](const RPCHelpMan& self, const JSONRPCRequest& request) -> UniValue
 {

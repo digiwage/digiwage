@@ -19,7 +19,7 @@
 #include <tuple>
 
 const std::string UNIX_EPOCH_TIME = "UNIX epoch time";
-const std::string EXAMPLE_ADDRESS[2] = {"QM72Sfpbz1BPpXFHz9m3CdqATR44Jvaydd", "QX1GkJdye9WoUnrE2v6ZQhQ72EUVDtGXQX"};
+const std::string EXAMPLE_ADDRESS[2] = {"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY", "DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53"};
 
 GlobalMutex cs_blockchange;
 std::condition_variable cond_blockchange;
