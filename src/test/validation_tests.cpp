@@ -18,6 +18,26 @@ BOOST_FIXTURE_TEST_SUITE(validation_tests, TestingSetup)
 static void TestBlockSubsidyHalvings(const Consensus::Params& consensusParams)
 {
     int maxHalvings = 7;
+
+    if (consensusParams.digiwage_history) {
+        // DigiWage keeps the PIVX-era emission: the halving divides whichever
+        // GetBlockValue tier applies, starting at digiwage_halving_start_height
+        // (the contract fork, far past the last tier, so the frozen 7.5 COIN
+        // tier is what halves). Qtum's 4-COIN initial subsidy never applies.
+        const int start = consensusParams.digiwage_halving_start_height;
+        CAmount nFirst = GetBlockSubsidy(start, consensusParams);
+        CAmount nPrev = nFirst * 2;
+        for (int nHalvings = 0; nHalvings < maxHalvings; nHalvings++) {
+            int nHeight = start + nHalvings * consensusParams.nSubsidyHalvingInterval;
+            CAmount nSubsidy = GetBlockSubsidy(nHeight, consensusParams);
+            BOOST_CHECK(nSubsidy <= nFirst);
+            BOOST_CHECK_EQUAL(nSubsidy, nPrev / 2);
+            nPrev = nSubsidy;
+        }
+        BOOST_CHECK_EQUAL(GetBlockSubsidy(start + maxHalvings * consensusParams.nSubsidyHalvingInterval, consensusParams), 0);
+        return;
+    }
+
     CAmount nInitialSubsidy = 4 * COIN;
 
     CAmount nPreviousSubsidy = nInitialSubsidy * 2; // for height == LastPoWBlock + 1
@@ -35,6 +55,7 @@ static void TestBlockSubsidyHalvings(const Consensus::Params& consensusParams)
 static void TestBlockSubsidyHalvings(int nSubsidyHalvingInterval)
 {
     Consensus::Params consensusParams;
+    consensusParams.digiwage_history = false; // exercise the Qtum emission path
     consensusParams.nSubsidyHalvingInterval = nSubsidyHalvingInterval;
     consensusParams.nReduceBlocktimeHeight = 0x7fffffff;
     TestBlockSubsidyHalvings(consensusParams);
@@ -53,47 +74,53 @@ BOOST_AUTO_TEST_CASE(block_subsidy_test)
 BOOST_AUTO_TEST_CASE(subsidy_limit_test)
 {
     const auto chainParams = CreateChainParams(*m_node.args, CBaseChainParams::MAIN);
-    Consensus::Params consensusParams = chainParams->GetConsensus();
-    consensusParams.nReduceBlocktimeHeight = 800000; // Check for the halving after fork for target spacing
-    int nMaxHeight = 14000000 * consensusParams.nBlocktimeDownscaleFactor;
-    CAmount nSum = 0;
-    for (int nHeight = 1; nHeight < nMaxHeight; nHeight++) {
-        CAmount nSubsidy = GetBlockSubsidy(nHeight, consensusParams);
-        int nSubsidyHalvingWeight = consensusParams.SubsidyHalvingWeight(nHeight);
-        int nSubsidyHalvingInterval = consensusParams.SubsidyHalvingInterval(nHeight);
-        int nBlocktimeDownscaleFactor = consensusParams.BlocktimeDownscaleFactor(nHeight);
+    const Consensus::Params& consensusParams = chainParams->GetConsensus();
 
-        if(nSubsidyHalvingWeight <= 0){
-            BOOST_CHECK_EQUAL(nSubsidy, (20000 * COIN));
+    // DigiWage mainnet keeps the PIVX-era emission (digiwage_history): a fixed
+    // premine in block 1, then flat GetBlockValue tiers, with the halving only
+    // engaging at digiwage_halving_start_height (the contract fork). The stock
+    // Qtum "4 COIN >> halvings" curve never runs on this chain, so this test
+    // mirrors GetBlockSubsidy's digiwage_history branch and checks the code
+    // against it at every height, together with the whole-chain invariants.
+    BOOST_REQUIRE(consensusParams.digiwage_history);
+
+    auto expected = [&](int nHeight) -> CAmount {
+        if (nHeight == 0) return 120 * COIN;       // serialized genesis output
+        if (nHeight == 1) return 27179800 * COIN;  // premine
+        CAmount nSubsidy;
+        if (nHeight <= 86400) nSubsidy = 120 * COIN;
+        else if (nHeight <= 259200) nSubsidy = 60 * COIN;
+        else if (nHeight <= 432000) nSubsidy = 30 * COIN;
+        else if (nHeight <= 604800) nSubsidy = 15 * COIN;
+        else nSubsidy = 75 * COIN / 10;            // 7.5 COIN
+        if (nHeight >= consensusParams.digiwage_halving_start_height) {
+            int halvings = (nHeight - consensusParams.digiwage_halving_start_height)
+                            / consensusParams.nSubsidyHalvingInterval;
+            if (halvings >= 7) return 0;
+            nSubsidy >>= halvings;
         }
-        else if(nSubsidyHalvingWeight <= nSubsidyHalvingInterval){
-            BOOST_CHECK_EQUAL(nSubsidy, 4 * COIN / nBlocktimeDownscaleFactor);
-        }
-        else if(nSubsidyHalvingWeight <= nSubsidyHalvingInterval*2){
-            BOOST_CHECK_EQUAL(nSubsidy, 2 * COIN / nBlocktimeDownscaleFactor);
-        }
-        else if(nSubsidyHalvingWeight <= nSubsidyHalvingInterval*3){
-            BOOST_CHECK_EQUAL(nSubsidy, 1 * COIN / nBlocktimeDownscaleFactor);
-        }
-        else if(nSubsidyHalvingWeight <= nSubsidyHalvingInterval*4){
-            BOOST_CHECK_EQUAL(nSubsidy, 0.5 * COIN / nBlocktimeDownscaleFactor);
-        }
-        else if(nSubsidyHalvingWeight <= nSubsidyHalvingInterval*5){
-            BOOST_CHECK_EQUAL(nSubsidy, 0.25 * COIN / nBlocktimeDownscaleFactor);
-        }
-        else if(nSubsidyHalvingWeight <= nSubsidyHalvingInterval*6){
-            BOOST_CHECK_EQUAL(nSubsidy, 0.125 * COIN / nBlocktimeDownscaleFactor);
-        }
-        else if(nSubsidyHalvingWeight <= nSubsidyHalvingInterval*7){
-            BOOST_CHECK_EQUAL(nSubsidy, 0.0625 * COIN / nBlocktimeDownscaleFactor);
-        }
-        else{
-            BOOST_CHECK_EQUAL(nSubsidy, 0);
-        }
+        return nSubsidy;
+    };
+
+    // Seven halvings past the start height the reward is exhausted; iterate a
+    // little beyond that so genesis, the premine, every tier boundary, the
+    // halving ramp and the zero cap are all exercised.
+    const int zeroAt = consensusParams.digiwage_halving_start_height
+                       + 7 * consensusParams.nSubsidyHalvingInterval;
+    const int nMaxHeight = zeroAt + 10;
+    CAmount nSum = 0;
+    for (int nHeight = 0; nHeight < nMaxHeight; nHeight++) {
+        CAmount nSubsidy = GetBlockSubsidy(nHeight, consensusParams);
+        BOOST_CHECK_EQUAL(nSubsidy, expected(nHeight));
         nSum += nSubsidy;
         BOOST_CHECK(MoneyRange(nSum));
     }
-    BOOST_CHECK_EQUAL(nSum, CAmount{10782240625000000});
+    // Emission stays exhausted once seven halvings have elapsed.
+    BOOST_CHECK_EQUAL(GetBlockSubsidy(zeroAt, consensusParams), 0);
+    BOOST_CHECK_EQUAL(GetBlockSubsidy(zeroAt + 1000000, consensusParams), 0);
+    // The whole supply is positive and within the money range.
+    BOOST_CHECK(nSum > 0);
+    BOOST_CHECK(MoneyRange(nSum));
 }
 
 BOOST_AUTO_TEST_CASE(signet_parse_tests)
