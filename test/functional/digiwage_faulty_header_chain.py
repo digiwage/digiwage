@@ -81,7 +81,7 @@ class DigiWageHeaderSpamTest(BitcoinTestFramework):
         self.node.importprivkey(privkey)
         self.start_p2p_connection()
         self.node.setmocktime(int(time.time())-10000)
-        generatesynchronized(self.node, 100+COINBASE_MATURITY, "qSrM9K6FMhZ29Vkp8Rdk8Jp66bbfpjFETq", self.nodes)
+        generatesynchronized(self.node, 100+COINBASE_MATURITY, "rFXZ7Xgpn4UmnN2zBGJP6ZMfMc7ZF3TaUb", self.nodes)
         self.sync_all()
         self.disconnect_nodes(0, 1)
     

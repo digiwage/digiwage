@@ -126,7 +126,7 @@ class DigiWageEVMGlobalsTest(BitcoinTestFramework):
         
         # block.chainid
         print('  block.chainid')
-        assert_equal(8890, int(self.get_contract_call_output("cd84980e"), 16))
+        assert_equal(46203, int(self.get_contract_call_output("cd84980e"), 16))  # DigiWage regtest EVM chain id
 
         # msg.gas
         print('  msg.gas')

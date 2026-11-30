@@ -25,7 +25,7 @@ class DigiWageCallContractTimestampTest(BitcoinTestFramework):
         privkey = byte_to_base58(hash256(struct.pack('<I', 0)), 239)
         self.node.importprivkey(privkey)
 
-        self.node.generatetoaddress(100 + COINBASE_MATURITY, "qSrM9K6FMhZ29Vkp8Rdk8Jp66bbfpjFETq")
+        self.node.generatetoaddress(100 + COINBASE_MATURITY, "rFXZ7Xgpn4UmnN2zBGJP6ZMfMc7ZF3TaUb")
 
         """
         pragma solidity ^0.4.11;

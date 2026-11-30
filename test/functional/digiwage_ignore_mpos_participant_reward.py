@@ -36,7 +36,7 @@ class DigiWageIgnoreMPOSParticipantRewardTest(BitcoinTestFramework):
 
         self.node = self.nodes[0]
         self.node.setmocktime(int(time.time()) - 1000000)
-        self.node.generatetoaddress(10 + COINBASE_MATURITY, "qSrM9K6FMhZ29Vkp8Rdk8Jp66bbfpjFETq")
+        self.node.generatetoaddress(10 + COINBASE_MATURITY, "rFXZ7Xgpn4UmnN2zBGJP6ZMfMc7ZF3TaUb")
 
         """
         pragma solidity ^0.4.12;

@@ -90,7 +90,7 @@ class DigiWagePOSSegwitTest(BitcoinTestFramework):
 
         self.node = self.nodes[0]
         self.node.setmocktime(int(time.time()) - 2*COINBASE_MATURITY)
-        self.node.generatetoaddress(50+COINBASE_MATURITY, "qSrM9K6FMhZ29Vkp8Rdk8Jp66bbfpjFETq")
+        self.node.generatetoaddress(50+COINBASE_MATURITY, "rFXZ7Xgpn4UmnN2zBGJP6ZMfMc7ZF3TaUb")
 
         staking_prevouts = self.collect_staking_prevouts()
 

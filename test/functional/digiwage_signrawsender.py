@@ -32,7 +32,7 @@ class DigiWageSignRawSenderTest(BitcoinTestFramework):
         self.sync_all()
 
         # Create a contract with a sender address that we CANT sign with
-        tx = self.nodes[0].createrawtransaction([{"txid": coinbase_txes.pop(), "vout": 0}], [{"contract": {"bytecode": "00", "senderAddress": "qWNXxpNL6GwNCAFCC9RsmUXuXg4ogFX6ay"}}])
+        tx = self.nodes[0].createrawtransaction([{"txid": coinbase_txes.pop(), "vout": 0}], [{"contract": {"bytecode": "00", "senderAddress": "rK3jw2xuWds7q2XNEz6Wjj5UngahAsA9Yc"}}])
         res = self.nodes[0].signrawsendertransactionwithwallet(tx)
         assert(not res['complete'])
         tx = res['hex']

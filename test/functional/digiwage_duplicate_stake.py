@@ -140,14 +140,14 @@ class DigiWageDuplicateStakeTest(BitcoinTestFramework):
         self.alt_node = self.nodes[1]
         self.node.setmocktime(int(time.time() - 100*24*60*60))
         self.alt_node.setmocktime(int(time.time() - 100*24*60*60))
-        generatesynchronized(self.alt_node, 50, "qSrM9K6FMhZ29Vkp8Rdk8Jp66bbfpjFETq", self.nodes)
+        generatesynchronized(self.alt_node, 50, "rFXZ7Xgpn4UmnN2zBGJP6ZMfMc7ZF3TaUb", self.nodes)
         self.sync_all()
 
-        generatesynchronized(self.node, COINBASE_MATURITY, "qSrM9K6FMhZ29Vkp8Rdk8Jp66bbfpjFETq", self.nodes)
+        generatesynchronized(self.node, COINBASE_MATURITY, "rFXZ7Xgpn4UmnN2zBGJP6ZMfMc7ZF3TaUb", self.nodes)
         self.sync_all()
         self.alt_staking_prevouts = collect_prevouts(self.alt_node)
 
-        generatesynchronized(self.node, 50, "qSrM9K6FMhZ29Vkp8Rdk8Jp66bbfpjFETq", self.nodes)
+        generatesynchronized(self.node, 50, "rFXZ7Xgpn4UmnN2zBGJP6ZMfMc7ZF3TaUb", self.nodes)
         self.sync_all()
         self.staking_prevouts = collect_prevouts(self.node)
 
