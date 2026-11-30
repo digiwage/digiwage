@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - milestone20-core-signature-compatibility
+      - digiwage-v3
+  pull_request:
+    branches:
+      - digiwage-v3
   workflow_dispatch:
 
 permissions:

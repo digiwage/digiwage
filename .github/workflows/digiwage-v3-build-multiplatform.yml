@@ -307,32 +307,83 @@ jobs:
         with:
           submodules: recursive
 
-      # CHANGED: the Intel runner image ships with openssl@1.1 pre-linked.
-      # Installing curl pulls in openssl@3 as a dependency. brew's own
-      # auto-link during install fails against the existing openssl@1.1
-      # symlinks, and that failure makes `brew install` itself return
-      # non-zero -- which, under this step's default `set -e`, aborted the
-      # script before our explicit `brew link` line ever ran. Tolerate that
-      # one failure and finish the link ourselves.
+      # Refresh Homebrew with bounded retries and fail explicitly
+      # if the package metadata cannot be updated.
+      # Resolve OpenSSL linking before installing curl.
       - name: Install macOS Build Tools
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
         run: |
-          brew update
-          brew unlink openssl@1.1 || true
-          brew install \
-            autoconf \
-            automake \
-            libtool \
-            pkg-config \
-            cmake \
-            coreutils \
-            gnu-sed \
-            curl \
-            zip \
-            unzip || echo "::warning::brew install reported a failure (likely the openssl@3 auto-link); continuing to force-link it"
+          set -euo pipefail
+
+          brew --version
+
+          updated=0
+
+          for attempt in 1 2 3; do
+            echo "Homebrew update attempt ${attempt}/3"
+
+            if brew update; then
+              updated=1
+              break
+            fi
+
+            echo "::warning::Homebrew update attempt ${attempt} failed"
+
+            if [ "$attempt" -lt 3 ]; then
+              sleep 15
+            fi
+          done
+
+          if [ "$updated" -ne 1 ]; then
+            echo "::error::Homebrew update failed after three attempts"
+            exit 1
+          fi
+
+          if [ -n "$(brew list --versions openssl@1.1 2>/dev/null || true)" ]; then
+            brew unlink openssl@1.1
+          fi
+
+          ensure_formula() {
+            local formula="$1"
+
+            if [ -z "$(brew list --versions "$formula" 2>/dev/null || true)" ]; then
+              echo "Installing ${formula}"
+              brew install "$formula"
+            fi
+
+            local installed
+            installed="$(brew list --versions "$formula")"
+
+            if [ -z "$installed" ]; then
+              echo "::error::Missing required formula: ${formula}"
+              exit 1
+            fi
+
+            echo "Verified: ${installed}"
+          }
+
+          ensure_formula openssl@3
           brew link --overwrite --force openssl@3
-          brew list openssl@3 >/dev/null
+
+          for formula in autoconf automake libtool pkg-config cmake coreutils gnu-sed curl zip unzip; do
+            ensure_formula "$formula"
+          done
+
+          for tool in autoconf automake glibtool pkg-config cmake gdate gsed zip unzip; do
+            command -v "$tool"
+          done
+
+          test -x "$(brew --prefix curl)/bin/curl"
+          "$(brew --prefix curl)/bin/curl" --version
+
+          test -x "$(brew --prefix openssl@3)/bin/openssl"
+          "$(brew --prefix openssl@3)/bin/openssl" version
+
           command -v openssl
-          openssl version
+          openssl version | grep '^OpenSSL 3[.]'
+
+          echo "All macOS build dependencies verified."
 
       # CHANGED: the original wrote two "PATH=..." lines to GITHUB_ENV, and the
       # second overwrote the first (coreutils was lost). GITHUB_PATH prepends
