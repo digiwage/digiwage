@@ -363,25 +363,62 @@ jobs:
             echo "Verified: ${installed}"
           }
 
-          ensure_formula openssl@3
-          brew link --overwrite --force openssl@3
-
+          # Install all other dependencies before restoring OpenSSL 3.
+          # Homebrew may install OpenSSL 4 as a dependency and replace
+          # the globally linked OpenSSL executable.
           for formula in autoconf automake libtool pkg-config cmake coreutils gnu-sed curl zip unzip; do
             ensure_formula "$formula"
           done
+
+          ensure_formula openssl@3
 
           for tool in autoconf automake glibtool pkg-config cmake gdate gsed zip unzip; do
             command -v "$tool"
           done
 
-          test -x "$(brew --prefix curl)/bin/curl"
-          "$(brew --prefix curl)/bin/curl" --version
+          CURL_BIN="$(brew --prefix curl)/bin/curl"
 
-          test -x "$(brew --prefix openssl@3)/bin/openssl"
-          "$(brew --prefix openssl@3)/bin/openssl" version
+          test -x "$CURL_BIN"
+          "$CURL_BIN" --version
 
-          command -v openssl
-          openssl version | grep '^OpenSSL 3[.]'
+          # Restore OpenSSL 3 only after all installations are complete.
+          echo "Restoring OpenSSL 3 after dependency installation"
+
+          brew link --overwrite --force openssl@3
+
+          OPENSSL_BIN="$(brew --prefix openssl@3)/bin"
+
+          test -x "$OPENSSL_BIN/openssl"
+
+          # Select OpenSSL 3 explicitly, independently of global links.
+          export PATH="$OPENSSL_BIN:$PATH"
+          hash -r
+
+          RESOLVED_OPENSSL="$(command -v openssl)"
+
+          echo "Expected OpenSSL: $OPENSSL_BIN/openssl"
+          echo "Resolved OpenSSL: $RESOLVED_OPENSSL"
+
+          if [ "$RESOLVED_OPENSSL" != "$OPENSSL_BIN/openssl" ]; then
+            echo "::error::Incorrect OpenSSL executable resolved"
+            exit 1
+          fi
+
+          OPENSSL_VERSION="$(openssl version)"
+          echo "$OPENSSL_VERSION"
+
+          case "$OPENSSL_VERSION" in
+            "OpenSSL 3."*)
+              echo "OpenSSL 3 executable verified"
+              ;;
+            *)
+              echo "::error::Unexpected OpenSSL version: $OPENSSL_VERSION"
+              exit 1
+              ;;
+          esac
+
+          # Persist OpenSSL selection for subsequent GitHub Actions steps.
+          printf '%s\n' "$OPENSSL_BIN" >> "$GITHUB_PATH"
 
           echo "All macOS build dependencies verified."
 
