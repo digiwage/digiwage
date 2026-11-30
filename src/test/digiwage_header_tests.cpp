@@ -1,5 +1,8 @@
+#include <limits>
 #include <primitives/block.h>
 #include <chain.h>
+#include <chainparams.h>
+#include <policy/feerate.h>
 #include <key.h>
 #include <protocol.h>
 #include <script/sign.h>
@@ -229,6 +232,18 @@ BOOST_AUTO_TEST_CASE(cold_stake_script_is_recognized)
     CTxDestination destination;
     BOOST_REQUIRE(ExtractDestination(script, destination));
     BOOST_CHECK(destination == CTxDestination{PKHash{uint160{owner}}});
+}
+
+BOOST_AUTO_TEST_CASE(mainnet_launch_feature_set)
+{
+    const auto main = CreateChainParams(ArgsManager{}, CBaseChainParams::MAIN);
+    // Delegated (offline) staking never activates on mainnet at launch.
+    BOOST_CHECK_EQUAL(main->GetConsensus().nOfflineStakeHeight, std::numeric_limits<int>::max());
+    // No DigiWage hardware wallet app exists yet.
+    BOOST_CHECK(!main->HasHardwareWalletSupport());
+    const auto test = CreateChainParams(ArgsManager{}, CBaseChainParams::TESTNET);
+    BOOST_CHECK(!test->HasHardwareWalletSupport());
+    BOOST_CHECK_EQUAL(CURRENCY_UNIT, "WAGE");
 }
 
 BOOST_AUTO_TEST_SUITE_END()
