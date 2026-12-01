@@ -43,7 +43,7 @@
   <true/>
 
   <key>CFBundleIdentifier</key>
-  <string>org.digiwageproject.DigiWage-Qt</string>
+  <string>org.digiwage.DigiWage-Qt</string>
 
   <key>CFBundleURLTypes</key>
   <array>

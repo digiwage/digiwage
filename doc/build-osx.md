@@ -62,7 +62,7 @@ Now that all the required dependencies are installed, let's clone the DigiWage C
 All build scripts and commands will run from this directory.
 
 ``` bash
-git clone --recursive https://github.com/digiwageproject/digiwage.git
+git clone --recursive https://github.com/digiwage/digiwage.git
 ```
 
 ### 5. Install Optional Dependencies

@@ -107,8 +107,8 @@ worktree to save disk space:
 ## Attesting to build outputs
 
 Much like how Gitian build outputs are attested to in a `gitian.sigs`
-repository, Guix build outputs are attested to in the [`guix.sigs`
-repository](https://github.com/digiwageproject/guix.sigs).
+repository, Guix build outputs are attested to in a `guix.sigs`
+repository (DigiWage does not publish one yet).
 
 After you've cloned the `guix.sigs` repository, to attest to the current
 worktree's commit/tag:

@@ -19,7 +19,7 @@ See [dependencies.md](dependencies.md) for a complete overview.
 ### 2. Clone DigiWage Repo
 Now that `git` and all the required dependencies are installed, let's clone the DigiWage Core repository to a directory. All build scripts and commands will run from this directory.
 ``` bash
-git clone https://github.com/digiwageproject/digiwage --recursive
+git clone https://github.com/digiwage/digiwage --recursive
 ```
 
 ### 3. Install Optional Dependencies
