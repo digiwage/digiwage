@@ -1,5 +1,5 @@
-#ifndef ABIFUNCTIONFIELD_H
-#define ABIFUNCTIONFIELD_H
+#ifndef BITCOIN_QT_ABIFUNCTIONFIELD_H
+#define BITCOIN_QT_ABIFUNCTIONFIELD_H
 
 #include <QWidget>
 #include <QStackedWidget>
@@ -103,4 +103,4 @@ protected:
     void paintEvent(QPaintEvent *) override;
 };
 
-#endif // ABIFUNCTIONFIELD_H
+#endif // BITCOIN_QT_ABIFUNCTIONFIELD_H

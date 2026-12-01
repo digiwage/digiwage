@@ -1,5 +1,5 @@
-#ifndef DERIVATIONPATHDIALOG_H
-#define DERIVATIONPATHDIALOG_H
+#ifndef BITCOIN_QT_DERIVATIONPATHDIALOG_H
+#define BITCOIN_QT_DERIVATIONPATHDIALOG_H
 
 #include <QDialog>
 #include <qt/walletmodel.h>
@@ -34,4 +34,4 @@ private:
     Ui::DerivationPathDialog *ui;
 };
 
-#endif // DERIVATIONPATHDIALOG_H
+#endif // BITCOIN_QT_DERIVATIONPATHDIALOG_H

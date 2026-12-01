@@ -39,7 +39,7 @@ See [dependencies.md](dependencies.md) for a complete overview.
 Clone the DigiWage Core repository to a directory. All build scripts and commands will run from this directory.
 
 ```bash
-git clone https://github.com/digiwageproject/digiwage --recursive
+git clone https://github.com/digiwage/digiwage --recursive
 ```
 
 ### 3. Install Optional Dependencies
@@ -50,7 +50,7 @@ It is not necessary to build wallet functionality to run digiwaged or the GUI.
 
 ###### Descriptor Wallet Support
 
-`sqlite3` is required to enable support for [descriptor wallets](https://github.com/digiwageproject/digiwage/blob/master/doc/descriptors.md).
+`sqlite3` is required to enable support for [descriptor wallets](https://descriptors.md).
 
 ```bash
 pkgin install sqlite3

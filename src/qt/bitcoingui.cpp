@@ -397,12 +397,12 @@ void BitcoinGUI::createActions()
     delegationAction = new QAction(tr("Delegations"), this);
     superStakerAction = new QAction(tr("Super Staking"), this);
 
-    QRCTokenAction = new QAction(platformStyle->MultiStatesIcon(":/icons/qrctoken"), tr("&Tokens"), this);
-    QRCTokenAction->setStatusTip(tr("Tokens (send, receive or add tokens to the list)"));
-    QRCTokenAction->setToolTip(QRCTokenAction->statusTip());
-    QRCTokenAction->setCheckable(true);
-    QRCTokenAction->setShortcut(QKeySequence(QStringLiteral("Alt+5")));
-    tabGroup->addAction(QRCTokenAction);
+    DW20TokenAction = new QAction(platformStyle->MultiStatesIcon(":/icons/dw20token"), tr("&Tokens"), this);
+    DW20TokenAction->setStatusTip(tr("Tokens (send, receive or add tokens to the list)"));
+    DW20TokenAction->setToolTip(DW20TokenAction->statusTip());
+    DW20TokenAction->setCheckable(true);
+    DW20TokenAction->setShortcut(QKeySequence(QStringLiteral("Alt+5")));
+    tabGroup->addAction(DW20TokenAction);
 
 #ifdef ENABLE_WALLET
     // These showNormalIfMinimized are needed because Send Coins and Receive Coins
@@ -422,8 +422,8 @@ void BitcoinGUI::createActions()
     connect(sendToContractAction, SIGNAL(triggered()), this, SLOT(gotoSendToContractPage()));
     connect(callContractAction, SIGNAL(triggered()), this, SLOT(showNormalIfMinimized()));
     connect(callContractAction, SIGNAL(triggered()), this, SLOT(gotoCallContractPage()));
-    connect(QRCTokenAction, SIGNAL(triggered()), this, SLOT(showNormalIfMinimized()));
-    connect(QRCTokenAction, SIGNAL(triggered()), this, SLOT(gotoTokenPage()));
+    connect(DW20TokenAction, SIGNAL(triggered()), this, SLOT(showNormalIfMinimized()));
+    connect(DW20TokenAction, SIGNAL(triggered()), this, SLOT(gotoTokenPage()));
     connect(stakeAction, &QAction::triggered, [this]{ showNormalIfMinimized(); });
     connect(stakeAction, &QAction::triggered, this, &BitcoinGUI::gotoStakePage);
     connect(delegationAction, SIGNAL(triggered()), this, SLOT(showNormalIfMinimized()));
@@ -746,7 +746,7 @@ void BitcoinGUI::createToolBars()
             walletStakeActions.append(superStakerAction);
         }
         appNavigationBar->mapGroup(walletStakeAction, walletStakeActions);
-        appNavigationBar->addAction(QRCTokenAction);
+        appNavigationBar->addAction(DW20TokenAction);
         appNavigationBar->buildUi();
         overviewAction->setChecked(true);
     }
@@ -1012,7 +1012,7 @@ void BitcoinGUI::setWalletActionsEnabled(bool enabled)
     receiveCoinsAction->setEnabled(enabled);
     historyAction->setEnabled(enabled);
     smartContractAction->setEnabled(enabled);
-    QRCTokenAction->setEnabled(enabled);
+    DW20TokenAction->setEnabled(enabled);
     encryptWalletAction->setEnabled(enabled);
     backupWalletAction->setEnabled(enabled);
     restoreWalletAction->setEnabled(enabled);
@@ -1186,7 +1186,7 @@ void BitcoinGUI::gotoHistoryPage()
 
 void BitcoinGUI::gotoTokenPage()
 {
-    QRCTokenAction->setChecked(true);
+    DW20TokenAction->setChecked(true);
     if (walletFrame) walletFrame->gotoTokenPage();
 }
 

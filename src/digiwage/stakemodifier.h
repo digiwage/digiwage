@@ -1,5 +1,5 @@
-#ifndef DIGIWAGE_DIGIWAGE_STAKEMODIFIER_H
-#define DIGIWAGE_DIGIWAGE_STAKEMODIFIER_H
+#ifndef BITCOIN_DIGIWAGE_STAKEMODIFIER_H
+#define BITCOIN_DIGIWAGE_STAKEMODIFIER_H
 
 #include <cstdint>
 
@@ -12,4 +12,4 @@ bool ComputeDigiwageStakeModifier(const CBlockIndex* prev, uint64_t first_modifi
 bool GetDigiwageOldModifier(const CBlockIndex* origin, const CBlockIndex* tip,
                            uint64_t& modifier);
 
-#endif
+#endif // BITCOIN_DIGIWAGE_STAKEMODIFIER_H

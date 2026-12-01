@@ -104,6 +104,12 @@ EXPECTED_HOLDER_NAMES = [
     r"Intel Corporation ?",
     r"The Zcash developers",
     r"Jeremy Rubin",
+    r"The Dash developers",
+    r"The PPCoin developers",
+    r"The NovaCoin [Dd]evelopers",
+    r"The BlackCoin [Dd]evelopers",
+    r"The Qtum Core developers",
+    r"The DigiWage developers",
 ]
 
 DOMINANT_STYLE_COMPILED = {}

@@ -2,8 +2,8 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef DIGIWAGE_QT_UITOUR_H
-#define DIGIWAGE_QT_UITOUR_H
+#ifndef BITCOIN_QT_UITOUR_H
+#define BITCOIN_QT_UITOUR_H
 
 #include <QString>
 
@@ -20,4 +20,4 @@ void RunUiTour(BitcoinGUI* window, const QString& outDir);
  *  <outFile> and exits. Proves Send/Receive work through the GUI, not RPC. */
 void RunUiFunctionalTest(BitcoinGUI* window, const QString& destAddress, const QString& amount, const QString& outFile);
 
-#endif // DIGIWAGE_QT_UITOUR_H
+#endif // BITCOIN_QT_UITOUR_H

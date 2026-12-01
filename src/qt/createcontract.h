@@ -1,5 +1,5 @@
-#ifndef CREATECONTRACT_H
-#define CREATECONTRACT_H
+#ifndef BITCOIN_QT_CREATECONTRACT_H
+#define BITCOIN_QT_CREATECONTRACT_H
 
 #include <QWidget>
 
@@ -60,4 +60,4 @@ private:
     bool bCreateUnsigned = false;
 };
 
-#endif // CREATECONTRACT_H
+#endif // BITCOIN_QT_CREATECONTRACT_H

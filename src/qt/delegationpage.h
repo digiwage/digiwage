@@ -1,5 +1,5 @@
-#ifndef DELEGATIONPAGE_H
-#define DELEGATIONPAGE_H
+#ifndef BITCOIN_QT_DELEGATIONPAGE_H
+#define BITCOIN_QT_DELEGATIONPAGE_H
 
 #include <qt/removedelegationpage.h>
 #include <qt/adddelegationpage.h>
@@ -72,4 +72,4 @@ private:
     DelegationListWidget* m_delegationList;
 };
 
-#endif // DELEGATIONPAGE_H
+#endif // BITCOIN_QT_DELEGATIONPAGE_H

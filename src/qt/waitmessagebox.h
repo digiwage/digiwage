@@ -1,5 +1,5 @@
-#ifndef WAITMESSAGEBOX_H
-#define WAITMESSAGEBOX_H
+#ifndef BITCOIN_QT_WAITMESSAGEBOX_H
+#define BITCOIN_QT_WAITMESSAGEBOX_H
 
 #include <QDialog>
 #include <functional>
@@ -18,4 +18,4 @@ private:
     std::function<void()> run;
 };
 
-#endif // WAITMESSAGEBOX_H
+#endif // BITCOIN_QT_WAITMESSAGEBOX_H

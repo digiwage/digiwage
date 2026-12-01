@@ -1,5 +1,5 @@
-#ifndef TOKENLISTWIDGET_H
-#define TOKENLISTWIDGET_H
+#ifndef BITCOIN_QT_TOKENLISTWIDGET_H
+#define BITCOIN_QT_TOKENLISTWIDGET_H
 
 #include <QWidget>
 #include <QVBoxLayout>
@@ -59,4 +59,4 @@ private:
     QList<TokenItemWidget*> m_rows;
 };
 
-#endif // TOKENLISTWIDGET_H
+#endif // BITCOIN_QT_TOKENLISTWIDGET_H

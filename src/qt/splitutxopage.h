@@ -1,5 +1,5 @@
-#ifndef SPLITUTXOPAGE_H
-#define SPLITUTXOPAGE_H
+#ifndef BITCOIN_QT_SPLITUTXOPAGE_H
+#define BITCOIN_QT_SPLITUTXOPAGE_H
 
 #include <QDialog>
 
@@ -51,4 +51,4 @@ private:
     bool bCreateUnsigned = false;
 };
 
-#endif // SPLITUTXOPAGE_H
+#endif // BITCOIN_QT_SPLITUTXOPAGE_H

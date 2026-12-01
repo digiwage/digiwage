@@ -1,5 +1,5 @@
-#ifndef DIGIWAGE_QT_TOKENTRANSACTIONDESC_H
-#define DIGIWAGE_QT_TOKENTRANSACTIONDESC_H
+#ifndef BITCOIN_QT_TOKENTRANSACTIONDESC_H
+#define BITCOIN_QT_TOKENTRANSACTIONDESC_H
 
 #include <QObject>
 #include <QString>
@@ -26,4 +26,4 @@ private:
     static QString FormatTxStatus(interfaces::Wallet& wallet, const interfaces::TokenTx& wtx);
 };
 
-#endif // DIGIWAGE_QT_TOKENTRANSACTIONDESC_H
+#endif // BITCOIN_QT_TOKENTRANSACTIONDESC_H

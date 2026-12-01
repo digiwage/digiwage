@@ -1,5 +1,5 @@
-#ifndef DELEGATIONUTILS_H
-#define DELEGATIONUTILS_H
+#ifndef BITCOIN_DIGIWAGE_DELEGATIONUTILS_H
+#define BITCOIN_DIGIWAGE_DELEGATIONUTILS_H
 
 #include <string>
 #include <vector>
@@ -33,4 +33,4 @@ bool GetUnsignedStaker(const std::vector<unsigned char>& data, std::string& hexS
 bool SetSignedStaker(std::vector<unsigned char>& data, const std::string& base64PoD);
 }
 
-#endif
+#endif // BITCOIN_DIGIWAGE_DELEGATIONUTILS_H

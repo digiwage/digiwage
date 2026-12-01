@@ -1,5 +1,5 @@
-#ifndef DIGIWAGEPUSHBUTTON_H
-#define DIGIWAGEPUSHBUTTON_H
+#ifndef BITCOIN_QT_DIGIWAGEPUSHBUTTON_H
+#define BITCOIN_QT_DIGIWAGEPUSHBUTTON_H
 #include <QPushButton>
 #include <QStyleOptionButton>
 #include <QIcon>
@@ -21,4 +21,4 @@ private:
     QIcon m_downIcon;
 };
 
-#endif // DIGIWAGEPUSHBUTTON_H
+#endif // BITCOIN_QT_DIGIWAGEPUSHBUTTON_H

@@ -2,8 +2,8 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef ADDRESSFIELD_H
-#define ADDRESSFIELD_H
+#ifndef BITCOIN_QT_ADDRESSFIELD_H
+#define BITCOIN_QT_ADDRESSFIELD_H
 
 #include <QComboBox>
 #include <QStringList>
@@ -115,4 +115,4 @@ private:
     bool m_isSetIncludeZeroValue;
 };
 
-#endif // ADDRESSFIELD_H
+#endif // BITCOIN_QT_ADDRESSFIELD_H

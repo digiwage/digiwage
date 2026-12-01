@@ -3,8 +3,8 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef DELEGATIONLISTWIDGET_H
-#define DELEGATIONLISTWIDGET_H
+#ifndef BITCOIN_QT_DELEGATIONLISTWIDGET_H
+#define BITCOIN_QT_DELEGATIONLISTWIDGET_H
 
 #include <QWidget>
 #include <QLabel>
@@ -71,4 +71,4 @@ private:
     QList<DelegationItemWidget*> m_rows;
 };
 
-#endif // DELEGATIONLISTWIDGET_H
+#endif // BITCOIN_QT_DELEGATIONLISTWIDGET_H

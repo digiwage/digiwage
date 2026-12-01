@@ -1,5 +1,5 @@
-#ifndef CONTRACT_UTIL_H
-#define CONTRACT_UTIL_H
+#ifndef BITCOIN_RPC_CONTRACT_UTIL_H
+#define BITCOIN_RPC_CONTRACT_UTIL_H
 
 #include <univalue.h>
 #include <validation.h>
@@ -53,4 +53,4 @@ private:
     bool checkGasForCall = false;
 };
 
-#endif // CONTRACT_UTIL_H
+#endif // BITCOIN_RPC_CONTRACT_UTIL_H

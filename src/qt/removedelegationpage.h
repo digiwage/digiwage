@@ -1,5 +1,5 @@
-#ifndef REMOVEDELEGATIONPAGE_H
-#define REMOVEDELEGATIONPAGE_H
+#ifndef BITCOIN_QT_REMOVEDELEGATIONPAGE_H
+#define BITCOIN_QT_REMOVEDELEGATIONPAGE_H
 
 #include <QDialog>
 class WalletModel;
@@ -49,4 +49,4 @@ private:
     bool bCreateUnsigned = false;
 };
 
-#endif // REMOVEDELEGATIONPAGE_H
+#endif // BITCOIN_QT_REMOVEDELEGATIONPAGE_H

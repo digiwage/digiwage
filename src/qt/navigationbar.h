@@ -3,8 +3,8 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef NAVIGATIONBAR_H
-#define NAVIGATIONBAR_H
+#ifndef BITCOIN_QT_NAVIGATIONBAR_H
+#define BITCOIN_QT_NAVIGATIONBAR_H
 
 #include <QWidget>
 #include <QAction>
@@ -127,5 +127,5 @@ private:
     QMap<QAction*, NavigationBar*> m_subBars;
 };
 
-#endif // NAVIGATIONBAR_H
+#endif // BITCOIN_QT_NAVIGATIONBAR_H
 

@@ -1,8 +1,8 @@
 // Copyright (c) 2012-2013 The PPCoin developers
 // Distributed under the MIT/X11 software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
-#ifndef QUANTUM_POS_H
-#define QUANTUM_POS_H
+#ifndef BITCOIN_POS_H
+#define BITCOIN_POS_H
 
 #include <chain.h>
 #include <primitives/transaction.h>
@@ -75,4 +75,4 @@ bool GetMPoSOutputs(std::vector<CTxOut>& mposOutputList, int64_t nRewardPiece, i
 
 bool CreateMPoSOutputs(CMutableTransaction& txNew, int64_t nRewardPiece, int nHeight, const Consensus::Params& consensusParams, CChain& chain, node::BlockManager& blockman);
 
-#endif // QUANTUM_POS_H
+#endif // BITCOIN_POS_H

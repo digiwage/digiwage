@@ -1,5 +1,5 @@
-#ifndef RESTOREDIALOG_H
-#define RESTOREDIALOG_H
+#ifndef BITCOIN_QT_RESTOREDIALOG_H
+#define BITCOIN_QT_RESTOREDIALOG_H
 
 #include <QDialog>
 
@@ -74,4 +74,4 @@ private:
 
 };
 
-#endif // RESTOREDIALOG_H
+#endif // BITCOIN_QT_RESTOREDIALOG_H

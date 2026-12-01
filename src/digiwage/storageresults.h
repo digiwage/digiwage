@@ -1,3 +1,6 @@
+#ifndef BITCOIN_DIGIWAGE_STORAGERESULTS_H
+#define BITCOIN_DIGIWAGE_STORAGERESULTS_H
+
 #include <uint256.h>
 #include <primitives/transaction.h>
 #include <libethereum/State.h>
@@ -78,3 +81,5 @@ private:
 
 	std::unordered_map<dev::h256, std::vector<TransactionReceiptInfo>> m_cache_result;
 };
+
+#endif // BITCOIN_DIGIWAGE_STORAGERESULTS_H

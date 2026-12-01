@@ -1,5 +1,5 @@
-#ifndef SUPERSTAKERITEMMODEL_H
-#define SUPERSTAKERITEMMODEL_H
+#ifndef BITCOIN_QT_SUPERSTAKERITEMMODEL_H
+#define BITCOIN_QT_SUPERSTAKERITEMMODEL_H
 
 #include <QAbstractItemModel>
 #include <QStringList>
@@ -83,4 +83,4 @@ private:
     friend class SuperStakerItemPriv;
 };
 
-#endif // SUPERSTAKERITEMMODEL_H
+#endif // BITCOIN_QT_SUPERSTAKERITEMMODEL_H

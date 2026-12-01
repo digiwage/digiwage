@@ -1,5 +1,5 @@
-#ifndef QVALIDATEDTEXTEDIT_H
-#define QVALIDATEDTEXTEDIT_H
+#ifndef BITCOIN_QT_QVALIDATEDTEXTEDIT_H
+#define BITCOIN_QT_QVALIDATEDTEXTEDIT_H
 
 #include <QTextEdit>
 
@@ -46,4 +46,4 @@ private Q_SLOTS:
     void markValid();
 };
 
-#endif // QVALIDATEDTEXTEDIT_H
+#endif // BITCOIN_QT_QVALIDATEDTEXTEDIT_H

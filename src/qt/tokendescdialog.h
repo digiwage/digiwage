@@ -1,5 +1,5 @@
-#ifndef TOKENDESCDIALOG_H
-#define TOKENDESCDIALOG_H
+#ifndef BITCOIN_QT_TOKENDESCDIALOG_H
+#define BITCOIN_QT_TOKENDESCDIALOG_H
 
 #include <QDialog>
 
@@ -24,4 +24,4 @@ private:
     Ui::TokenDescDialog *ui;
 };
 
-#endif // TOKENDESCDIALOG_H
+#endif // BITCOIN_QT_TOKENDESCDIALOG_H

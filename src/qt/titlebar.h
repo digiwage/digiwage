@@ -3,8 +3,8 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef TITLEBAR_H
-#define TITLEBAR_H
+#ifndef BITCOIN_QT_TITLEBAR_H
+#define BITCOIN_QT_TITLEBAR_H
 
 #if defined(HAVE_CONFIG_H)
 #include <config/bitcoin-config.h>
@@ -130,4 +130,4 @@ private:
 #endif
 };
 
-#endif // TITLEBAR_H
+#endif // BITCOIN_QT_TITLEBAR_H

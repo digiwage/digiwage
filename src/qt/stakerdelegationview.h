@@ -1,5 +1,5 @@
-#ifndef STAKERDELEGATIONVIEW_H
-#define STAKERDELEGATIONVIEW_H
+#ifndef BITCOIN_QT_STAKERDELEGATIONVIEW_H
+#define BITCOIN_QT_STAKERDELEGATIONVIEW_H
 
 #include <qt/guiutil.h>
 
@@ -84,4 +84,4 @@ public Q_SLOTS:
     void changedAmount();
 };
 
-#endif // STAKERDELEGATIONVIEW_H
+#endif // BITCOIN_QT_STAKERDELEGATIONVIEW_H
