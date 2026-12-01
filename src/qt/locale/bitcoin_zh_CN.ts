@@ -431,11 +431,11 @@ Signing is only possible with addresses of the type 'legacy'.</source>
     </message>
     <message>
         <source>&amp;QRC Tokens</source>
-        <translation type="unfinished">DW20 token</translation>
+        <translation type="unfinished">WRC20 token</translation>
     </message>
     <message>
         <source>QRC Tokens (send, receive or add Tokens in list)</source>
-        <translation type="unfinished">DW20 token（在列表内发送、接收或添加token）</translation>
+        <translation type="unfinished">WRC20 token（在列表内发送、接收或添加token）</translation>
     </message>
     <message>
         <source>E&amp;xit</source>
@@ -2834,7 +2834,7 @@ If you are receiving this error you should request the merchant provide a BIP21 
     </message>
 </context>
 <context>
-    <name>DW20Token</name>
+    <name>WRC20Token</name>
     <message>
         <source>Form</source>
         <translation type="unfinished">表单</translation>

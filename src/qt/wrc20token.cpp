@@ -1,6 +1,6 @@
-#include <qt/dw20token.h>
+#include <qt/wrc20token.h>
 #include <qt/guiutil.h>
-#include <qt/forms/ui_dw20token.h>
+#include <qt/forms/ui_wrc20token.h>
 #include <qt/tokenitemmodel.h>
 #include <qt/walletmodel.h>
 #include <qt/tokentransactionview.h>
@@ -16,9 +16,9 @@
 #include <QSizePolicy>
 #include <QMenu>
 
-DW20Token::DW20Token(const PlatformStyle *platformStyle, QWidget *parent) :
+WRC20Token::WRC20Token(const PlatformStyle *platformStyle, QWidget *parent) :
     QWidget(parent),
-    ui(new Ui::DW20Token),
+    ui(new Ui::WRC20Token),
     m_model(0),
     m_clientModel(0),
     m_tokenTransactionView(0)
@@ -50,9 +50,9 @@ DW20Token::DW20Token(const PlatformStyle *platformStyle, QWidget *parent) :
     ui->scrollArea->setWidget(m_tokenList);
     ui->scrollArea->setWidgetResizable(true);
     GUIUtil::flattenScrollArea(ui->scrollArea); // the page itself scrolls (WalletView::addPage)
-    connect(m_tokenList, &TokenListWidget::sendToken, this, &DW20Token::on_sendToken);
-    connect(m_tokenList, &TokenListWidget::receiveToken, this, &DW20Token::on_receiveToken);
-    connect(m_tokenList, &TokenListWidget::addToken, this, &DW20Token::on_addToken);
+    connect(m_tokenList, &TokenListWidget::sendToken, this, &WRC20Token::on_sendToken);
+    connect(m_tokenList, &TokenListWidget::receiveToken, this, &WRC20Token::on_receiveToken);
+    connect(m_tokenList, &TokenListWidget::addToken, this, &WRC20Token::on_addToken);
 
     contextMenu = new QMenu(m_tokenList);
     contextMenu->addAction(copySenderAction);
@@ -61,23 +61,23 @@ DW20Token::DW20Token(const PlatformStyle *platformStyle, QWidget *parent) :
     contextMenu->addAction(copyTokenAddressAction);
     contextMenu->addAction(removeTokenAction);
 
-    connect(copyTokenAddressAction, &QAction::triggered, this, &DW20Token::copyTokenAddress);
-    connect(copyTokenBalanceAction, &QAction::triggered, this, &DW20Token::copyTokenBalance);
-    connect(copyTokenNameAction, &QAction::triggered, this, &DW20Token::copyTokenName);
-    connect(copySenderAction, &QAction::triggered, this, &DW20Token::copySenderAddress);
-    connect(removeTokenAction, &QAction::triggered, this, &DW20Token::removeToken);
+    connect(copyTokenAddressAction, &QAction::triggered, this, &WRC20Token::copyTokenAddress);
+    connect(copyTokenBalanceAction, &QAction::triggered, this, &WRC20Token::copyTokenBalance);
+    connect(copyTokenNameAction, &QAction::triggered, this, &WRC20Token::copyTokenName);
+    connect(copySenderAction, &QAction::triggered, this, &WRC20Token::copySenderAddress);
+    connect(removeTokenAction, &QAction::triggered, this, &WRC20Token::removeToken);
 
-    connect(m_tokenList, &TokenListWidget::customContextMenuRequested, this, &DW20Token::contextualMenu);
+    connect(m_tokenList, &TokenListWidget::customContextMenuRequested, this, &WRC20Token::contextualMenu);
 
-    connect(m_sendTokenPage, &SendTokenPage::message, this, &DW20Token::message);
+    connect(m_sendTokenPage, &SendTokenPage::message, this, &WRC20Token::message);
 }
 
-DW20Token::~DW20Token()
+WRC20Token::~WRC20Token()
 {
     delete ui;
 }
 
-void DW20Token::setModel(WalletModel *_model)
+void WRC20Token::setModel(WalletModel *_model)
 {
     m_model = _model;
     m_addTokenPage->setModel(m_model);
@@ -87,8 +87,8 @@ void DW20Token::setModel(WalletModel *_model)
     if(m_model && m_model->getTokenItemModel())
     {
         // Set current token
-        connect(m_tokenList->tokenModel(), &QAbstractItemModel::dataChanged, this, &DW20Token::on_dataChanged);
-        connect(m_tokenList->tokenModel(), &QAbstractItemModel::rowsInserted, this, &DW20Token::on_rowsInserted);
+        connect(m_tokenList->tokenModel(), &QAbstractItemModel::dataChanged, this, &WRC20Token::on_dataChanged);
+        connect(m_tokenList->tokenModel(), &QAbstractItemModel::rowsInserted, this, &WRC20Token::on_rowsInserted);
         if(m_tokenList->tokenModel()->rowCount() > 0)
         {
             QModelIndex currentToken(m_tokenList->tokenModel()->index(0, 0));
@@ -97,29 +97,29 @@ void DW20Token::setModel(WalletModel *_model)
     }
 }
 
-void DW20Token::setClientModel(ClientModel *_clientModel)
+void WRC20Token::setClientModel(ClientModel *_clientModel)
 {
     m_clientModel = _clientModel;
     m_sendTokenPage->setClientModel(_clientModel);
     m_addTokenPage->setClientModel(_clientModel);
 }
 
-void DW20Token::on_goToSendTokenPage()
+void WRC20Token::on_goToSendTokenPage()
 {
     m_sendTokenPage->show();
 }
 
-void DW20Token::on_goToReceiveTokenPage()
+void WRC20Token::on_goToReceiveTokenPage()
 {
     m_receiveTokenPage->show();
 }
 
-void DW20Token::on_goToAddTokenPage()
+void WRC20Token::on_goToAddTokenPage()
 {
     m_addTokenPage->show();
 }
 
-void DW20Token::on_currentTokenChanged(QModelIndex index)
+void WRC20Token::on_currentTokenChanged(QModelIndex index)
 {
     if(m_tokenList->tokenModel())
     {
@@ -150,7 +150,7 @@ void DW20Token::on_currentTokenChanged(QModelIndex index)
     }
 }
 
-void DW20Token::on_dataChanged(const QModelIndex &topLeft, const QModelIndex &bottomRight, const QVector<int> &roles)
+void WRC20Token::on_dataChanged(const QModelIndex &topLeft, const QModelIndex &bottomRight, const QVector<int> &roles)
 {
     Q_UNUSED(bottomRight);
     Q_UNUSED(roles);
@@ -166,14 +166,14 @@ void DW20Token::on_dataChanged(const QModelIndex &topLeft, const QModelIndex &bo
     }
 }
 
-void DW20Token::on_currentChanged(QModelIndex current, QModelIndex previous)
+void WRC20Token::on_currentChanged(QModelIndex current, QModelIndex previous)
 {
     Q_UNUSED(previous);
 
     on_currentTokenChanged(current);
 }
 
-void DW20Token::on_rowsInserted(QModelIndex index, int first, int last)
+void WRC20Token::on_rowsInserted(QModelIndex index, int first, int last)
 {
     Q_UNUSED(index);
     Q_UNUSED(first);
@@ -186,7 +186,7 @@ void DW20Token::on_rowsInserted(QModelIndex index, int first, int last)
     }
 }
 
-void DW20Token::contextualMenu(const QPoint &point)
+void WRC20Token::contextualMenu(const QPoint &point)
 {
     QModelIndex index = m_tokenList->indexAt(point);
     if(index.isValid())
@@ -196,7 +196,7 @@ void DW20Token::contextualMenu(const QPoint &point)
     }
 }
 
-void DW20Token::copyTokenAddress()
+void WRC20Token::copyTokenAddress()
 {
     if(indexMenu.isValid())
     {
@@ -205,7 +205,7 @@ void DW20Token::copyTokenAddress()
     }
 }
 
-void DW20Token::copyTokenBalance()
+void WRC20Token::copyTokenBalance()
 {
     if(indexMenu.isValid())
     {
@@ -214,7 +214,7 @@ void DW20Token::copyTokenBalance()
     }
 }
 
-void DW20Token::copyTokenName()
+void WRC20Token::copyTokenName()
 {
     if(indexMenu.isValid())
     {
@@ -223,7 +223,7 @@ void DW20Token::copyTokenName()
     }
 }
 
-void DW20Token::copySenderAddress()
+void WRC20Token::copySenderAddress()
 {
     if(indexMenu.isValid())
     {
@@ -232,7 +232,7 @@ void DW20Token::copySenderAddress()
     }
 }
 
-void DW20Token::removeToken()
+void WRC20Token::removeToken()
 {
     QMessageBox::StandardButton btnRetVal = QMessageBox::question(this, tr("Confirm token remove"), tr("The selected token will be removed from the list. Are you sure?"),
         QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel);
@@ -246,19 +246,19 @@ void DW20Token::removeToken()
     }
 }
 
-void DW20Token::on_sendToken(const QModelIndex &index)
+void WRC20Token::on_sendToken(const QModelIndex &index)
 {
     on_currentTokenChanged(index);
     on_goToSendTokenPage();
 }
 
-void DW20Token::on_receiveToken(const QModelIndex &index)
+void WRC20Token::on_receiveToken(const QModelIndex &index)
 {
     on_currentTokenChanged(index);
     on_goToReceiveTokenPage();
 }
 
-void DW20Token::on_addToken()
+void WRC20Token::on_addToken()
 {
     on_goToAddTokenPage();
 }

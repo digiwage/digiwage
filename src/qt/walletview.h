@@ -22,7 +22,7 @@ class AddressBookPage;
 class CreateContract;
 class SendToContract;
 class CallContract;
-class DW20Token;
+class WRC20Token;
 class StakePage;
 class DelegationPage;
 class SuperStakerPage;
@@ -80,7 +80,7 @@ private:
     CreateContract* createContractPage;
     SendToContract* sendToContractPage;
     CallContract* callContractPage;
-    DW20Token* DW20TokenPage;
+    WRC20Token* WRC20TokenPage;
     StakePage *stakePage;
     DelegationPage* delegationPage;
     SuperStakerPage* superStakerPage;
