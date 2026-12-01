@@ -13,6 +13,7 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QRegularExpression>
+#include <QTimer>
 
 DigiWageVersionChecker::DigiWageVersionChecker(QObject *parent) : QObject(parent)
 {
@@ -29,8 +30,9 @@ void DigiWageVersionChecker::checkAsync()
     QNetworkRequest request{QUrl(DIGIWAGE_RELEASES_API)};
     request.setRawHeader("Accept", "application/vnd.github+json");
     request.setHeader(QNetworkRequest::UserAgentHeader, "DigiWage-Qt");
-    request.setTransferTimeout(30000);
     QNetworkReply* reply = m_manager->get(request);
+    // Give up after 30 s (QNetworkRequest::setTransferTimeout needs Qt 5.15).
+    QTimer::singleShot(30000, reply, &QNetworkReply::abort);
     connect(reply, &QNetworkReply::finished, this, [this, reply] { onFinished(reply); });
 }
 
