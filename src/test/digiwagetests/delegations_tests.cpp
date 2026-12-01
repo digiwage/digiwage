@@ -166,8 +166,9 @@ BOOST_AUTO_TEST_CASE(checking_delegations_contract){
     BOOST_CHECK(delegation.staker == uint160(ParseHex(STAKER_ADDRESS_HEX)));
     BOOST_CHECK(delegation.fee == STAKER_FEE);
 
-    // Verify delegation is valid
-    BOOST_CHECK(DigiWageDelegation::VerifyDelegation(address, delegation) == true);
+    // Verify delegation is valid. DELEGATION_CODE and POD_HEX use the existing
+    // testnet's PoD prefix, so check the proof with that prefix.
+    BOOST_CHECK(SignStr::VerifyMessage(CKeyID(address), delegation.staker.GetReverseHex(), delegation.PoD, TESTNET_POD_MESSAGE_MAGIC));
 
     // Check staker fee
     BOOST_CHECK(delegation.fee == STAKER_FEE);
