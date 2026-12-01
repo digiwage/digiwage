@@ -1,5 +1,5 @@
-#ifndef ADDSUPERSTAKERPAGE_H
-#define ADDSUPERSTAKERPAGE_H
+#ifndef BITCOIN_QT_ADDSUPERSTAKERPAGE_H
+#define BITCOIN_QT_ADDSUPERSTAKERPAGE_H
 
 #include <QDialog>
 
@@ -34,4 +34,4 @@ private:
     WalletModel* m_model;
 };
 
-#endif // ADDSUPERSTAKERPAGE_H
+#endif // BITCOIN_QT_ADDSUPERSTAKERPAGE_H

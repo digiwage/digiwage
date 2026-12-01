@@ -1,5 +1,5 @@
-#ifndef DIGIWAGE_DIGIWAGE_POS_H
-#define DIGIWAGE_DIGIWAGE_POS_H
+#ifndef BITCOIN_DIGIWAGE_POS_H
+#define BITCOIN_DIGIWAGE_POS_H
 
 #include <consensus/amount.h>
 #include <uint256.h>
@@ -21,4 +21,4 @@ bool CheckDigiwageStakeKernel(const CBlockIndex* prev, unsigned int nBits,
                               const COutPoint& prevout, uint32_t nTimeBlock,
                               uint256& proof_hash);
 
-#endif
+#endif // BITCOIN_DIGIWAGE_POS_H

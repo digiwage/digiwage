@@ -3,8 +3,8 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef QSWITCHCONTROL_H
-#define QSWITCHCONTROL_H
+#ifndef BITCOIN_QT_QSWITCHCONTROL_H
+#define BITCOIN_QT_QSWITCHCONTROL_H
 
 #include <QAbstractButton>
 
@@ -34,4 +34,4 @@ private:
     qreal m_position{0}; // knob position: 0 = off, 1 = on
 };
 
-#endif // QSWITCHCONTROL_H
+#endif // BITCOIN_QT_QSWITCHCONTROL_H

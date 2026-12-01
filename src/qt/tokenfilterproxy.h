@@ -1,5 +1,5 @@
-#ifndef TOKENFILTERPROXY_H
-#define TOKENFILTERPROXY_H
+#ifndef BITCOIN_QT_TOKENFILTERPROXY_H
+#define BITCOIN_QT_TOKENFILTERPROXY_H
 
 #include <qt/tokentransactiontablemodel.h>
 #include <QDateTime>
@@ -53,4 +53,4 @@ private:
     bool showInactive;
 };
 
-#endif // TOKENFILTERPROXY_H
+#endif // BITCOIN_QT_TOKENFILTERPROXY_H

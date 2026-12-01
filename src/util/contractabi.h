@@ -1,5 +1,5 @@
-#ifndef CONTRACTABI_H
-#define CONTRACTABI_H
+#ifndef BITCOIN_UTIL_CONTRACTABI_H
+#define BITCOIN_UTIL_CONTRACTABI_H
 #include <string>
 #include <vector>
 #include <map>
@@ -203,4 +203,4 @@ public:
     FunctionABI operator[](std::string name) const;
 };
 
-#endif // CONTRACTABI_H
+#endif // BITCOIN_UTIL_CONTRACTABI_H

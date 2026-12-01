@@ -1,5 +1,5 @@
-#ifndef CONTRACTFUNCTIONFIELD_H
-#define CONTRACTFUNCTIONFIELD_H
+#ifndef BITCOIN_QT_ABIPARAMSFIELD_H
+#define BITCOIN_QT_ABIPARAMSFIELD_H
 
 #include <QWidget>
 #include <QList>
@@ -54,4 +54,4 @@ private:
     const PlatformStyle *m_platfromStyle;
 };
 
-#endif // CONTRACTFUNCTIONFIELD_H
+#endif // BITCOIN_QT_ABIPARAMSFIELD_H

@@ -1,5 +1,5 @@
-#ifndef DELEGATIONITEMMODEL_H
-#define DELEGATIONITEMMODEL_H
+#ifndef BITCOIN_QT_DELEGATIONITEMMODEL_H
+#define BITCOIN_QT_DELEGATIONITEMMODEL_H
 
 #include <QAbstractItemModel>
 #include <QStringList>
@@ -97,4 +97,4 @@ private:
     friend class DelegationItemPriv;
 };
 
-#endif // DELEGATIONITEMMODEL_H
+#endif // BITCOIN_QT_DELEGATIONITEMMODEL_H

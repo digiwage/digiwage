@@ -1,5 +1,5 @@
-#ifndef RECEIVETOKENPAGE_H
-#define RECEIVETOKENPAGE_H
+#ifndef BITCOIN_QT_RECEIVETOKENPAGE_H
+#define BITCOIN_QT_RECEIVETOKENPAGE_H
 
 #include <QDialog>
 
@@ -31,4 +31,4 @@ private:
     const PlatformStyle *platformStyle;
 };
 
-#endif // RECEIVETOKENPAGE_H
+#endif // BITCOIN_QT_RECEIVETOKENPAGE_H

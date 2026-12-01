@@ -1,5 +1,5 @@
-#ifndef DELEGATIONSTAKERITEMMODEL_H
-#define DELEGATIONSTAKERITEMMODEL_H
+#ifndef BITCOIN_QT_DELEGATIONSTAKERITEMMODEL_H
+#define BITCOIN_QT_DELEGATIONSTAKERITEMMODEL_H
 
 #include <qt/bitcoinunits.h>
 #include <QAbstractItemModel>
@@ -78,4 +78,4 @@ private:
     friend class DelegationStakerItemPriv;
 };
 
-#endif // DELEGATIONSTAKERITEMMODEL_H
+#endif // BITCOIN_QT_DELEGATIONSTAKERITEMMODEL_H

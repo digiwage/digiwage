@@ -1,5 +1,5 @@
-#ifndef TOKENITEMMODEL_H
-#define TOKENITEMMODEL_H
+#ifndef BITCOIN_QT_TOKENITEMMODEL_H
+#define BITCOIN_QT_TOKENITEMMODEL_H
 
 #include <QAbstractItemModel>
 #include <QStringList>
@@ -79,4 +79,4 @@ private:
     friend class TokenItemPriv;
 };
 
-#endif // TOKENITEMMODEL_H
+#endif // BITCOIN_QT_TOKENITEMMODEL_H

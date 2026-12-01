@@ -1,5 +1,5 @@
-#ifndef CONTRACTRESULT_H
-#define CONTRACTRESULT_H
+#ifndef BITCOIN_QT_CONTRACTRESULT_H
+#define BITCOIN_QT_CONTRACTRESULT_H
 
 #include <QStackedWidget>
 
@@ -31,4 +31,4 @@ private:
     void updateCallResult(QVariant result, FunctionABI function, QList<QStringList> paramValues);
 };
 
-#endif // CONTRACTRESULT_H
+#endif // BITCOIN_QT_CONTRACTRESULT_H

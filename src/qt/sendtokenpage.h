@@ -1,5 +1,5 @@
-#ifndef SENDTOKENPAGE_H
-#define SENDTOKENPAGE_H
+#ifndef BITCOIN_QT_SENDTOKENPAGE_H
+#define BITCOIN_QT_SENDTOKENPAGE_H
 
 #include <QDialog>
 
@@ -48,4 +48,4 @@ private:
     bool bCreateUnsigned = false;
 };
 
-#endif // SENDTOKENPAGE_H
+#endif // BITCOIN_QT_SENDTOKENPAGE_H

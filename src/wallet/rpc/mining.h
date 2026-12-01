@@ -1,5 +1,5 @@
-#ifndef DIGIWAGE_WALLET_RPC_MINING_H
-#define DIGIWAGE_WALLET_RPC_MINING_H
+#ifndef BITCOIN_WALLET_RPC_MINING_H
+#define BITCOIN_WALLET_RPC_MINING_H
 
 #include <span.h>
 
@@ -9,4 +9,4 @@ namespace wallet {
 Span<const CRPCCommand> GetMiningRPCCommands();
 } // namespace wallet
 
-#endif // DIGIWAGE_WALLET_RPC_MINING_H
+#endif // BITCOIN_WALLET_RPC_MINING_H

@@ -1,5 +1,5 @@
-#ifndef EXECRPCCOMMAND_H
-#define EXECRPCCOMMAND_H
+#ifndef BITCOIN_QT_EXECRPCCOMMAND_H
+#define BITCOIN_QT_EXECRPCCOMMAND_H
 
 #include <QObject>
 #include <QString>
@@ -51,4 +51,4 @@ private:
     QMap<QString, QString> m_translations;
 };
 
-#endif // EXECRPCCOMMAND_H
+#endif // BITCOIN_QT_EXECRPCCOMMAND_H

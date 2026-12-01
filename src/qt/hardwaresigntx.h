@@ -1,5 +1,5 @@
-#ifndef HARDWARESIGNTX_H
-#define HARDWARESIGNTX_H
+#ifndef BITCOIN_QT_HARDWARESIGNTX_H
+#define BITCOIN_QT_HARDWARESIGNTX_H
 
 #include <QObject>
 #include <QWidget>
@@ -128,4 +128,4 @@ private:
     QWidget *widget = 0;
 };
 
-#endif // HARDWARESIGNTX_H
+#endif // BITCOIN_QT_HARDWARESIGNTX_H

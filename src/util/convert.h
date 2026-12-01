@@ -1,5 +1,5 @@
-#ifndef DIGIWAGE_CONVERT_H
-#define DIGIWAGE_CONVERT_H
+#ifndef BITCOIN_UTIL_CONVERT_H
+#define BITCOIN_UTIL_CONVERT_H
 
 ////////////////////////////////////////////////////// digiwage
 #include <uint256.h>
@@ -62,4 +62,4 @@ inline uint160 u160Touint(const dev::u160& in)
 }
 //////////////////////////////////////////////////////
 
-#endif // DIGIWAGE_CONVERT_H
+#endif // BITCOIN_UTIL_CONVERT_H

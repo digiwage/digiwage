@@ -1,5 +1,5 @@
-#ifndef SUPERSTAKERPAGE_H
-#define SUPERSTAKERPAGE_H
+#ifndef BITCOIN_QT_SUPERSTAKERPAGE_H
+#define BITCOIN_QT_SUPERSTAKERPAGE_H
 
 #include <qt/superstakerconfigdialog.h>
 #include <qt/addsuperstakerpage.h>
@@ -75,4 +75,4 @@ private:
     SuperStakerListWidget* m_superStakerList;
 };
 
-#endif // SUPERSTAKERPAGE_H
+#endif // BITCOIN_QT_SUPERSTAKERPAGE_H

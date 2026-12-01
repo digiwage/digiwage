@@ -1,5 +1,5 @@
-#ifndef TOKENAMOUNTFIELD_H
-#define TOKENAMOUNTFIELD_H
+#ifndef BITCOIN_QT_TOKENAMOUNTFIELD_H
+#define BITCOIN_QT_TOKENAMOUNTFIELD_H
 
 #include <QWidget>
 
@@ -59,4 +59,4 @@ private:
     TokenAmountSpinBox *amount;
 };
 
-#endif // TOKENAMOUNTFIELD_H
+#endif // BITCOIN_QT_TOKENAMOUNTFIELD_H

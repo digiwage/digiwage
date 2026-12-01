@@ -1,5 +1,5 @@
-#ifndef DIGIWAGETESTS_TEST_UTILS_H
-#define DIGIWAGETESTS_TEST_UTILS_H
+#ifndef BITCOIN_TEST_DIGIWAGETESTS_TEST_UTILS_H
+#define BITCOIN_TEST_DIGIWAGETESTS_TEST_UTILS_H
 
 #include <util/system.h>
 #include <validation.h>
@@ -77,4 +77,4 @@ inline std::pair<std::vector<ResultExecute>, ByteCodeExecResult> executeBC(std::
     return std::make_pair(res, bceExecRes);
 }
 
-#endif // DIGIWAGETESTS_TEST_UTILS_H
+#endif // BITCOIN_TEST_DIGIWAGETESTS_TEST_UTILS_H

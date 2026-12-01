@@ -1,5 +1,5 @@
-#ifndef DIGIWAGE_QT_TOKENTRANSACTIONRECORD_H
-#define DIGIWAGE_QT_TOKENTRANSACTIONRECORD_H
+#ifndef BITCOIN_QT_TOKENTRANSACTIONRECORD_H
+#define BITCOIN_QT_TOKENTRANSACTIONRECORD_H
 
 #include <consensus/amount.h>
 #include <uint256.h>
@@ -102,4 +102,4 @@ public:
     bool statusUpdateNeeded(int numBlocks);
 };
 
-#endif // BITCOIN_QT_TRANSACTIONRECORD_H
+#endif // BITCOIN_QT_TOKENTRANSACTIONRECORD_H

@@ -1,5 +1,5 @@
-#ifndef HARDWAREKEYSTOREDIALOG_H
-#define HARDWAREKEYSTOREDIALOG_H
+#ifndef BITCOIN_QT_HARDWAREKEYSTOREDIALOG_H
+#define BITCOIN_QT_HARDWAREKEYSTOREDIALOG_H
 
 #include <QDialog>
 #include <QStringList>
@@ -73,4 +73,4 @@ private:
     HardwareKeystoreDialogPriv *d;
 };
 
-#endif // HARDWAREKEYSTOREDIALOG_H
+#endif // BITCOIN_QT_HARDWAREKEYSTOREDIALOG_H

@@ -1,5 +1,5 @@
-#ifndef DIGIWAGE_WALLET_STAKE_H
-#define DIGIWAGE_WALLET_STAKE_H
+#ifndef BITCOIN_WALLET_STAKE_H
+#define BITCOIN_WALLET_STAKE_H
 
 #include <consensus/amount.h>
 #include <wallet/transaction.h>
@@ -32,4 +32,4 @@ uint64_t GetStakeWeight(const CWallet& wallet, uint64_t* pStakerWeight = nullptr
 
 } // namespace wallet
 
-#endif // DIGIWAGE_WALLET_STAKE_H
+#endif // BITCOIN_WALLET_STAKE_H

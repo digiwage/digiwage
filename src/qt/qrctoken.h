@@ -1,5 +1,5 @@
-#ifndef QRCTOKEN_H
-#define QRCTOKEN_H
+#ifndef BITCOIN_QT_QRCTOKEN_H
+#define BITCOIN_QT_QRCTOKEN_H
 
 #include <qt/sendtokenpage.h>
 #include <qt/receivetokenpage.h>
@@ -71,4 +71,4 @@ private:
     TokenListWidget* m_tokenList;
 };
 
-#endif // QRCTOKEN_H
+#endif // BITCOIN_QT_QRCTOKEN_H

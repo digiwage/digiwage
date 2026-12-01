@@ -1,5 +1,5 @@
-#ifndef CALLCONTRACT_H
-#define CALLCONTRACT_H
+#ifndef BITCOIN_QT_CALLCONTRACT_H
+#define BITCOIN_QT_CALLCONTRACT_H
 
 #include <QWidget>
 
@@ -59,4 +59,4 @@ private:
     int m_results;
 };
 
-#endif // CALLCONTRACT_H
+#endif // BITCOIN_QT_CALLCONTRACT_H

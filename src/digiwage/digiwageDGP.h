@@ -1,5 +1,5 @@
-#ifndef DIGIWAGEDGP_H
-#define DIGIWAGEDGP_H
+#ifndef BITCOIN_DIGIWAGE_DIGIWAGEDGP_H
+#define BITCOIN_DIGIWAGE_DIGIWAGEDGP_H
 
 #include <digiwage/digiwagestate.h>
 #include <primitives/block.h>
@@ -91,4 +91,4 @@ private:
     std::vector<uint32_t> dataSchedule;
 
 };
-#endif
+#endif // BITCOIN_DIGIWAGE_DIGIWAGEDGP_H

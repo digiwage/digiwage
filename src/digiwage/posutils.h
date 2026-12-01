@@ -1,5 +1,5 @@
-#ifndef POSUTILS_H
-#define POSUTILS_H
+#ifndef BITCOIN_DIGIWAGE_POSUTILS_H
+#define BITCOIN_DIGIWAGE_POSUTILS_H
 
 #include <uint256.h>
 #include <consensus/amount.h>
@@ -45,4 +45,4 @@ inline bool operator!=(const Delegation& lhs, const Delegation& rhs)
     return !(lhs == rhs);
 }
 
-#endif
+#endif // BITCOIN_DIGIWAGE_POSUTILS_H

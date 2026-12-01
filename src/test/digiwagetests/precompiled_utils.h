@@ -1,5 +1,5 @@
-#ifndef DIGIWAGETESTS_PRECOMPILED_UTILS_H
-#define DIGIWAGETESTS_PRECOMPILED_UTILS_H
+#ifndef BITCOIN_TEST_DIGIWAGETESTS_PRECOMPILED_UTILS_H
+#define BITCOIN_TEST_DIGIWAGETESTS_PRECOMPILED_UTILS_H
 
 #include <boost/test/unit_test.hpp>
 #include <univalue.h>
@@ -107,4 +107,4 @@ private:
         tester.performTests(jsondata);\
     } while(false)
 
-#endif // DIGIWAGETESTS_PRECOMPILED_UTILS_H
+#endif // BITCOIN_TEST_DIGIWAGETESTS_PRECOMPILED_UTILS_H

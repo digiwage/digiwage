@@ -24,7 +24,11 @@ EXCLUDE_FILES_WITH_PREFIX = ['src/crypto/ctaes',
                              'src/minisketch',
                              'src/tinyformat.h',
                              'src/bench/nanobench.h',
-                             'src/test/fuzz/FuzzedDataProvider.h']
+                             'src/test/fuzz/FuzzedDataProvider.h',
+                             # Third-party libraries keep their own guards
+                             'src/cryptopp',
+                             'src/crypto/sph_',
+                             'src/eth_client']
 
 
 def _get_header_file_lst() -> List[str]:

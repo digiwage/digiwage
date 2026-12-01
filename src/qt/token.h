@@ -1,5 +1,5 @@
-#ifndef TOKEN_H
-#define TOKEN_H
+#ifndef BITCOIN_QT_TOKEN_H
+#define BITCOIN_QT_TOKEN_H
 #include <string>
 #include <vector>
 #include <map>
@@ -27,4 +27,4 @@ private:
     TokenData* d;
 };
 
-#endif // TOKEN_H
+#endif // BITCOIN_QT_TOKEN_H

@@ -1,5 +1,5 @@
-#ifndef SENDTOCONTRACT_H
-#define SENDTOCONTRACT_H
+#ifndef BITCOIN_QT_SENDTOCONTRACT_H
+#define BITCOIN_QT_SENDTOCONTRACT_H
 
 #include <QWidget>
 
@@ -69,4 +69,4 @@ private:
     bool bCreateUnsigned = false;
 };
 
-#endif // SENDTOCONTRACT_H
+#endif // BITCOIN_QT_SENDTOCONTRACT_H

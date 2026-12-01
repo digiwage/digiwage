@@ -1,5 +1,5 @@
-#ifndef DIGIWAGEDELEGATION_H
-#define DIGIWAGEDELEGATION_H
+#ifndef BITCOIN_DIGIWAGE_DIGIWAGEDELEGATION_H
+#define BITCOIN_DIGIWAGE_DIGIWAGEDELEGATION_H
 #include <string>
 #include <vector>
 #include <map>
@@ -164,4 +164,4 @@ private:
     DigiWageDelegation& operator=(const DigiWageDelegation&);
     DigiWageDelegationPriv* priv;
 };
-#endif
+#endif // BITCOIN_DIGIWAGE_DIGIWAGEDELEGATION_H

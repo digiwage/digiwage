@@ -1,4 +1,5 @@
-#pragma once
+#ifndef BITCOIN_DIGIWAGE_DIGIWAGESTATE_H
+#define BITCOIN_DIGIWAGE_DIGIWAGESTATE_H
 
 #include <libdevcore/UndefMacros.h>
 #include <libethereum/State.h>
@@ -227,3 +228,5 @@ private:
 
 };
 ///////////////////////////////////////////////////////////////////////////////////////////
+
+#endif // BITCOIN_DIGIWAGE_DIGIWAGESTATE_H

@@ -1,5 +1,5 @@
-#ifndef ABIPARAMITEM_H
-#define ABIPARAMITEM_H
+#ifndef BITCOIN_QT_ABIPARAMITEM_H
+#define BITCOIN_QT_ABIPARAMITEM_H
 
 #include <QWidget>
 #include <QToolButton>
@@ -42,4 +42,4 @@ private:
     bool m_isDeleted;
 };
 
-#endif // ABIPARAMITEM_H
+#endif // BITCOIN_QT_ABIPARAMITEM_H

@@ -1,5 +1,5 @@
-#ifndef EVENTLOG_H
-#define EVENTLOG_H
+#ifndef BITCOIN_QT_EVENTLOG_H
+#define BITCOIN_QT_EVENTLOG_H
 #include <string>
 #include <vector>
 #include <QMap>
@@ -64,4 +64,4 @@ private:
     QMap<QString, QString> m_lstParams;
 };
 
-#endif // EVENTLOG_H
+#endif // BITCOIN_QT_EVENTLOG_H

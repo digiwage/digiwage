@@ -1,8 +1,8 @@
 /**
  * Sign verify message utilities.
  */
-#ifndef UTIL_SIGNSTR_H
-#define UTIL_SIGNSTR_H
+#ifndef BITCOIN_UTIL_SIGNSTR_H
+#define BITCOIN_UTIL_SIGNSTR_H
 
 #include <string>
 #include <key.h>
@@ -54,4 +54,4 @@ inline bool GetKeyIdMessage(const std::string& strMessage, const std::vector<uns
 }
 }
 
-#endif // UTIL_SIGNSTR_H
+#endif // BITCOIN_UTIL_SIGNSTR_H

@@ -1,5 +1,5 @@
-#ifndef TABBARINFO_H
-#define TABBARINFO_H
+#ifndef BITCOIN_QT_TABBARINFO_H
+#define BITCOIN_QT_TABBARINFO_H
 
 #include <QStackedWidget>
 #include <QMap>
@@ -93,4 +93,4 @@ private:
     QIcon* m_iconCloseTab;
 };
 
-#endif // TABBARINFO_H
+#endif // BITCOIN_QT_TABBARINFO_H

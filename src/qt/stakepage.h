@@ -1,5 +1,5 @@
-#ifndef DIGIWAGE_QT_STAKEPAGE_H
-#define DIGIWAGE_QT_STAKEPAGE_H
+#ifndef BITCOIN_QT_STAKEPAGE_H
+#define BITCOIN_QT_STAKEPAGE_H
 
 #include <interfaces/wallet.h>
 
@@ -64,4 +64,4 @@ private:
     void updateAnnualROI();
 };
 
-#endif // DIGIWAGE_QT_STAKEPAGE_H
+#endif // BITCOIN_QT_STAKEPAGE_H

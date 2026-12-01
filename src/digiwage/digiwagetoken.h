@@ -1,5 +1,5 @@
-#ifndef DIGIWAGETOKEN_H
-#define DIGIWAGETOKEN_H
+#ifndef BITCOIN_DIGIWAGE_DIGIWAGETOKEN_H
+#define BITCOIN_DIGIWAGE_DIGIWAGETOKEN_H
 #include <string>
 #include <vector>
 #include <map>
@@ -114,4 +114,4 @@ private:
     DigiWageTokenData* d;
 };
 
-#endif // DIGIWAGETOKEN_H
+#endif // BITCOIN_DIGIWAGE_DIGIWAGETOKEN_H

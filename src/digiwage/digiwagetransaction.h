@@ -1,5 +1,5 @@
-#ifndef DIGIWAGETRANSACTION_H
-#define DIGIWAGETRANSACTION_H
+#ifndef BITCOIN_DIGIWAGE_DIGIWAGETRANSACTION_H
+#define BITCOIN_DIGIWAGE_DIGIWAGETRANSACTION_H
 
 #include <libethereum/Transaction.h>
 
@@ -80,4 +80,4 @@ private:
     dev::Address refundSender;
     bool hasRefundSender;
 };
-#endif
+#endif // BITCOIN_DIGIWAGE_DIGIWAGETRANSACTION_H

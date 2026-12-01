@@ -1,5 +1,5 @@
-#ifndef TOKENVIEW_H
-#define TOKENVIEW_H
+#ifndef BITCOIN_QT_TOKENTRANSACTIONVIEW_H
+#define BITCOIN_QT_TOKENTRANSACTIONVIEW_H
 
 #include <qt/guiutil.h>
 
@@ -94,4 +94,4 @@ public Q_SLOTS:
     void refreshNameWidget();
 };
 
-#endif // TOKENVIEW_H
+#endif // BITCOIN_QT_TOKENTRANSACTIONVIEW_H

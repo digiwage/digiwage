@@ -1,5 +1,5 @@
-#ifndef ADDTOKENPAGE_H
-#define ADDTOKENPAGE_H
+#ifndef BITCOIN_QT_ADDTOKENPAGE_H
+#define BITCOIN_QT_ADDTOKENPAGE_H
 
 #include <QDialog>
 class Token;
@@ -41,4 +41,4 @@ private:
     bool m_validTokenAddress;
 };
 
-#endif // ADDTOKENPAGE_H
+#endif // BITCOIN_QT_ADDTOKENPAGE_H

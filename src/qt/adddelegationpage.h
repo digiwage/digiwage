@@ -1,5 +1,5 @@
-#ifndef ADDDELEGATIONPAGE_H
-#define ADDDELEGATIONPAGE_H
+#ifndef BITCOIN_QT_ADDDELEGATIONPAGE_H
+#define BITCOIN_QT_ADDDELEGATIONPAGE_H
 
 #include <QDialog>
 class WalletModel;
@@ -47,4 +47,4 @@ private:
     bool bCreateUnsigned = false;
 };
 
-#endif // ADDDELEGATIONPAGE_H
+#endif // BITCOIN_QT_ADDDELEGATIONPAGE_H

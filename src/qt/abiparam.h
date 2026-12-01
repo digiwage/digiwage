@@ -1,5 +1,5 @@
-#ifndef CONTRACTPARAMFIELD_H
-#define CONTRACTPARAMFIELD_H
+#ifndef BITCOIN_QT_ABIPARAM_H
+#define BITCOIN_QT_ABIPARAM_H
 
 #include <QWidget>
 #include <QLabel>
@@ -52,4 +52,4 @@ private:
     QSpacerItem *m_hSpacer;
 };
 
-#endif // CONTRACTPARAMFIELD_H
+#endif // BITCOIN_QT_ABIPARAM_H

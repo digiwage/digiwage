@@ -1,5 +1,5 @@
-#ifndef DIGIWAGELEDGER_H
-#define DIGIWAGELEDGER_H
+#ifndef BITCOIN_DIGIWAGE_DIGIWAGELEDGER_H
+#define BITCOIN_DIGIWAGE_DIGIWAGELEDGER_H
 
 #include <string>
 #include <vector>
@@ -177,4 +177,4 @@ private:
     DigiWageLedger& operator=(const DigiWageLedger&);
     DigiWageLedgerPriv* d;
 };
-#endif
+#endif // BITCOIN_DIGIWAGE_DIGIWAGELEDGER_H

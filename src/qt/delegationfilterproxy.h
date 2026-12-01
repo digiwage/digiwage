@@ -1,5 +1,5 @@
-#ifndef DELEGATIONFILTERPROXY_H
-#define DELEGATIONFILTERPROXY_H
+#ifndef BITCOIN_QT_DELEGATIONFILTERPROXY_H
+#define BITCOIN_QT_DELEGATIONFILTERPROXY_H
 
 #include <qt/delegationstakeritemmodel.h>
 
@@ -35,4 +35,4 @@ private:
     CAmount minAmount;
 };
 
-#endif // DELEGATIONFILTERPROXY_H
+#endif // BITCOIN_QT_DELEGATIONFILTERPROXY_H

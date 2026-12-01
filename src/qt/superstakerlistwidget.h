@@ -3,8 +3,8 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef SUPERSTAKERLISTWIDGET_H
-#define SUPERSTAKERLISTWIDGET_H
+#ifndef BITCOIN_QT_SUPERSTAKERLISTWIDGET_H
+#define BITCOIN_QT_SUPERSTAKERLISTWIDGET_H
 
 #include <QWidget>
 #include <QLabel>
@@ -73,4 +73,4 @@ private:
     QList<SuperStakerItemWidget*> m_rows;
 };
 
-#endif // SUPERSTAKERLISTWIDGET_H
+#endif // BITCOIN_QT_SUPERSTAKERLISTWIDGET_H

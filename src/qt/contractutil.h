@@ -1,5 +1,5 @@
-#ifndef CONTRACTUTIL_H
-#define CONTRACTUTIL_H
+#ifndef BITCOIN_QT_CONTRACTUTIL_H
+#define BITCOIN_QT_CONTRACTUTIL_H
 #include <util/contractabi.h>
 #include <QRegularExpression>
 #include <QStringList>
@@ -29,4 +29,4 @@ public:
     static bool looksLikeToken(const ContractABI& abi);
 };
 
-#endif // CONTRACTUTIL_H
+#endif // BITCOIN_QT_CONTRACTUTIL_H

@@ -1,5 +1,5 @@
-#ifndef CONTRACTTABLEMODEL_H
-#define CONTRACTTABLEMODEL_H
+#ifndef BITCOIN_QT_CONTRACTTABLEMODEL_H
+#define BITCOIN_QT_CONTRACTTABLEMODEL_H
 
 #include <QAbstractTableModel>
 #include <QStringList>
@@ -83,4 +83,4 @@ public Q_SLOTS:
     friend class ContractTablePriv;
 };
 
-#endif // CONTRACTTABLEMODEL_H
+#endif // BITCOIN_QT_CONTRACTTABLEMODEL_H

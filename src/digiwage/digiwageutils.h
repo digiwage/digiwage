@@ -1,5 +1,5 @@
-#ifndef DIGIWAGEUTILS_H
-#define DIGIWAGEUTILS_H
+#ifndef BITCOIN_DIGIWAGE_DIGIWAGEUTILS_H
+#define BITCOIN_DIGIWAGE_DIGIWAGEUTILS_H
 
 #include <libdevcore/Common.h>
 #include <libdevcore/FixedHash.h>
@@ -43,4 +43,4 @@ int eth_getChainId(int blockHeight);
 
 }
 
-#endif
+#endif // BITCOIN_DIGIWAGE_DIGIWAGEUTILS_H

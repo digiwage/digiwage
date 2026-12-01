@@ -1,5 +1,5 @@
-#ifndef DIGIWAGEHWITOOL_H
-#define DIGIWAGEHWITOOL_H
+#ifndef BITCOIN_QT_DIGIWAGEHWITOOL_H
+#define BITCOIN_QT_DIGIWAGEHWITOOL_H
 
 #include <QObject>
 #include <QString>
@@ -271,4 +271,4 @@ private:
     DigiWageHwiToolPriv* d;
 };
 
-#endif // DIGIWAGEHWITOOL_H
+#endif // BITCOIN_QT_DIGIWAGEHWITOOL_H
