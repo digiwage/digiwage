@@ -23,7 +23,7 @@
 #include <qt/createcontract.h>
 #include <qt/sendtocontract.h>
 #include <qt/callcontract.h>
-#include <qt/qrctoken.h>
+#include <qt/dw20token.h>
 #include <qt/restoredialog.h>
 #include <qt/stakepage.h>
 #include <qt/delegationpage.h>
@@ -95,8 +95,8 @@ WalletView::WalletView(WalletModel* wallet_model, const PlatformStyle* _platform
     callContractPage = new CallContract(platformStyle);
     callContractPage->setModel(walletModel);
 
-    QRCTokenPage = new QRCToken(platformStyle);
-    QRCTokenPage->setModel(walletModel);
+    DW20TokenPage = new DW20Token(platformStyle);
+    DW20TokenPage->setModel(walletModel);
 
     stakePage = new StakePage(platformStyle);
     stakePage->setWalletModel(walletModel);
@@ -113,7 +113,7 @@ WalletView::WalletView(WalletModel* wallet_model, const PlatformStyle* _platform
     addPage(createContractPage);
     addPage(sendToContractPage);
     addPage(callContractPage);
-    addPage(QRCTokenPage, tr("Tokens"));
+    addPage(DW20TokenPage, tr("Tokens"));
     addPage(stakePage, tr("Staking"));
     addPage(delegationPage, tr("Delegations"));
     addPage(superStakerPage, tr("Super Staking"));
@@ -147,8 +147,8 @@ WalletView::WalletView(WalletModel* wallet_model, const PlatformStyle* _platform
     connect(createContractPage, &CreateContract::message, this, &WalletView::message);
     // Pass through messages from sendToContractPage
     connect(sendToContractPage, &SendToContract::message, this, &WalletView::message);
-    // Pass through messages from QRCTokenPage
-    connect(QRCTokenPage, &QRCToken::message, this, &WalletView::message);
+    // Pass through messages from DW20TokenPage
+    connect(DW20TokenPage, &DW20Token::message, this, &WalletView::message);
     // Pass through messages from delegationPage
     connect(delegationPage, &DelegationPage::message, this, &WalletView::message);
     // Pass through messages from superStakerPage
@@ -187,7 +187,7 @@ void WalletView::setClientModel(ClientModel *_clientModel)
     createContractPage->setClientModel(_clientModel);
     sendToContractPage->setClientModel(_clientModel);
     callContractPage->setClientModel(_clientModel);
-    QRCTokenPage->setClientModel(_clientModel);
+    DW20TokenPage->setClientModel(_clientModel);
     stakePage->setClientModel(_clientModel);
     delegationPage->setClientModel(_clientModel);
     superStakerPage->setClientModel(_clientModel);
@@ -288,7 +288,7 @@ void WalletView::gotoCallContractPage()
 
 void WalletView::gotoTokenPage()
 {
-    showPage(QRCTokenPage);
+    showPage(DW20TokenPage);
 }
 
 void WalletView::gotoStakePage()
