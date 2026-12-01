@@ -167,7 +167,23 @@ public:
 inline CRPCCommand HiddenRPCAlias(std::string name, RpcMethodFnType fn)
 {
     CRPCCommand command{"hidden", fn};
-    command.name = std::move(name);
+    command.name = name;
+    command.actor = [fn, name](const JSONRPCRequest& request, UniValue& result, bool) {
+        result = fn().HandleRequest(request);
+        if (request.mode == JSONRPCRequest::GET_ARGS) {
+            // The argument map names the command it describes: report it
+            // under the alias so clients can convert the alias's arguments.
+            UniValue renamed{UniValue::VARR};
+            for (const UniValue& entry : result.getValues()) {
+                UniValue row{UniValue::VARR};
+                row.push_back(name);
+                for (size_t i = 1; i < entry.size(); ++i) row.push_back(entry[i]);
+                renamed.push_back(row);
+            }
+            result = renamed;
+        }
+        return true;
+    };
     return command;
 }
 
