@@ -31,9 +31,9 @@ QList<BitcoinUnit> BitcoinUnits::availableUnits()
 QString BitcoinUnits::longName(Unit unit)
 {
     switch (unit) {
-    case Unit::BTC: return QString("DIGIWAGE");
-    case Unit::mBTC: return QString("mDIGIWAGE");
-    case Unit::uBTC: return QString::fromUtf8("µDIGIWAGE (bits)");
+    case Unit::BTC: return QString("WAGE");
+    case Unit::mBTC: return QString("mWAGE");
+    case Unit::uBTC: return QString::fromUtf8("µWAGE (bits)");
     case Unit::SAT: return QString("Satoshi (sat)");
     } // no default case, so the compiler can warn about missing cases
     assert(false);

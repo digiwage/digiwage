@@ -653,9 +653,19 @@ class CTransaction:
             % (self.nVersion, repr(self.vin), repr(self.vout), repr(self.wit), self.nLockTime)
 
 
+def _is_coinstake(tx):
+    """Same rule as CTransaction::IsCoinStake(): real inputs, at least two outputs, first output empty."""
+    return (len(tx.vin) > 0 and not (tx.vin[0].prevout.hash == 0 and tx.vin[0].prevout.n == 0xffffffff)
+            and len(tx.vout) >= 2 and tx.vout[0].nValue == 0 and len(tx.vout[0].scriptPubKey) == 0)
+
+
+# Block version DigiWage regtest mines (version bits, >= 6).
+DIGIWAGE_BLOCK_VERSION = 0x20000000
+
+
 class CBlockHeader(object):
     __slots__ = ("hash", "hashMerkleRoot", "hashPrevBlock", "hashStateRoot", "hashUTXORoot", "prevoutStake", "vchBlockSig", "nBits", "nNonce",
-                 "nTime", "nVersion", "sha256")
+                 "nTime", "nVersion", "sha256", "nAccumulatorCheckpoint")
 
     def __init__(self, header=None):
         if header is None:
@@ -671,12 +681,15 @@ class CBlockHeader(object):
             self.hashUTXORoot = header.hashUTXORoot
             self.prevoutStake = header.prevoutStake
             self.vchBlockSig = header.vchBlockSig
+            self.nAccumulatorCheckpoint = getattr(header, "nAccumulatorCheckpoint", 0)
             self.sha256 = header.sha256
             self.hash = header.hash
             self.calc_sha256()
 
     def set_null(self):
-        self.nVersion = 4
+        # DigiWage regtest mines version-bits blocks (>= 6), which use the contract header layout.
+        self.nVersion = DIGIWAGE_BLOCK_VERSION
+        self.nAccumulatorCheckpoint = 0
         self.hashPrevBlock = 0
         self.hashMerkleRoot = 0
         self.nTime = 0
@@ -696,15 +709,19 @@ class CBlockHeader(object):
         self.nTime = struct.unpack("<I", f.read(4))[0]
         self.nBits = struct.unpack("<I", f.read(4))[0]
         self.nNonce = struct.unpack("<I", f.read(4))[0]
-        self.hashStateRoot = deser_uint256(f)
-        self.hashUTXORoot = deser_uint256(f)
-        self.prevoutStake = COutPoint()
-        self.prevoutStake.deserialize(f)
-        self.vchBlockSig = deser_string(f)
+        if self.nVersion == 4:
+            self.nAccumulatorCheckpoint = deser_uint256(f)
+        if self.nVersion >= 6:
+            self.hashStateRoot = deser_uint256(f)
+            self.hashUTXORoot = deser_uint256(f)
+            self.prevoutStake = COutPoint()
+            self.prevoutStake.deserialize(f)
+            self.vchBlockSig = deser_string(f)
         self.sha256 = None
         self.hash = None
 
-    def serialize(self):
+    def serialize_header(self):
+        """Header bytes exactly as DigiWage serializes CBlockHeader."""
         r = b""
         r += struct.pack("<i", self.nVersion)
         r += ser_uint256(self.hashPrevBlock)
@@ -712,25 +729,22 @@ class CBlockHeader(object):
         r += struct.pack("<I", self.nTime)
         r += struct.pack("<I", self.nBits)
         r += struct.pack("<I", self.nNonce)
-        r += ser_uint256(self.hashStateRoot)
-        r += ser_uint256(self.hashUTXORoot)
-        r += self.prevoutStake.serialize() if self.prevoutStake else COutPoint(0, 0xffffffff).serialize()
-        r += ser_string(self.vchBlockSig)
-        return r
-
-    def calc_sha256(self):
-        if self.sha256 is None:
-            r = b""
-            r += struct.pack("<i", self.nVersion)
-            r += ser_uint256(self.hashPrevBlock)
-            r += ser_uint256(self.hashMerkleRoot)
-            r += struct.pack("<I", self.nTime)
-            r += struct.pack("<I", self.nBits)
-            r += struct.pack("<I", self.nNonce)
+        if self.nVersion == 4:
+            r += ser_uint256(self.nAccumulatorCheckpoint)
+        if self.nVersion >= 6:
             r += ser_uint256(self.hashStateRoot)
             r += ser_uint256(self.hashUTXORoot)
             r += self.prevoutStake.serialize() if self.prevoutStake else COutPoint(0, 0xffffffff).serialize()
             r += ser_string(self.vchBlockSig)
+        return r
+
+    def serialize(self):
+        return self.serialize_header()
+
+    def calc_sha256(self):
+        if self.sha256 is None:
+            # Versions below 4 hash with Quark; regtest never produces them.
+            r = self.serialize_header()
             self.sha256 = uint256_from_str(hash256(r))
             self.hash = hash256(r)[::-1].hex()
 
@@ -774,6 +788,9 @@ class CBlock(CBlockHeader):
     def deserialize(self, f):
         super().deserialize(f)
         self.vtx = deser_vector(f, CTransaction)
+        # v2-era (version < 6) proof-of-stake blocks carry the signature after the transactions.
+        if self.nVersion < 6 and len(self.vtx) > 1 and _is_coinstake(self.vtx[1]):
+            self.vchBlockSig = deser_string(f)
 
     def serialize(self, with_witness=True):
         r = b""
@@ -782,6 +799,8 @@ class CBlock(CBlockHeader):
             r += ser_vector(self.vtx, "serialize_with_witness")
         else:
             r += ser_vector(self.vtx, "serialize_without_witness")
+        if self.nVersion < 6 and len(self.vtx) > 1 and _is_coinstake(self.vtx[1]):
+            r += ser_string(self.vchBlockSig)
         return r
 
     # Calculate the merkle root given a vector of transaction hashes

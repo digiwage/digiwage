@@ -1670,6 +1670,27 @@ BOOST_AUTO_TEST_CASE(message_verify)
         MessageVerificationResult::OK);
 }
 
+BOOST_AUTO_TEST_CASE(message_verify_v2_prefix)
+{
+    CKey key;
+    key.MakeNewKey(true);
+    const std::string address = EncodeDestination(PKHash(key.GetPubKey()));
+    const std::string message = "Trust no one";
+    std::string sig;
+
+    // Signatures made by DigiWage v2 wallets use the old prefix and must still verify.
+    BOOST_REQUIRE(MessageSign(key, message, sig, MESSAGE_MAGIC_V2));
+    BOOST_CHECK(MessageVerify(address, sig, message) == MessageVerificationResult::OK);
+
+    // Current signatures verify too.
+    BOOST_REQUIRE(MessageSign(key, message, sig));
+    BOOST_CHECK(MessageVerify(address, sig, message) == MessageVerificationResult::OK);
+
+    // Any other prefix does not.
+    BOOST_REQUIRE(MessageSign(key, message, sig, "Other Signed Message:\n"));
+    BOOST_CHECK(MessageVerify(address, sig, message) == MessageVerificationResult::ERR_NOT_SIGNED);
+}
+
 BOOST_AUTO_TEST_CASE(message_hash)
 {
     const std::string unsigned_tx = "...";

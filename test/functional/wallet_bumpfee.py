@@ -669,7 +669,7 @@ def spend_one_input(node, dest_address, change_size=Decimal("0.04900000"), data=
 
 def test_no_more_inputs_fails(self, rbf_node, dest_address):
     # Throw away some coins to a dummy address so that the test does not hit the max tx size error
-    rbf_node.sendtoaddress("qc4bREjo85FRxUMatqVTVAeaD4XKGHswgm", int(rbf_node.getbalance()/2))
+    rbf_node.sendtoaddress("rQjoPTLNYSBBbLdkwgA6TRC9U53CiCoReS", int(rbf_node.getbalance()/2))
     self.log.info('Test that bumpfee fails when there are no available confirmed outputs')
     # feerate rbf requires confirmed outputs when change output doesn't exist or is insufficient
     self.generatetoaddress(rbf_node, 1, dest_address)

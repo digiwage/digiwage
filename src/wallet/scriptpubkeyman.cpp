@@ -144,6 +144,21 @@ IsMineResult IsMineInner(const LegacyScriptPubKeyMan& keystore, const CScript& s
             ret = std::max(ret, IsMineResult::SPENDABLE);
         }
         break;
+    case TxoutType::COLDSTAKE:
+    {
+        // Cold-stake outputs created by v2 wallets. vSolutions[0] is the staker
+        // key hash, vSolutions[1] the owner key hash. Only the owner can spend
+        // them outside a coinstake, so only the owner treats them as its own.
+        // A staker key alone never makes the output ours.
+        if (sigversion != IsMineSigVersion::TOP) {
+            return IsMineResult::INVALID;
+        }
+        keyID = CKeyID(uint160(vSolutions[1]));
+        if (keystore.HaveKey(keyID)) {
+            ret = std::max(ret, IsMineResult::SPENDABLE);
+        }
+        break;
+    }
     case TxoutType::SCRIPTHASH:
     {
         if (sigversion != IsMineSigVersion::TOP) {
@@ -452,7 +467,8 @@ bool LegacyScriptPubKeyMan::CanGetAddresses(bool internal) const
     LOCK(cs_KeyStore);
     // Check if the keypool has keys
     bool keypool_has_keys;
-    if (internal && m_storage.CanSupportFeature(FEATURE_HD_SPLIT)) {
+    // Non-HD wallets (such as DigiWage v2 wallets) take change keys from the external pool.
+    if (internal && IsHDEnabled() && m_storage.CanSupportFeature(FEATURE_HD_SPLIT)) {
         keypool_has_keys = setInternalKeyPool.size() > 0;
     } else {
         keypool_has_keys = KeypoolCountExternalKeys() > 0;
@@ -1172,9 +1188,14 @@ void LegacyScriptPubKeyMan::LoadKeyPool(int64_t nIndex, const CKeyPool &keypool)
 
 bool LegacyScriptPubKeyMan::CanGenerateKeys() const
 {
-    // A wallet can generate keys if it has an HD seed (IsHDEnabled) or it is a non-HD wallet (pre FEATURE_HD)
+    // A wallet can generate keys if it has an HD seed (IsHDEnabled) or it is a non-HD wallet (pre FEATURE_HD).
+    // DigiWage v2 wallets carry a version number above FEATURE_HD without an HD seed; they already
+    // hold keys and keep generating random keys as v2 did. New, blank and watch-only wallets are
+    // unaffected: they hold no keys yet or have no private keys.
     LOCK(cs_KeyStore);
-    return IsHDEnabled() || !m_storage.CanSupportFeature(FEATURE_HD);
+    if (IsHDEnabled() || !m_storage.CanSupportFeature(FEATURE_HD)) return true;
+    const bool has_keys = !mapKeys.empty() || !mapCryptedKeys.empty();
+    return has_keys && !m_storage.IsWalletFlagSet(WALLET_FLAG_BLANK_WALLET) && !m_storage.IsWalletFlagSet(WALLET_FLAG_DISABLE_PRIVATE_KEYS);
 }
 
 CPubKey LegacyScriptPubKeyMan::GenerateNewSeed()

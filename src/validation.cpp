@@ -203,6 +203,35 @@ static bool CheckDigiwageColdStakeOutputs(const CTransaction& tx, const Consensu
     return true;
 }
 
+// DigiWage stake hardening: a coinstake that spends cold-stake (P2CS) outputs
+// must pay each spent P2CS script at least the total value it spent from that
+// script, so the staker can never redirect the owner's principal through any
+// output (including the trailing free one). `view` must still hold the inputs.
+// Same rule as CheckColdStakePrincipal in the v2 codebase.
+static bool CheckColdStakePrincipal(const CTransaction& tx, const CCoinsViewCache& view, BlockValidationState& state)
+{
+    std::map<CScript, std::pair<CAmount, CAmount>> totals; // script -> (in, out)
+    for (const CTxIn& in : tx.vin) {
+        const Coin& coin = view.AccessCoin(in.prevout);
+        if (IsDigiwageColdStakeScript(coin.out.scriptPubKey)) {
+            totals[coin.out.scriptPubKey].first += coin.out.nValue;
+        }
+    }
+    if (totals.empty()) return true;
+    for (const CTxOut& out : tx.vout) {
+        auto it = totals.find(out.scriptPubKey);
+        if (it != totals.end()) it->second.second += out.nValue;
+    }
+    for (const auto& [script, amounts] : totals) {
+        if (amounts.second < amounts.first) {
+            return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-cs-coldstake-principal",
+                strprintf("coinstake pays %s back to the cold-stake owner, less than the %s spent from it",
+                          FormatMoney(amounts.second), FormatMoney(amounts.first)));
+        }
+    }
+    return true;
+}
+
 // Legacy consensus limits that hold below the contract fork.
 static constexpr unsigned int DIGIWAGE_MAX_TX_SIZE = 150000;           // MAX_ZEROCOIN_TX_SIZE
 static constexpr unsigned int DIGIWAGE_MAX_COINBASE_SCRIPT_SIZE = 150;
@@ -1814,11 +1843,17 @@ CAmount GetBlockSubsidy(int nHeight, const Consensus::Params& consensusParams)
         // The premine is therefore paid by block 1, not by genesis.
         if (nHeight == 0) return 120 * COIN; // Serialized genesis output.
         if (nHeight == 1) return 27179800 * COIN;
-        if (nHeight <= 86400) return 120 * COIN;
-        if (nHeight <= 259200) return 60 * COIN;
-        if (nHeight <= 432000) return 30 * COIN;
-        if (nHeight <= 604800) return 15 * COIN;
-        CAmount nSubsidy = 75 * COIN / 10;
+        // Legacy GetBlockValue tiers (identical on every DigiWage network).
+        CAmount nSubsidy;
+        if (nHeight <= 86400) nSubsidy = 120 * COIN;
+        else if (nHeight <= 259200) nSubsidy = 60 * COIN;
+        else if (nHeight <= 432000) nSubsidy = 30 * COIN;
+        else if (nHeight <= 604800) nSubsidy = 15 * COIN;
+        else nSubsidy = 75 * COIN / 10;
+        // Halving divides whichever tier applies. Mainnet starts halving at
+        // the contract fork (4,000,000), long past the last tier, so it halves
+        // the frozen 7.5 COIN; a test network that forks earlier halves its
+        // current tier, which keeps the mechanism live-testable.
         if (nHeight >= consensusParams.digiwage_halving_start_height) {
             int halvings = (nHeight - consensusParams.digiwage_halving_start_height)
                             / consensusParams.nSubsidyHalvingInterval;
@@ -2409,9 +2444,38 @@ public:
 
 static std::array<ThresholdConditionCache, VERSIONBITS_NUM_BITS> warningcache GUARDED_BY(cs_main);
 
+// The script flags the legacy (v2) codebase uses for every transaction in
+// ConnectBlock. Below the contract fork a DigiWage block must validate exactly
+// as v2 validates it, or mixed v2/v3 networks split: v3's default
+// P2SH|WITNESS|TAPROOT would reject v2-valid spends of witness-program-shaped
+// outputs (v2 has no segwit), and without DERSIG v3 would accept non-DER
+// signatures v2 rejects.
+unsigned int DigiwageLegacyBlockScriptFlags(int nHeight, const Consensus::Params& consensusparams)
+{
+    unsigned int flags = SCRIPT_VERIFY_P2SH | SCRIPT_VERIFY_DERSIG;
+    // v2: fCLTVIsActivated = pindex->pprev->nHeight >= height_start_BIP65
+    if (nHeight - 1 >= consensusparams.BIP65Height) flags |= SCRIPT_VERIFY_CHECKLOCKTIMEVERIFY;
+    if (nHeight >= consensusparams.digiwage_stake_hardening_height) flags |= SCRIPT_VERIFY_COLDSTAKE_STRICT;
+    return flags;
+}
+
+// v2's STANDARD_SCRIPT_VERIFY_FLAGS, which its CheckProofOfStake (AcceptBlock)
+// applies to the coinstake's first input in consensus.
+unsigned int DigiwageLegacyStakeScriptFlags(int nHeight, const Consensus::Params& consensusparams)
+{
+    unsigned int flags = SCRIPT_VERIFY_P2SH | SCRIPT_VERIFY_DERSIG | SCRIPT_VERIFY_STRICTENC |
+                         SCRIPT_VERIFY_MINIMALDATA | SCRIPT_VERIFY_NULLDUMMY |
+                         SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_NOPS;
+    if (nHeight >= consensusparams.digiwage_stake_hardening_height) flags |= SCRIPT_VERIFY_COLDSTAKE_STRICT;
+    return flags;
+}
+
 static unsigned int GetBlockScriptFlags(const CBlockIndex& block_index, const ChainstateManager& chainman)
 {
     const Consensus::Params& consensusparams = chainman.GetConsensus();
+    if (consensusparams.digiwage_history && block_index.nHeight < consensusparams.digiwage_contract_height) {
+        return DigiwageLegacyBlockScriptFlags(block_index.nHeight, consensusparams);
+    }
 
     // BIP16 didn't become active until Apr 1 2012 (on mainnet, and
     // retroactively applied to testnet)
@@ -2450,6 +2514,16 @@ static unsigned int GetBlockScriptFlags(const CBlockIndex& block_index, const Ch
     // Start support sender address in contract output
     if (block_index.nHeight >= consensusparams.QIP5Height) {
         flags |= SCRIPT_OUTPUT_SENDER;
+    }
+
+    // DigiWage stake hardening: strict OP_CHECKCOLDSTAKEVERIFY output checks
+    if (block_index.nHeight >= consensusparams.digiwage_stake_hardening_height) {
+        flags |= SCRIPT_VERIFY_COLDSTAKE_STRICT;
+    }
+    // DigiWage has always enforced strict DER signatures (v2 ConnectBlock);
+    // do not drop it at the contract fork (mainnet's BIP66Height is unset).
+    if (consensusparams.digiwage_history) {
+        flags |= SCRIPT_VERIFY_DERSIG;
     }
 
     return flags;
@@ -3467,6 +3541,10 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
                 state.Invalid(BlockValidationResult::BLOCK_CONSENSUS,
                             tx_state.GetRejectReason(), tx_state.GetDebugMessage());
                 return error("%s: Consensus::CheckTxInputs: %s, %s", __func__, tx.GetHash().ToString(), state.ToString());
+            }
+            if (tx.IsCoinStake() && pindex->nHeight >= params.GetConsensus().digiwage_stake_hardening_height &&
+                !CheckColdStakePrincipal(tx, view, state)) {
+                return error("%s: %s: %s", __func__, tx.GetHash().ToString(), state.ToString());
             }
             nFees += txfee;
             if (!MoneyRange(nFees)) {
@@ -5466,7 +5544,9 @@ static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidatio
         if (nHeight >= consensusParams.digiwage_rhf_height && block.GetBlockTime() % consensusParams.digiwage_time_slot != 0)
             return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "invalid-time-mask", "block timestamp mask not valid");
     }
-    if (!(consensusParams.digiwage_history && nHeight > consensusParams.digiwage_last_pow_height) &&
+    // Legacy (v2) never checked a PoS header's nBits; stake hardening does.
+    if ((!(consensusParams.digiwage_history && nHeight > consensusParams.digiwage_last_pow_height) ||
+         nHeight >= consensusParams.digiwage_stake_hardening_height) &&
         block.nBits != GetNextWorkRequired(pindexPrev, &block, consensusParams, block.IsProofOfStake()))
         return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "bad-diffbits", "incorrect difficulty value");
 
@@ -5629,7 +5709,8 @@ bool Chainstate::UpdateHashProof(const CBlock& block, BlockValidationState& stat
     }
 
     // Check proof-of-work or proof-of-stake
-    if (!(consensusParams.digiwage_history && nHeight >= consensusParams.digiwage_stake_modifier_v2_height) &&
+    if ((!(consensusParams.digiwage_history && nHeight >= consensusParams.digiwage_stake_modifier_v2_height) ||
+         nHeight >= consensusParams.digiwage_stake_hardening_height) &&
         block.nBits != GetNextWorkRequired(pindex->pprev, &block, consensusParams,block.IsProofOfStake()))
         return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "bad-diffbits", strprintf("UpdateHashProof() : incorrect %s", block.IsProofOfWork() ? "proof-of-work" : "proof-of-stake"));
 

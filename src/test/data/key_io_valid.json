@@ -32,7 +32,7 @@
         }
     ],
     [
-        "qZyVCuXUqyVp8YfhwmPrPMrzgeGxDrZNyw",
+        "rNehB884GLRZmQwszc4VMcQZwenqdG9oML",
         "76a914b4110ba93ac54afc14da3bdd19614774a2d55d2988ac",
         {
             "chain": "signet",
@@ -48,7 +48,7 @@
         }
     ],
     [
-        "qgi1bZNuEo5CxGNgbeKbhrrqegjGWpx6qm",
+        "rVPDZmyUf9zxb8ereUzEg7QQuhF9v37G2q",
         "76a914fdeca3b08e38af53d7c4c60e3ad208ce5066441088ac",
         {
             "chain": "regtest",
@@ -208,7 +208,7 @@
         }
     ],
     [
-        "tq1q3vya2h5435jkugq2few7dmktlrwq4ejmd7hluv",
+        "td1q3vya2h5435jkugq2few7dmktlrwq4ejmyxqh70",
         "00148b09d55e958d256e200a4e5de6eecbf8dc0ae65b",
         {
             "chain": "signet",
@@ -217,7 +217,7 @@
         }
     ],
     [
-        "tq1qxkhrl2s6ttrclckldruea0e8anhrehffl8xv7t0pdyrzm08v2hyqhagzwq",
+        "td1qxkhrl2s6ttrclckldruea0e8anhrehffl8xv7t0pdyrzm08v2hyqz0ers6",
         "002035ae3faa1a5ac78fe2df68f99ebf27ecee3cdd29f9cccf2de169062dbcec55c8",
         {
             "chain": "signet",
@@ -226,7 +226,7 @@
         }
     ],
     [
-        "tq1pae5um27ahn8n73pgexe3kcwlp8dhswpn684h2k2w6t9a7w3eq65q2fsgfd",
+        "td1pae5um27ahn8n73pgexe3kcwlp8dhswpn684h2k2w6t9a7w3eq65qlmpfhh",
         "5120ee69cdabddbccf3f4428c9b31b61df09db783833d1eb75594ed2cbdf3a3906a8",
         {
             "chain": "signet",
@@ -235,7 +235,7 @@
         }
     ],
     [
-        "tq1rx9n9g37az8mu236e5jpxdt0m67y4fuq8rhs0ss3djnm0kscfrwvqumv6ep",
+        "td1rx9n9g37az8mu236e5jpxdt0m67y4fuq8rhs0ss3djnm0kscfrwvqffam8m",
         "532031665447dd11f7c54759a48266adfbd78954f0071de0f8422d94f6fb43091b98",
         {
             "chain": "signet",
@@ -244,7 +244,7 @@
         }
     ],
     [
-        "qcrt1qdavt4j2sd7dlhqsavtnfxvzppw6k7qy9sysmgg",
+        "rgtd1qdavt4j2sd7dlhqsavtnfxvzppw6k7qy9muk8hc",
         "00146f58bac9506f9bfb821d62e69330410bb56f0085",
         {
             "chain": "regtest",
@@ -253,7 +253,7 @@
         }
     ],
     [
-        "qcrt1qan8gntac7z7me2ejt4hpru42ad2f759fmy0m3ejvs98656znv7eqqgwzex",
+        "rgtd1qan8gntac7z7me2ejt4hpru42ad2f759fmy0m3ejvs98656znv7eqamdram",
         "0020ecce89afb8f0bdbcab325d6e11f2aaeb549f50a9d91fb8e64c814faa685367b2",
         {
             "chain": "regtest",
@@ -262,7 +262,7 @@
         }
     ],
     [
-        "qcrt1pfwxjqvtt4tcxrtdluukfmy2dv7xd2qzdfy6kajv5nwn4yam3wxkqep00ja",
+        "rgtd1pfwxjqvtt4tcxrtdluukfmy2dv7xd2qzdfy6kajv5nwn4yam3wxkqyjvwkq",
         "51204b8d20316baaf061adbfe72c9d914d678cd5004d49356ec9949ba752777171ac",
         {
             "chain": "regtest",
@@ -271,7 +271,7 @@
         }
     ],
     [
-        "qcrt1sx6p8njlx7h9mc2agz4yg82dzne23050ncq72cneeecez2pst8mahn8xecsf8g6hzl8vwzf",
+        "rgtd1sx6p8njlx7h9mc2agz4yg82dzne23050ncq72cneeecez2pst8mahn8xecsf8g6hz56xfsn",
         "6028368279cbe6f5cbbc2ba8154883a9a29e5517d1f3c03cac4f39ce3225060b3efb799cd9c412746ae2",
         {
             "chain": "regtest",
@@ -312,7 +312,7 @@
         }
     ],
     [
-        "qQEcgj3wgrUE1bwQTXzKAA6oUL3TfU35ug",
+        "rCupeweX7DPyeUDaWNex8QeNjLZM4dgNeo",
         "76a914493c455551e48a1423263b62b127b436106a685488ac",
         {
             "chain": "signet",
@@ -328,7 +328,7 @@
         }
     ],
     [
-        "qHjexhr5LMe6jTxMjnP3ELuQLKxtakvQfD",
+        "r6QrvvSekiZrNLEXnd3gCbSybLUn64V8yn",
         "76a91401f15a4cc063dae4f4d56b89bfbc8bcc9ae5387c88ac",
         {
             "chain": "regtest",
@@ -488,7 +488,7 @@
         }
     ],
     [
-        "tq1q6mwf89hnqhlu8txjgjfs4s7p93ugffn3jvrt4s",
+        "td1q6mwf89hnqhlu8txjgjfs4s7p93ugffn3m55rhn",
         "0014d6dc9396f305ffc3acd244930ac3c12c7884a671",
         {
             "chain": "signet",
@@ -497,7 +497,7 @@
         }
     ],
     [
-        "tq1qafrjalu4d73dql0czau9j6z422434kef235mzljf48ckd5xz3sysud47ch",
+        "td1qafrjalu4d73dql0czau9j6z422434kef235mzljf48ckd5xz3sysflylxd",
         "0020ea472eff956fa2d07df8177859685552ab1adb295469b17e49a9f166d0c28c09",
         {
             "chain": "signet",
@@ -506,7 +506,7 @@
         }
     ],
     [
-        "tq1pwst9qszjrhuv2e7as0flcq9gm698v6gdxzz9e87p07s8rssdx3zq9hu53q",
+        "td1pwst9qszjrhuv2e7as0flcq9gm698v6gdxzz9e87p07s8rssdx3zqs9d406",
         "512074165040521df8c567dd83d3fc00a8de8a76690d30845c9fc17fa071c20d3444",
         {
             "chain": "signet",
@@ -515,7 +515,7 @@
         }
     ],
     [
-        "tq1r3ss76jtsuxe8c8c8lxsehnpak55ylrgr345pww076l536ahjr6jsh967mc",
+        "td1r3ss76jtsuxe8c8c8lxsehnpak55ylrgr345pww076l536ahjr6jszhtl9z",
         "53208c21ed4970e1b27c1f07f9a19bcc3db5284f8d038d681739fed7e91d76f21ea5",
         {
             "chain": "signet",
@@ -524,7 +524,7 @@
         }
     ],
     [
-        "qcrt1q65nhlm4hf2ptg3t264al57p7wjxj2c3s5e0rnu",
+        "rgtd1q65nhlm4hf2ptg3t264al57p7wjxj2c3slpflvv",
         "0014d5277feeb74a82b4456ad57bfa783e748d256230",
         {
             "chain": "regtest",
@@ -533,7 +533,7 @@
         }
     ],
     [
-        "qcrt1qawvc90lpytw3z3k9etdx54l0exq5f5sqfzu5e45kjnl6slwayeeqwlk6nj",
+        "rgtd1qawvc90lpytw3z3k9etdx54l0exq5f5sqfzu5e45kjnl6slwayeeqnv4mh0",
         "0020eb9982bfe122dd1146c5cada6a57efc98144d20048b94cd69694ffa87ddd2672",
         {
             "chain": "regtest",
@@ -542,7 +542,7 @@
         }
     ],
     [
-        "qcrt1p39a4s4vdcw9kqa8w2t0rp7aj8kfxyw7mce5sk5d70x6wnnmpvt7s7u3ggw",
+        "rgtd1p39a4s4vdcw9kqa8w2t0rp7aj8kfxyw7mce5sk5d70x6wnnmpvt7sr0jfvn",
         "5120897b58558dc38b6074ee52de30fbb23d92623bdbc6690b51be79b4e9cf6162fd",
         {
             "chain": "regtest",
@@ -551,7 +551,7 @@
         }
     ],
     [
-        "qcrt1s489d9fhmyel0vzfqsrmew4x7r80asuqesm5hgqacy35daflcyufh3j8cgdtflvt9urw5ua",
+        "rgtd1s489d9fhmyel0vzfqsrmew4x7r80asuqesm5hgqacy35daflcyufh3j8cgdtflvt9h7ynw8",
         "6028a9cad2a6fb267ef6092080f79754de19dfd8701986e97403b82468dea7f8271378c8f843569fb165",
         {
             "chain": "regtest",
@@ -592,7 +592,7 @@
         }
     ],
     [
-        "qHpizrvMDwY8ayoMWEX8L6jphK6hpHg5Dp",
+        "r6Vvy5WveJTtDr5XZ5BmJMHPxKcbDrafEH",
         "76a91402e6cd77e649ad8b281271f158fc964ca3f66cb088ac",
         {
             "chain": "signet",

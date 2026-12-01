@@ -33,10 +33,10 @@ from test_framework.segwit_addr import (
 )
 
 
-ADDRESS_BCRT1_UNSPENDABLE = 'qcrt1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqen882c'
-ADDRESS_BCRT1_UNSPENDABLE_DESCRIPTOR = 'addr(qcrt1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqen882c)#uc8x94y3'
+ADDRESS_BCRT1_UNSPENDABLE = 'rgtd1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqyqyxw9'
+ADDRESS_BCRT1_UNSPENDABLE_DESCRIPTOR = 'addr(rgtd1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqyqyxw9)#43twvr7w'
 # Coins sent to this address can be spent with a witness stack of just OP_TRUE
-ADDRESS_BCRT1_P2WSH_OP_TRUE = 'qcrt1qft5p2uhsdcdc3l2ua4ap5qqfg4pjaqlp250x7us7a8qqhrxrxfsqcvxxf7'
+ADDRESS_BCRT1_P2WSH_OP_TRUE = 'rgtd1qft5p2uhsdcdc3l2ua4ap5qqfg4pjaqlp250x7us7a8qqhrxrxfsq9l98dr'
 
 
 class AddressType(enum.Enum):
@@ -58,7 +58,7 @@ def create_deterministic_address_bcrt1_p2tr_op_true():
     """
     internal_key = (1).to_bytes(32, 'big')
     address = output_key_to_p2tr(taproot_construct(internal_key, [(None, CScript([OP_TRUE]))]).output_pubkey)
-    assert_equal(address, 'qcrt1p9yfmy5h72durp7zrhlw9lf7jpwjgvwdg0jr0lqmmjtgg83266lqs3rx7ch')
+    assert_equal(address, 'rgtd1p9yfmy5h72durp7zrhlw9lf7jpwjgvwdg0jr0lqmmjtgg83266lqsvs9lu2')
     return (address, internal_key)
 
 
@@ -140,12 +140,12 @@ def base58_to_byte_btc(s):
 
 def keyhash_to_p2pkh(hash, main=False):
     assert len(hash) == 20
-    version = 58 if main else 120
+    version = 30 if main else 122
     return byte_to_base58(hash, version)
 
 def scripthash_to_p2sh(hash, main=False):
     assert len(hash) == 20
-    version = 50 if main else 110
+    version = 90 if main else 110
     return byte_to_base58(hash, version)
 
 def key_to_p2pkh(key, main=False):
@@ -167,7 +167,7 @@ def program_to_witness(version, program, main=False):
     assert 0 <= version <= 16
     assert 2 <= len(program) <= 40
     assert version > 0 or len(program) in [20, 32]
-    return encode_segwit_address("qc" if main else "qcrt", version, program)
+    return encode_segwit_address("dw" if main else "rgtd", version, program)
 
 def script_to_p2wsh(script, main=False):
     script = check_script(script)
@@ -203,7 +203,7 @@ def check_script(script):
 
 def bech32_to_bytes(address):
     hrp = address.split('1')[0]
-    if hrp not in ['qc', 'tq', 'qcrt']:
+    if hrp not in ['dw', 'tdw', 'td', 'rgtd']:
         return (None, None)
     version, payload = decode_segwit_address(hrp, address)
     if version is None:
@@ -217,7 +217,7 @@ def address_to_scriptpubkey(address):
     if version is not None:
         return program_to_witness_script(version, payload) # testnet segwit scriptpubkey
     payload, version = base58_to_byte_btc(address)
-    if version == 120:  # testnet pubkey hash
+    if version == 122:  # testnet pubkey hash
         return keyhash_to_p2pkh_script(payload)
     elif version == 110:  # testnet script hash
         return scripthash_to_p2sh_script(payload)
@@ -247,7 +247,7 @@ class TestFrameworkScript(unittest.TestCase):
 
     def test_bech32_decode(self):
         def check_bech32_decode(payload, version):
-            hrp = "tq"
+            hrp = "tdw"
             self.assertEqual(bech32_to_bytes(encode_segwit_address(hrp, version, payload)), (version, payload))
 
         check_bech32_decode(bytes.fromhex('36e3e2a33f328de12e4b43c515a75fba2632ecc3'), 0)

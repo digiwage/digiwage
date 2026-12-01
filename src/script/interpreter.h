@@ -143,6 +143,11 @@ enum : uint32_t {
     // Making unknown public key versions (in BIP 342 scripts) non-standard
     SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_PUBKEYTYPE = (1U << 20),
 
+    // OP_CHECKCOLDSTAKEVERIFY: check every coinstake output between vout[1]
+    // and the trailing free output, whatever the number of inputs (DigiWage
+    // stake hardening, see digiwage_stake_hardening_height).
+    SCRIPT_VERIFY_COLDSTAKE_STRICT = (1U << 21),
+
     // Support sender address in contract output
     //
     SCRIPT_OUTPUT_SENDER = (1U << 29),
@@ -277,7 +282,7 @@ public:
          return false;
     }
 
-    virtual bool CheckColdStake(const CScript&) const { return false; }
+    virtual bool CheckColdStake(const CScript&, bool fStrict) const { return false; }
 
     virtual ~BaseSignatureChecker() {}
 };
@@ -315,7 +320,7 @@ public:
     bool CheckSchnorrSignature(Span<const unsigned char> sig, Span<const unsigned char> pubkey, SigVersion sigversion, ScriptExecutionData& execdata, ScriptError* serror = nullptr) const override;
     bool CheckLockTime(const CScriptNum& nLockTime) const override;
     bool CheckSequence(const CScriptNum& nSequence) const override;
-    bool CheckColdStake(const CScript& script) const override
+    bool CheckColdStake(const CScript& script, bool fStrict) const override
     {
         if (txTo->vin.empty() || txTo->vin[0].prevout.IsNull() ||
             txTo->vout.size() < 2 || !txTo->vout[0].IsEmpty()) return false;
@@ -325,11 +330,17 @@ public:
         }
         if (txTo->vout[1].scriptPubKey != script) return false;
         // Every output except the marker (0), vout[1] (checked above), and
-        // the trailing free output (reserved for a masternode/budget
-        // payment, validated separately by CheckColdStakeFreeOutput) must
+        // the trailing free output (the legacy masternode/budget payment) must
         // also pay back to the cold-stake script this coinstake spends from.
-        for (size_t i = 2; i + 1 < txTo->vout.size(); ++i) {
-            if (txTo->vout[i].scriptPubKey != script) return false;
+        // The legacy (v2) rule only ran this loop with more than three inputs,
+        // i.e. never for a real coinstake; it is kept below the stake-hardening
+        // height so history validates exactly as v2 validated it. The trailing
+        // output cannot take the owner's principal from that height either:
+        // ConnectBlock's CheckColdStakePrincipal bounds it by value.
+        if (fStrict || txTo->vin.size() > 3) {
+            for (size_t i = 2; i + 1 < txTo->vout.size(); ++i) {
+                if (txTo->vout[i].scriptPubKey != script) return false;
+            }
         }
         return true;
     }
@@ -364,7 +375,7 @@ public:
     {
         return m_checker.CheckSequence(nSequence);
     }
-    bool CheckColdStake(const CScript& script) const override { return m_checker.CheckColdStake(script); }
+    bool CheckColdStake(const CScript& script, bool fStrict) const override { return m_checker.CheckColdStake(script, fStrict); }
 };
 
 template <class T>

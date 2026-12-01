@@ -29,7 +29,7 @@ class DigiWageAssignMPoSFeesToGasRefundTest(BitcoinTestFramework):
         self.node.importprivkey(privkey)
 
         self.node.setmocktime(int(time.time()) - 1000000)
-        self.node.generatetoaddress(200 + COINBASE_MATURITY, "qSrM9K6FMhZ29Vkp8Rdk8Jp66bbfpjFETq")
+        self.node.generatetoaddress(200 + COINBASE_MATURITY, "rFXZ7Xgpn4UmnN2zBGJP6ZMfMc7ZF3TaUb")
 
         activate_mpos(self.node)
         # First setup a dummy contract

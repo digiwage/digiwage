@@ -29,6 +29,24 @@ void ReadSigNetArgs(const ArgsManager& args, CChainParams::SigNetOptions& option
     }
 }
 
+void ReadParityNetArgs(const ArgsManager& args, CChainParams::ParityNetOptions& options)
+{
+    auto height = [&](const char* name, int& out) {
+        if (!args.IsArgSet(name)) return;
+        const int64_t v{args.GetIntArg(name, 0)};
+        if (v < 1 || v > std::numeric_limits<int>::max()) {
+            throw std::runtime_error(strprintf("Invalid %s height (%d)", name, v));
+        }
+        out = static_cast<int>(v);
+    };
+    options.port = static_cast<uint16_t>(args.GetIntArg("-parityport", options.port));
+    height("-paritycontractheight", options.contract_height);
+    height("-parityhardeningheight", options.hardening_height);
+    height("-parityhalvingstartheight", options.halving_start_height);
+    height("-parityhalvinginterval", options.halving_interval);
+    height("-parityofflinestakeheight", options.offline_stake_height);
+}
+
 void ReadRegTestArgs(const ArgsManager& args, CChainParams::RegTestOptions& options)
 {
     if (auto value = args.GetBoolArg("-fastprune")) options.fastprune = *value;
@@ -101,6 +119,11 @@ std::unique_ptr<const CChainParams> CreateChainParams(const ArgsManager& args, c
     if (chain == CBaseChainParams::MAIN) {
         return CChainParams::Main();
     } else if (chain == CBaseChainParams::TESTNET) {
+        if (args.GetBoolArg("-paritynet", false)) {
+            auto opts = CChainParams::ParityNetOptions{};
+            ReadParityNetArgs(args, opts);
+            return CChainParams::ParityNet(opts);
+        }
         return CChainParams::TestNet();
     } else if (chain == CBaseChainParams::SIGNET) {
         auto opts = CChainParams::SigNetOptions{};

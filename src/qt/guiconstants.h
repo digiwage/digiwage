@@ -71,6 +71,6 @@ static constexpr int DEFAULT_PRUNE_TARGET_GB{2};
 #define DIGIWAGE_INFO_TESTNET "<a href='https://testnet.digiwage.org/%1/%2'>%2</a>"
 
 /* Hardware wallet interface uri */
-#define DIGIWAGE_HWI_TOOL "<a href='https://github.com/digiwageproject/HWI/tags'>HWI Tool</a>"
+#define DIGIWAGE_HWI_TOOL "<a href='https://github.com/digiwage'>HWI Tool</a>"
 
 #endif // BITCOIN_QT_GUICONSTANTS_H

@@ -99,7 +99,7 @@ def convert_btc_address_to_digiwage(addr, main=False):
 
 def convert_btc_bech32_address_to_digiwage(addr, main=False, encoding=Encoding.BECH32):
     encoding, hdr, data = bech32_decode(addr)
-    return bech32_encode(encoding, 'qcrt' if not main else 'qc', data)
+    return bech32_encode(encoding, 'rgtd' if not main else 'dw', data)
 
 
 def p2pkh_to_hex_hash(address):
@@ -483,8 +483,8 @@ def create_unsigned_mpos_block(node, staking_prevouts, nTime=None, block_fees=0)
 def activate_mpos(node, use_cache=True):
     if not node.getblockcount():
         node.setmocktime(int(time.time()) - 1000000)
-    node.generatetoaddress(4990-COINBASE_MATURITY-node.getblockcount(), "qSrM9K6FMhZ29Vkp8Rdk8Jp66bbfpjFETq")
-    staking_prevouts = collect_prevouts(node, address="qSrM9K6FMhZ29Vkp8Rdk8Jp66bbfpjFETq")
+    node.generatetoaddress(4990-COINBASE_MATURITY-node.getblockcount(), "rFXZ7Xgpn4UmnN2zBGJP6ZMfMc7ZF3TaUb")
+    staking_prevouts = collect_prevouts(node, address="rFXZ7Xgpn4UmnN2zBGJP6ZMfMc7ZF3TaUb")
 
     for i in range(COINBASE_MATURITY+10):
         time.sleep(0.05)
@@ -505,7 +505,7 @@ def activate_mpos(node, use_cache=True):
                 break
 
         if len(staking_prevouts) < 20:
-            staking_prevouts = collect_prevouts(node, address="qSrM9K6FMhZ29Vkp8Rdk8Jp66bbfpjFETq")
+            staking_prevouts = collect_prevouts(node, address="rFXZ7Xgpn4UmnN2zBGJP6ZMfMc7ZF3TaUb")
 
 
 def wif_to_ECKey(wif):

@@ -668,10 +668,10 @@ static RPCHelpMan getaddressdeltas()
                 },
             },
             RPCExamples{
-                HelpExampleCli("getaddressdeltas", "'{\"addresses\": [\"QD1ZrZNe3JUo7ZycKEYQQiQAWd9y54F4XX\"]}'")
-        + HelpExampleRpc("getaddressdeltas", "{\"addresses\": [\"QD1ZrZNe3JUo7ZycKEYQQiQAWd9y54F4XX\"]}") +
-                HelpExampleCli("getaddressdeltas", "'{\"addresses\": [\"QD1ZrZNe3JUo7ZycKEYQQiQAWd9y54F4XX\"], \"start\": 5000, \"end\": 5500, \"chainInfo\": true}'")
-        + HelpExampleRpc("getaddressdeltas", "{\"addresses\": [\"QD1ZrZNe3JUo7ZycKEYQQiQAWd9y54F4XX\"], \"start\": 5000, \"end\": 5500, \"chainInfo\": true}")
+                HelpExampleCli("getaddressdeltas", "'{\"addresses\": [\"DLtHGdKrsRy92sDGeuYoKL3vX1CVrZ5YVc\"]}'")
+        + HelpExampleRpc("getaddressdeltas", "{\"addresses\": [\"DLtHGdKrsRy92sDGeuYoKL3vX1CVrZ5YVc\"]}") +
+                HelpExampleCli("getaddressdeltas", "'{\"addresses\": [\"DLtHGdKrsRy92sDGeuYoKL3vX1CVrZ5YVc\"], \"start\": 5000, \"end\": 5500, \"chainInfo\": true}'")
+        + HelpExampleRpc("getaddressdeltas", "{\"addresses\": [\"DLtHGdKrsRy92sDGeuYoKL3vX1CVrZ5YVc\"], \"start\": 5000, \"end\": 5500, \"chainInfo\": true}")
             },
     [&](const RPCHelpMan& self, const JSONRPCRequest& request) -> UniValue
 {
@@ -797,8 +797,8 @@ static RPCHelpMan getaddressbalance()
                     }
                 },
                 RPCExamples{
-                    HelpExampleCli("getaddressbalance", "'{\"addresses\": [\"QD1ZrZNe3JUo7ZycKEYQQiQAWd9y54F4XX\"]}'")
-            + HelpExampleRpc("getaddressbalance", "{\"addresses\": [\"QD1ZrZNe3JUo7ZycKEYQQiQAWd9y54F4XX\"]}")
+                    HelpExampleCli("getaddressbalance", "'{\"addresses\": [\"DLtHGdKrsRy92sDGeuYoKL3vX1CVrZ5YVc\"]}'")
+            + HelpExampleRpc("getaddressbalance", "{\"addresses\": [\"DLtHGdKrsRy92sDGeuYoKL3vX1CVrZ5YVc\"]}")
                 },
         [&](const RPCHelpMan& self, const JSONRPCRequest& request) -> UniValue
 {
@@ -898,10 +898,10 @@ static RPCHelpMan getaddressutxos()
                     },
                 },
                 RPCExamples{
-                    HelpExampleCli("getaddressutxos", "'{\"addresses\": [\"QD1ZrZNe3JUo7ZycKEYQQiQAWd9y54F4XX\"]}'")
-            + HelpExampleRpc("getaddressutxos", "{\"addresses\": [\"QD1ZrZNe3JUo7ZycKEYQQiQAWd9y54F4XX\"]}") +
-                    HelpExampleCli("getaddressutxos", "'{\"addresses\": [\"QD1ZrZNe3JUo7ZycKEYQQiQAWd9y54F4XX\"], \"chainInfo\": true}'")
-            + HelpExampleRpc("getaddressutxos", "{\"addresses\": [\"QD1ZrZNe3JUo7ZycKEYQQiQAWd9y54F4XX\"], \"chainInfo\": true}")
+                    HelpExampleCli("getaddressutxos", "'{\"addresses\": [\"DLtHGdKrsRy92sDGeuYoKL3vX1CVrZ5YVc\"]}'")
+            + HelpExampleRpc("getaddressutxos", "{\"addresses\": [\"DLtHGdKrsRy92sDGeuYoKL3vX1CVrZ5YVc\"]}") +
+                    HelpExampleCli("getaddressutxos", "'{\"addresses\": [\"DLtHGdKrsRy92sDGeuYoKL3vX1CVrZ5YVc\"], \"chainInfo\": true}'")
+            + HelpExampleRpc("getaddressutxos", "{\"addresses\": [\"DLtHGdKrsRy92sDGeuYoKL3vX1CVrZ5YVc\"], \"chainInfo\": true}")
                 },
         [&](const RPCHelpMan& self, const JSONRPCRequest& request) -> UniValue
 {
@@ -998,8 +998,8 @@ static RPCHelpMan getaddressmempool()
                     }
                 },
                 RPCExamples{
-                    HelpExampleCli("getaddressmempool", "'{\"addresses\": [\"QD1ZrZNe3JUo7ZycKEYQQiQAWd9y54F4XX\"]}'")
-            + HelpExampleRpc("getaddressmempool", "{\"addresses\": [\"QD1ZrZNe3JUo7ZycKEYQQiQAWd9y54F4XX\"]}")
+                    HelpExampleCli("getaddressmempool", "'{\"addresses\": [\"DLtHGdKrsRy92sDGeuYoKL3vX1CVrZ5YVc\"]}'")
+            + HelpExampleRpc("getaddressmempool", "{\"addresses\": [\"DLtHGdKrsRy92sDGeuYoKL3vX1CVrZ5YVc\"]}")
                 },
         [&](const RPCHelpMan& self, const JSONRPCRequest& request) -> UniValue
 {
@@ -1128,10 +1128,10 @@ static RPCHelpMan getaddresstxids()
                     }
                 },
                 RPCExamples{
-                    HelpExampleCli("getaddresstxids", "'{\"addresses\": [\"QD1ZrZNe3JUo7ZycKEYQQiQAWd9y54F4XX\"]}'")
-            + HelpExampleRpc("getaddresstxids", "{\"addresses\": [\"QD1ZrZNe3JUo7ZycKEYQQiQAWd9y54F4XX\"]}") +
-                    HelpExampleCli("getaddresstxids", "'{\"addresses\": [\"QD1ZrZNe3JUo7ZycKEYQQiQAWd9y54F4XX\"], \"start\": 5000, \"end\": 5500}'")
-            + HelpExampleRpc("getaddresstxids", "{\"addresses\": [\"QD1ZrZNe3JUo7ZycKEYQQiQAWd9y54F4XX\"], \"start\": 5000, \"end\": 5500}")
+                    HelpExampleCli("getaddresstxids", "'{\"addresses\": [\"DLtHGdKrsRy92sDGeuYoKL3vX1CVrZ5YVc\"]}'")
+            + HelpExampleRpc("getaddresstxids", "{\"addresses\": [\"DLtHGdKrsRy92sDGeuYoKL3vX1CVrZ5YVc\"]}") +
+                    HelpExampleCli("getaddresstxids", "'{\"addresses\": [\"DLtHGdKrsRy92sDGeuYoKL3vX1CVrZ5YVc\"], \"start\": 5000, \"end\": 5500}'")
+            + HelpExampleRpc("getaddresstxids", "{\"addresses\": [\"DLtHGdKrsRy92sDGeuYoKL3vX1CVrZ5YVc\"], \"start\": 5000, \"end\": 5500}")
                 },
         [&](const RPCHelpMan& self, const JSONRPCRequest& request) -> UniValue
 {

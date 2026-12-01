@@ -1,3 +1,5 @@
+#include <validation.h>
+#include <script/interpreter.h>
 #include <digiwage/pos.h>
 
 #include <digiwage/stakemodifier.h>
@@ -68,6 +70,19 @@ bool CheckDigiwageKernel(const CBlock& block, const CBlockIndex* prev,
         uint64_t old_modifier = 0;
         if (!GetDigiwageOldModifier(origin, prev, old_modifier)) {
             return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "digiwage-modifier-unavailable");
+        }
+    }
+    // Legacy CheckProofOfStake also verifies the stake input's script with v2's
+    // standard flags (in consensus, from AcceptBlock). Mirror it below the fork
+    // so v3 rejects exactly the coinstakes v2 rejects.
+    if (height < consensus.digiwage_contract_height) {
+        const CTransaction& tx = *block.vtx[1];
+        ScriptError serror;
+        if (!VerifyScript(tx.vin[0].scriptSig, coin.out.scriptPubKey, nullptr,
+                          DigiwageLegacyStakeScriptFlags(height, consensus),
+                          TransactionSignatureChecker(&tx, 0, coin.out.nValue, MissingDataBehavior::FAIL), &serror)) {
+            return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-digiwage-stake-signature",
+                                 ScriptErrorString(serror));
         }
     }
     if (!CheckDigiwageStakeKernel(prev, block.nBits, origin, coin.out.nValue, outpoint, block.nTime, proof_hash)) {

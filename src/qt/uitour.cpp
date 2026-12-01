@@ -247,7 +247,7 @@ private:
         if (QAbstractButton* customFeeRadio = m_win->findChild<QAbstractButton*>("radioCustomFee")) {
             customFeeRadio->click();
             if (BitcoinAmountField* customFee = m_win->findChild<BitcoinAmountField*>("customFee")) {
-                customFee->setValue(2 * COIN / 100); // 0.02 DIGIWAGE/kvB
+                customFee->setValue(2 * COIN / 100); // 0.02 WAGE/kvB
             }
         }
 

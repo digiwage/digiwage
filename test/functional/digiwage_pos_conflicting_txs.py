@@ -39,7 +39,7 @@ class DigiWagePOSConflictingStakingMempoolTxTest(BitcoinTestFramework):
         staking_nodes_prevouts = []
         self.nodes[1].generate(3)
         self.sync_disconnected_nodes(self.nodes[1], self.nodes[0])
-        last_block_hashes = self.nodes[0].generatetoaddress(20, "qSrM9K6FMhZ29Vkp8Rdk8Jp66bbfpjFETq")
+        last_block_hashes = self.nodes[0].generatetoaddress(20, "rFXZ7Xgpn4UmnN2zBGJP6ZMfMc7ZF3TaUb")
         self.sync_disconnected_nodes(self.nodes[0], self.nodes[1])
         self.nodes[1].generate(COINBASE_MATURITY)
         self.sync_disconnected_nodes(self.nodes[1], self.nodes[0])

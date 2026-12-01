@@ -835,9 +835,9 @@ RPCHelpMan createmultisig()
                 },
                 RPCExamples{
             "\nCreate a multisig address from 2 public keys\n"
-            + HelpExampleCli("createmultisig", "2 \"[\\\"QjWnDZxwLhrJDcp4Hisse8RfBo2jRDZY5Z\\\",\\\"Q6sSauSf5pF2UkUwvKGq4qjNRzBZYqgEL5\\\"]\"") +
+            + HelpExampleCli("createmultisig", "2 \"[\\\"DU3teXcsTesmKUudbyYx4codZfpKa5YWcR\\\",\\\"DEk9zyPsuwjNQ3icFzHDyTP8SNE6L9AM6m\\\"]\"") +
             "\nAs a JSON-RPC call\n"
-            + HelpExampleRpc("createmultisig", "2, [\"QjWnDZxwLhrJDcp4Hisse8RfBo2jRDZY5Z\",\"Q6sSauSf5pF2UkUwvKGq4qjNRzBZYqgEL5\"]")
+            + HelpExampleRpc("createmultisig", "2, [\"DU3teXcsTesmKUudbyYx4codZfpKa5YWcR\",\"DEk9zyPsuwjNQ3icFzHDyTP8SNE6L9AM6m\"]")
                 },
         [&](const RPCHelpMan& self, const JSONRPCRequest& request) -> UniValue
 {

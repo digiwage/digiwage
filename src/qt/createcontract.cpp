@@ -63,7 +63,7 @@ CreateContract::CreateContract(const PlatformStyle *platformStyle, QWidget *pare
     ui->labelInterface->setToolTip(tr("Optional. The contract's ABI (JSON), also produced by the compiler. Pasting it here lets you fill in constructor arguments below instead of hand-appending them to the bytecode."));
     ui->labelSenderAddress->setToolTip(tr("The digiwage address that will be used to create the contract."));
     ui->labelGasLimit->setToolTip(tr("The maximum computation ('gas') the deployment may use. Unused gas is refunded; if the deployment needs more than this, it fails and gas already spent is lost. The default is generous for most contracts."));
-    ui->labelGasPrice->setToolTip(tr("The price per unit of gas, in DIGIWAGE. Max cost = Gas Limit x Gas Price. Higher values do not speed anything up on this network; leave this at the default unless you have a reason to change it."));
+    ui->labelGasPrice->setToolTip(tr("The price per unit of gas, in WAGE. Max cost = Gas Limit x Gas Price. Higher values do not speed anything up on this network; leave this at the default unless you have a reason to change it."));
 
     m_tabInfo = new TabBarInfo(ui->stackedWidget);
     m_tabInfo->addTab(0, tr("Create Contract"));
@@ -124,7 +124,7 @@ void CreateContract::setModel(WalletModel *_model)
     if (m_model && m_model->getOptionsModel())
         connect(m_model->getOptionsModel(), &OptionsModel::displayUnitChanged, this, &CreateContract::updateDisplayUnit);
 
-    // update the display unit, to not use the default ("DIGIWAGE")
+    // update the display unit, to not use the default ("WAGE")
     updateDisplayUnit();
 
     bCreateUnsigned = m_model->createUnsigned();
@@ -303,7 +303,7 @@ void CreateContract::on_gasInfoChanged(quint64 blockGasLimit, quint64 minGasPric
 {
     Q_UNUSED(nGasPrice);
     ui->labelGasLimit->setToolTip(tr("Gas limit. Default = %1, Max = %2").arg(DEFAULT_GAS_LIMIT_OP_CREATE).arg(blockGasLimit));
-    ui->labelGasPrice->setToolTip(tr("Gas price: DIGIWAGE price per gas unit. Default = %1, Min = %2").arg(QString::fromStdString(FormatMoney(DEFAULT_GAS_PRICE))).arg(QString::fromStdString(FormatMoney(minGasPrice))));
+    ui->labelGasPrice->setToolTip(tr("Gas price: WAGE price per gas unit. Default = %1, Min = %2").arg(QString::fromStdString(FormatMoney(DEFAULT_GAS_PRICE))).arg(QString::fromStdString(FormatMoney(minGasPrice))));
     ui->lineEditGasPrice->SetMinValue(minGasPrice);
     ui->lineEditGasLimit->setMaximum(blockGasLimit);
 }

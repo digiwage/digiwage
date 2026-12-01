@@ -95,30 +95,43 @@ public:
         consensus.digiwage_contract_height = 4000000;
         // Halving starts at the contract fork: the frozen 7.5 COIN tier
         // begins actually decaying from that height, every
-        // nSubsidyHalvingInterval (~4 years) blocks.
+        // nSubsidyHalvingInterval blocks (985500 x 60 s = ~1.9 years).
         consensus.digiwage_halving_start_height = consensus.digiwage_contract_height;
+        // Stake hardening (see consensus/params.h). Active at the latest from
+        // the contract fork. TODO(release): if the v2 hardening release ships
+        // first, set this to the v2 height_start_StakeHardening (they must be
+        // equal).
+        consensus.digiwage_stake_hardening_height = consensus.digiwage_contract_height;
         consensus.digiwage_stake_min_depth = 600;
         consensus.digiwage_pos_limit_v2 = uint256S("00000fffffffffffffffffffffffffffffffffffffffffffffffffffffffffff");
         strNetworkID = CBaseChainParams::MAIN;
         consensus.signet_blocks = false;
         consensus.signet_challenge.clear();
-        consensus.nSubsidyHalvingInterval = 985500; // digiwage halving every 4 years
+        consensus.nSubsidyHalvingInterval = 985500; // ~1.9 years at 60 s blocks
         // Digiwage does not inherit DigiWage's historical script exception.
         consensus.BIP34Height = 1;
         consensus.BIP34Hash = uint256S("0x000009f854e700ab62642c7d3e94be65a1d8c112384f5edfb4b2b3fa3fecaef6");
         consensus.BIP65Height = 1552000;
         consensus.BIP66Height = std::numeric_limits<int>::max();
         consensus.CSVHeight = std::numeric_limits<int>::max();
-        consensus.SegwitHeight = std::numeric_limits<int>::max();
+        // SegWit (and with it Taproot/tapscript, whose script flags are always
+        // on from the contract fork) activates with the contract fork, enabling
+        // native witness transactions and Ordinals-style inscriptions. Below the
+        // fork v3 validates with the legacy v2 script flags (no witness).
+        consensus.SegwitHeight = consensus.digiwage_contract_height;
         consensus.MinBIP9WarningHeight = std::numeric_limits<int>::max();
         consensus.QIP5Height = consensus.digiwage_contract_height;
         consensus.QIP6Height = consensus.digiwage_contract_height;
         consensus.QIP7Height = consensus.digiwage_contract_height;
         consensus.QIP9Height = std::numeric_limits<int>::max();
-        // Offline staking (the delegations contract is deployed in the
-        // contract-fork block) activates 100 blocks after the fork, same
-        // as testnet.
-        consensus.nOfflineStakeHeight = consensus.digiwage_contract_height + 100;
+        // Offline (delegated / super-) staking is disabled on mainnet for the
+        // contract fork: DigiWage PoS blocks are validated by
+        // CheckDigiwageKernel, which requires prevoutStake == vtx[1]->vin[0]
+        // from the fork and never runs the proof-of-delegation / fee checks in
+        // CheckProofOfStake, so delegated blocks would be rejected and their
+        // safety rules unenforced. To be enabled in a later fork once
+        // delegated blocks are validated properly.
+        consensus.nOfflineStakeHeight = std::numeric_limits<int>::max();
         consensus.nReduceBlocktimeHeight = std::numeric_limits<int>::max();
         consensus.nMuirGlacierHeight = consensus.digiwage_contract_height;
         consensus.nLondonHeight = consensus.digiwage_contract_height;
@@ -142,10 +155,12 @@ public:
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].nTimeout = Consensus::BIP9Deployment::NO_TIMEOUT;
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].min_activation_height = 0; // No activation delay
 
-        // Deployment of Taproot (BIPs 340-342) -- not part of DigiWage's own
-        // roadmap, left permanently disabled (NEVER_ACTIVE).
+        // Taproot (BIPs 340-342): the script rules are enforced from the
+        // contract fork through the block script flags, and witness spends
+        // only exist from SegwitHeight (= the contract fork), so report the
+        // deployment as active.
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].bit = 2;
-        consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].nStartTime = Consensus::BIP9Deployment::NEVER_ACTIVE;
+        consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].nStartTime = Consensus::BIP9Deployment::ALWAYS_ACTIVE;
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].nTimeout = Consensus::BIP9Deployment::NO_TIMEOUT;
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].min_activation_height = 0; // No activation delay
 
@@ -194,7 +209,7 @@ public:
         fMineBlocksOnDemand = false;
         m_is_test_chain = false;
         m_is_mockable_chain = false;
-        fHasHardwareWalletSupport = true;
+        fHasHardwareWalletSupport = false; // no DigiWage hardware wallet app yet
 
         checkpointData = {
             {
@@ -263,15 +278,23 @@ public:
         consensus.digiwage_zerocoin_height = 250;
         consensus.digiwage_rhf_height = 350;
         consensus.digiwage_contract_height = 1000;
-        // Deliberately NOT activating halving here (inherits CMainParams'
-        // digiwage_halving_start_height = INT_MAX, i.e. never). This
-        // testnet runs long-term alongside mainnet for ongoing testing, not
-        // as a disposable chain -- letting its subsidy actually reach zero
-        // (which a short test interval would, quickly) would break that.
-        // The halving mechanism itself is covered by a unit test
-        // (digiwage_halving_activates_and_caps_at_zero in
-        // src/test/digiwage_header_tests.cpp) and can be exercised live on
-        // regtest, which is meant to be disposable, instead.
+        // Deliberately NOT activating halving here. CMainParams sets
+        // digiwage_halving_start_height from its own contract height, so it
+        // must be reset explicitly (inheriting it would start halving at
+        // 4,000,000). This testnet runs long-term alongside mainnet, so its
+        // subsidy must never reach zero. The halving mechanism is covered by
+        // digiwage_halving_activates_and_caps_at_zero
+        // (src/test/digiwage_header_tests.cpp) and exercised live on the
+        // -paritynet test network.
+        consensus.digiwage_halving_start_height = std::numeric_limits<int>::max();
+        // SegWit: the live testnet is already past its contract fork, so it
+        // must not inherit mainnet's SegwitHeight (4,000,000) and must not
+        // activate retroactively. TODO(release): choose a future height.
+        consensus.SegwitHeight = std::numeric_limits<int>::max();
+        // TODO(release): set the testnet stake-hardening height (must equal
+        // the v2 testnet height_start_StakeHardening). Never re-validates the
+        // existing testnet history while unset.
+        consensus.digiwage_stake_hardening_height = std::numeric_limits<int>::max();
         consensus.digiwage_stake_min_depth = 50;
         consensus.digiwage_last_pow_height = 200;
         // Legacy GetNextWorkRequired uses the PoS retarget once the previous
@@ -358,6 +381,43 @@ public:
         consensus.nLastMPoSBlock = consensus.nFirstMPoSBlock;
         // Legacy DEFAULT_MAX_REORG_DEPTH.
         consensus.nCheckpointSpan = 100;
+    }
+};
+
+/**
+ * -testnet -paritynet: a private copy of testnet for local v2 -> v3 migration
+ * testing. It keeps testnet's genesis and every legacy consensus rule (so the
+ * v2 codebase's matching -paritynet mode produces a chain v3 must accept), but
+ * has its own network identity and no seeds so it can never join the real
+ * testnet, and the fork heights can be lowered. Mainnet decisions are
+ * mirrored where testnet differs: cold staking allowed, offline staking off.
+ */
+class CParityNetParams : public CTestNetParams {
+public:
+    explicit CParityNetParams(const CChainParams::ParityNetOptions& opts) {
+        pchMessageStart[0] = 0xd7;
+        pchMessageStart[1] = 0x3a;
+        pchMessageStart[2] = 0x91;
+        pchMessageStart[3] = 0x5c;
+        nDefaultPort = opts.port;
+        vSeeds.clear();
+        vFixedSeeds.clear();
+
+        consensus.digiwage_contract_height = opts.contract_height;
+        consensus.QIP5Height = consensus.digiwage_contract_height;
+        consensus.QIP6Height = consensus.digiwage_contract_height;
+        consensus.QIP7Height = consensus.digiwage_contract_height;
+        consensus.nMuirGlacierHeight = consensus.digiwage_contract_height;
+        consensus.nLondonHeight = consensus.digiwage_contract_height;
+        consensus.nShanghaiHeight = consensus.digiwage_contract_height;
+        consensus.nEnableHeaderSignatureHeight = consensus.digiwage_contract_height;
+        consensus.SegwitHeight = consensus.digiwage_contract_height; // as on mainnet
+        consensus.nOfflineStakeHeight = opts.offline_stake_height;
+        consensus.digiwage_stake_hardening_height = opts.hardening_height;
+        consensus.digiwage_halving_start_height = opts.halving_start_height;
+        if (opts.halving_interval > 0) consensus.nSubsidyHalvingInterval = opts.halving_interval;
+        // Mainnet has SPORK_17 (cold staking) active; mirror it.
+        consensus.digiwage_cold_staking_allowed = true;
     }
 };
 
@@ -715,6 +775,11 @@ std::unique_ptr<const CChainParams> CChainParams::RegTest(const RegTestOptions& 
 std::unique_ptr<const CChainParams> CChainParams::Main()
 {
     return std::make_unique<const CMainParams>();
+}
+
+std::unique_ptr<const CChainParams> CChainParams::ParityNet(const ParityNetOptions& options)
+{
+    return std::make_unique<const CParityNetParams>(options);
 }
 
 std::unique_ptr<const CChainParams> CChainParams::TestNet()
