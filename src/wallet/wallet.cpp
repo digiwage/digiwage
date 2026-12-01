@@ -2467,6 +2467,11 @@ SigningResult CWallet::SignMessage(const std::string& message, const PKHash& pkh
 
 OutputType CWallet::TransactionChangeType(const std::optional<OutputType>& change_type, const std::vector<CRecipient>& vecSend) const
 {
+    // Before SegWit activates change must go to a legacy output.
+    if (!IsSegwitActiveForNextBlock()) {
+        return OutputType::LEGACY;
+    }
+
     // If -changetype is specified, always use that change type.
     if (change_type) {
         return *change_type;
@@ -2788,8 +2793,21 @@ bool CWallet::TopUpKeyPool(unsigned int kpSize)
     return res;
 }
 
+bool CWallet::IsSegwitActiveForNextBlock() const
+{
+    return !HaveChain() || chain().isSegwitActiveForNextBlock();
+}
+
+static bilingual_str SegwitNotActiveError()
+{
+    return _("SegWit and Taproot addresses can only be used after the v3 fork. Use a legacy address until then.");
+}
+
 util::Result<CTxDestination> CWallet::GetNewDestination(const OutputType type, const std::string label)
 {
+    if (type != OutputType::LEGACY && !IsSegwitActiveForNextBlock()) {
+        return util::Error{SegwitNotActiveError()};
+    }
     LOCK(cs_wallet);
     auto spk_man = GetScriptPubKeyMan(type, /*internal=*/false);
     if (!spk_man) {
@@ -2806,6 +2824,9 @@ util::Result<CTxDestination> CWallet::GetNewDestination(const OutputType type, c
 
 util::Result<CTxDestination> CWallet::GetNewChangeDestination(const OutputType type)
 {
+    if (type != OutputType::LEGACY && !IsSegwitActiveForNextBlock()) {
+        return util::Error{SegwitNotActiveError()};
+    }
     LOCK(cs_wallet);
 
     ReserveDestination reservedest(this, type);

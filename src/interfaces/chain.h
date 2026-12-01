@@ -151,6 +151,9 @@ public:
     //! any blocks)
     virtual std::optional<int> getHeight() = 0;
 
+    //! Whether SegWit is active for the next block on this chain.
+    virtual bool isSegwitActiveForNextBlock() = 0;
+
     //! Get block hash. Height must be valid or this function will abort.
     virtual uint256 getBlockHash(int height) = 0;
 

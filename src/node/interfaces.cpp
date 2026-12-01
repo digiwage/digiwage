@@ -593,6 +593,11 @@ public:
         const int height{WITH_LOCK(::cs_main, return chainman().ActiveChain().Height())};
         return height >= 0 ? std::optional{height} : std::nullopt;
     }
+    bool isSegwitActiveForNextBlock() override
+    {
+        LOCK(::cs_main);
+        return DeploymentActiveAfter(chainman().ActiveChain().Tip(), chainman(), Consensus::DEPLOYMENT_SEGWIT);
+    }
     uint256 getBlockHash(int height) override
     {
         LOCK(::cs_main);

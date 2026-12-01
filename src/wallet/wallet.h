@@ -465,6 +465,11 @@ public:
     /** Interface to assert chain access */
     bool HaveChain() const { return m_chain ? true : false; }
 
+    //! Whether SegWit is active for the next block. Until then (the contract
+    //! fork) the wallet only uses legacy addresses: coins sent to a SegWit or
+    //! Taproot output before activation could be spent by anyone.
+    bool IsSegwitActiveForNextBlock() const;
+
     /** Map from txid to CWalletTx for all transactions this wallet is
      * interested in, including received and sent transactions. */
     std::unordered_map<uint256, CWalletTx, SaltedTxidHasher> mapWallet GUARDED_BY(cs_wallet);

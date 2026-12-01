@@ -852,8 +852,15 @@ static util::Result<CreatedTransactionResult> CreateTransactionInternal(
     	coin_control.ListSelected(vSenderInputs);
     	senderInput=vSenderInputs[0];
     }
+    const bool segwit_active = wallet.IsSegwitActiveForNextBlock();
     for (const auto& recipient : vecSend) {
         recipients_sum += recipient.nAmount;
+
+        int witness_version;
+        std::vector<unsigned char> witness_program;
+        if (!segwit_active && recipient.scriptPubKey.IsWitnessProgram(witness_version, witness_program)) {
+            return util::Error{_("Sending to SegWit and Taproot addresses is only possible after the v3 fork. Until then anyone could take coins sent to them.")};
+        }
 
         if (recipient.fSubtractFeeFromAmount) {
             outputs_to_subtract_fee_from++;

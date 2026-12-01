@@ -280,6 +280,9 @@ public:
     // Return whether the wallet contains a Taproot scriptPubKeyMan
     virtual bool taprootEnabled() = 0;
 
+    //! Whether SegWit/Taproot addresses can be used yet (from the contract fork).
+    virtual bool segwitActive() = 0;
+
     // Return whether wallet uses an external signer.
     virtual bool hasExternalSigner() = 0;
 
