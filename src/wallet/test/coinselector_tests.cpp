@@ -20,7 +20,13 @@
 #include <random>
 
 namespace wallet {
-BOOST_FIXTURE_TEST_SUITE(coinselector_tests, WalletTestingSetup)
+// These tests create SegWit outputs. DigiWage mainnet only activates SegWit at
+// the contract fork, so run them on the unit-test chain where it is always active.
+struct SegwitWalletTestingSetup : public WalletTestingSetup {
+    SegwitWalletTestingSetup() : WalletTestingSetup{CBaseChainParams::UNITTEST} {}
+};
+
+BOOST_FIXTURE_TEST_SUITE(coinselector_tests, SegwitWalletTestingSetup)
 
 // how many times to run all the tests to have a chance to catch errors that only show up with particular random shuffles
 #define RUN_TESTS 100

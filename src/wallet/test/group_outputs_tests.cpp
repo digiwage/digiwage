@@ -11,7 +11,13 @@
 #include <boost/test/unit_test.hpp>
 
 namespace wallet {
-BOOST_FIXTURE_TEST_SUITE(group_outputs_tests, TestingSetup)
+// These tests create SegWit outputs. DigiWage mainnet only activates SegWit at
+// the contract fork, so run them on the unit-test chain where it is always active.
+struct SegwitTestingSetup : public TestingSetup {
+    SegwitTestingSetup() : TestingSetup{CBaseChainParams::UNITTEST} {}
+};
+
+BOOST_FIXTURE_TEST_SUITE(group_outputs_tests, SegwitTestingSetup)
 
 static int nextLockTime = 0;
 
