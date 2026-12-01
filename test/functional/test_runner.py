@@ -82,8 +82,10 @@ TEST_FRAMEWORK_MODULES = [
 EXTENDED_SCRIPTS = [
     # These tests are not run by default.
     # Longest test should go first, to favor running tests in parallel
-    'digiwage_evm_london_activation.py',
-    'digiwage_evm_shanghai_activation.py',
+    'digiwage_evm_london_activation.py --legacy-wallet',
+    'digiwage_evm_london_activation.py --descriptors',
+    'digiwage_evm_shanghai_activation.py --legacy-wallet',
+    'digiwage_evm_shanghai_activation.py --descriptors',
     'feature_pruning.py',
     'feature_dbcrash.py',
     'wallet_pruning.py --legacy-wallet',
