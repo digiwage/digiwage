@@ -245,6 +245,8 @@ private:
     // Chain context for the block
     int nHeight;
     int64_t m_lock_time_cutoff;
+    // Whether SegWit is active for the block being built; witness transactions are skipped otherwise
+    bool m_include_witness{true};
 
     const CChainParams& chainparams;
     const CTxMemPool* const m_mempool;

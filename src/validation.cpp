@@ -819,6 +819,23 @@ bool MemPoolAccept::PreChecks(ATMPArgs& args, Workspace& ws)
             return state.Invalid(TxValidationResult::TX_CONSENSUS, "bad-txns-oversize");
     }
 
+    // Before SegWit activates (the contract fork), blocks must not carry
+    // witness data, so a witness transaction accepted here would make every
+    // staker that selects it build an invalid block. Outputs to witness
+    // programs are refused too: until activation anyone can spend them.
+    if (!DeploymentActiveAfter(m_active_chainstate.m_chain.Tip(), m_active_chainstate.m_chainman, Consensus::DEPLOYMENT_SEGWIT)) {
+        if (tx.HasWitness()) {
+            return state.Invalid(TxValidationResult::TX_NOT_STANDARD, "no-witness-yet");
+        }
+        for (const CTxOut& txout : tx.vout) {
+            int witness_version;
+            std::vector<unsigned char> witness_program;
+            if (txout.scriptPubKey.IsWitnessProgram(witness_version, witness_program)) {
+                return state.Invalid(TxValidationResult::TX_NOT_STANDARD, "witness-output-before-activation");
+            }
+        }
+    }
+
     // Coinbase is only valid in a block, not as a loose transaction
     if (tx.IsCoinBase())
         return state.Invalid(TxValidationResult::TX_CONSENSUS, "coinbase");

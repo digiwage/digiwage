@@ -223,6 +223,7 @@ std::unique_ptr<CBlockTemplate> BlockAssembler::CreateNewBlock(const CScript& sc
     pblock->nBits = GetNextWorkRequired(pindexPrev, pblock, chainparams.GetConsensus(),fProofOfStake);
 
     m_lock_time_cutoff = pindexPrev->GetMedianTimePast();
+    m_include_witness = DeploymentActiveAfter(pindexPrev, m_chainstate.m_chainman, Consensus::DEPLOYMENT_SEGWIT);
 
     const auto time_1{SteadyClock::now()};
 
@@ -383,6 +384,7 @@ std::unique_ptr<CBlockTemplate> BlockAssembler::CreateEmptyBlock(const CScript& 
     pblock->nTime = txProofTime;
 
     m_lock_time_cutoff = pindexPrev->GetMedianTimePast();
+    m_include_witness = DeploymentActiveAfter(pindexPrev, m_chainstate.m_chainman, Consensus::DEPLOYMENT_SEGWIT);
 
     m_last_block_num_txs = nBlockTx;
     m_last_block_weight = nBlockWeight;
@@ -491,6 +493,11 @@ bool BlockAssembler::TestPackageTransactions(const CTxMemPool::setEntries& packa
 {
     for (CTxMemPool::txiter it : package) {
         if (!IsFinalTx(it->GetTx(), nHeight, m_lock_time_cutoff)) {
+            return false;
+        }
+        // A witness transaction can only be in the mempool this early after a
+        // reorg back below the activation height; it would make the block invalid.
+        if (!m_include_witness && it->GetTx().HasWitness()) {
             return false;
         }
     }
