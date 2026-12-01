@@ -160,6 +160,17 @@ public:
 };
 
 /**
+ * Register fn under an additional, hidden name so that scripts written for a
+ * command's previous name keep working. The alias is left out of "help".
+ */
+inline CRPCCommand HiddenRPCAlias(std::string name, RpcMethodFnType fn)
+{
+    CRPCCommand command{"hidden", fn};
+    command.name = std::move(name);
+    return command;
+}
+
+/**
  * RPC command dispatcher.
  */
 class CRPCTable

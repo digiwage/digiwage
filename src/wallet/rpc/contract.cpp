@@ -1048,13 +1048,13 @@ RPCHelpMan setdelegateforaddress()
     };
 }
 
-RPCHelpMan qrc20approve()
+RPCHelpMan dw20approve()
 {
     uint64_t blockGasLimit = 0, minGasPrice = 0;
     CAmount nGasPrice = 0;
     getDgpData(blockGasLimit, minGasPrice, nGasPrice);
 
-    return RPCHelpMan{"qrc20approve",
+    return RPCHelpMan{"dw20approve",
                 "\nOwner approves an address to spend some amount of tokens.\n",
                 {
                     {"contractaddress", RPCArg::Type::STR_HEX, RPCArg::Optional::NO, "The contract address."},
@@ -1073,10 +1073,10 @@ RPCHelpMan qrc20approve()
                     }
                 },
                 RPCExamples{
-                    HelpExampleCli("qrc20approve", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1")
-            + HelpExampleCli("qrc20approve", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1 "+i64tostr(DEFAULT_GAS_LIMIT_OP_SEND)+" "+FormatMoney(minGasPrice)+" true")
-            + HelpExampleRpc("qrc20approve", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1")
-            + HelpExampleRpc("qrc20approve", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1 "+i64tostr(DEFAULT_GAS_LIMIT_OP_SEND)+" "+FormatMoney(minGasPrice)+" true")
+                    HelpExampleCli("dw20approve", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1")
+            + HelpExampleCli("dw20approve", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1 "+i64tostr(DEFAULT_GAS_LIMIT_OP_SEND)+" "+FormatMoney(minGasPrice)+" true")
+            + HelpExampleRpc("dw20approve", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1")
+            + HelpExampleRpc("dw20approve", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1 "+i64tostr(DEFAULT_GAS_LIMIT_OP_SEND)+" "+FormatMoney(minGasPrice)+" true")
                 },
             [&,nGasPrice](const RPCHelpMan& self, const JSONRPCRequest& request) mutable -> UniValue
 {
@@ -1155,13 +1155,13 @@ RPCHelpMan qrc20approve()
     };
 }
 
-RPCHelpMan qrc20transfer()
+RPCHelpMan dw20transfer()
 {
     uint64_t blockGasLimit = 0, minGasPrice = 0;
     CAmount nGasPrice = 0;
     getDgpData(blockGasLimit, minGasPrice, nGasPrice);
 
-    return RPCHelpMan{"qrc20transfer",
+    return RPCHelpMan{"dw20transfer",
                 "\nSend token amount to a given address.\n",
                 {
                     {"contractaddress", RPCArg::Type::STR_HEX, RPCArg::Optional::NO, "The contract address."},
@@ -1180,10 +1180,10 @@ RPCHelpMan qrc20transfer()
                     }
                 },
                 RPCExamples{
-                    HelpExampleCli("qrc20transfer", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1")
-            + HelpExampleCli("qrc20transfer", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1 "+i64tostr(DEFAULT_GAS_LIMIT_OP_SEND)+" "+FormatMoney(minGasPrice)+" true")
-            + HelpExampleRpc("qrc20transfer", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1")
-            + HelpExampleRpc("qrc20transfer", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1 "+i64tostr(DEFAULT_GAS_LIMIT_OP_SEND)+" "+FormatMoney(minGasPrice)+" true")
+                    HelpExampleCli("dw20transfer", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1")
+            + HelpExampleCli("dw20transfer", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1 "+i64tostr(DEFAULT_GAS_LIMIT_OP_SEND)+" "+FormatMoney(minGasPrice)+" true")
+            + HelpExampleRpc("dw20transfer", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1")
+            + HelpExampleRpc("dw20transfer", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1 "+i64tostr(DEFAULT_GAS_LIMIT_OP_SEND)+" "+FormatMoney(minGasPrice)+" true")
                 },
             [&,nGasPrice](const RPCHelpMan& self, const JSONRPCRequest& request) mutable -> UniValue
 {
@@ -1272,13 +1272,13 @@ RPCHelpMan qrc20transfer()
     };
 }
 
-RPCHelpMan qrc20transferfrom()
+RPCHelpMan dw20transferfrom()
 {
     uint64_t blockGasLimit = 0, minGasPrice = 0;
     CAmount nGasPrice = 0;
     getDgpData(blockGasLimit, minGasPrice, nGasPrice);
 
-    return RPCHelpMan{"qrc20transferfrom",
+    return RPCHelpMan{"dw20transferfrom",
                 "\nSend token amount from selected address to a given address.\n",
                 {
                     {"contractaddress", RPCArg::Type::STR_HEX, RPCArg::Optional::NO, "The contract address."},
@@ -1298,10 +1298,10 @@ RPCHelpMan qrc20transferfrom()
                     }
                 },
                 RPCExamples{
-                    HelpExampleCli("qrc20transferfrom", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"DS6a8bZhS5FiXPDwJyC5MDac6HJ1yEeMxv\" 0.1")
-            + HelpExampleCli("qrc20transferfrom", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"DS6a8bZhS5FiXPDwJyC5MDac6HJ1yEeMxv\" 0.1 "+i64tostr(DEFAULT_GAS_LIMIT_OP_SEND)+" "+FormatMoney(minGasPrice)+" true")
-            + HelpExampleRpc("qrc20transferfrom", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"DS6a8bZhS5FiXPDwJyC5MDac6HJ1yEeMxv\" 0.1")
-            + HelpExampleRpc("qrc20transferfrom", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"DS6a8bZhS5FiXPDwJyC5MDac6HJ1yEeMxv\" 0.1 "+i64tostr(DEFAULT_GAS_LIMIT_OP_SEND)+" "+FormatMoney(minGasPrice)+" true")
+                    HelpExampleCli("dw20transferfrom", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"DS6a8bZhS5FiXPDwJyC5MDac6HJ1yEeMxv\" 0.1")
+            + HelpExampleCli("dw20transferfrom", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"DS6a8bZhS5FiXPDwJyC5MDac6HJ1yEeMxv\" 0.1 "+i64tostr(DEFAULT_GAS_LIMIT_OP_SEND)+" "+FormatMoney(minGasPrice)+" true")
+            + HelpExampleRpc("dw20transferfrom", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"DS6a8bZhS5FiXPDwJyC5MDac6HJ1yEeMxv\" 0.1")
+            + HelpExampleRpc("dw20transferfrom", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"DS6a8bZhS5FiXPDwJyC5MDac6HJ1yEeMxv\" 0.1 "+i64tostr(DEFAULT_GAS_LIMIT_OP_SEND)+" "+FormatMoney(minGasPrice)+" true")
                 },
             [&,nGasPrice](const RPCHelpMan& self, const JSONRPCRequest& request) mutable -> UniValue
 {
@@ -1391,13 +1391,13 @@ RPCHelpMan qrc20transferfrom()
     };
 }
 
-RPCHelpMan qrc20burn()
+RPCHelpMan dw20burn()
 {
     uint64_t blockGasLimit = 0, minGasPrice = 0;
     CAmount nGasPrice = 0;
     getDgpData(blockGasLimit, minGasPrice, nGasPrice);
 
-    return RPCHelpMan{"qrc20burn",
+    return RPCHelpMan{"dw20burn",
                 "\nBurns token amount from owner address.\n",
                 {
                     {"contractaddress", RPCArg::Type::STR_HEX, RPCArg::Optional::NO, "The contract address."},
@@ -1415,10 +1415,10 @@ RPCHelpMan qrc20burn()
                     }
                 },
                 RPCExamples{
-                    HelpExampleCli("qrc20burn", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1")
-            + HelpExampleCli("qrc20burn", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1 "+i64tostr(DEFAULT_GAS_LIMIT_OP_SEND)+" "+FormatMoney(minGasPrice)+" true")
-            + HelpExampleRpc("qrc20burn", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1")
-            + HelpExampleRpc("qrc20burn", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1 "+i64tostr(DEFAULT_GAS_LIMIT_OP_SEND)+" "+FormatMoney(minGasPrice)+" true")
+                    HelpExampleCli("dw20burn", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1")
+            + HelpExampleCli("dw20burn", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1 "+i64tostr(DEFAULT_GAS_LIMIT_OP_SEND)+" "+FormatMoney(minGasPrice)+" true")
+            + HelpExampleRpc("dw20burn", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1")
+            + HelpExampleRpc("dw20burn", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1 "+i64tostr(DEFAULT_GAS_LIMIT_OP_SEND)+" "+FormatMoney(minGasPrice)+" true")
                 },
             [&,nGasPrice](const RPCHelpMan& self, const JSONRPCRequest& request) mutable -> UniValue
 {
@@ -1506,13 +1506,13 @@ RPCHelpMan qrc20burn()
     };
 }
 
-RPCHelpMan qrc20burnfrom()
+RPCHelpMan dw20burnfrom()
 {
     uint64_t blockGasLimit = 0, minGasPrice = 0;
     CAmount nGasPrice = 0;
     getDgpData(blockGasLimit, minGasPrice, nGasPrice);
 
-    return RPCHelpMan{"qrc20burnfrom",
+    return RPCHelpMan{"dw20burnfrom",
                 "\nBurns token amount from a given address.\n",
                 {
                     {"contractaddress", RPCArg::Type::STR_HEX, RPCArg::Optional::NO, "The contract address."},
@@ -1531,10 +1531,10 @@ RPCHelpMan qrc20burnfrom()
                     }
                 },
                 RPCExamples{
-                    HelpExampleCli("qrc20burnfrom", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1")
-            + HelpExampleCli("qrc20burnfrom", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1 "+i64tostr(DEFAULT_GAS_LIMIT_OP_SEND)+" "+FormatMoney(minGasPrice)+" true")
-            + HelpExampleRpc("qrc20burnfrom", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1")
-            + HelpExampleRpc("qrc20burnfrom", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1 "+i64tostr(DEFAULT_GAS_LIMIT_OP_SEND)+" "+FormatMoney(minGasPrice)+" true")
+                    HelpExampleCli("dw20burnfrom", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1")
+            + HelpExampleCli("dw20burnfrom", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1 "+i64tostr(DEFAULT_GAS_LIMIT_OP_SEND)+" "+FormatMoney(minGasPrice)+" true")
+            + HelpExampleRpc("dw20burnfrom", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1")
+            + HelpExampleRpc("dw20burnfrom", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\" 0.1 "+i64tostr(DEFAULT_GAS_LIMIT_OP_SEND)+" "+FormatMoney(minGasPrice)+" true")
                 },
             [&,nGasPrice](const RPCHelpMan& self, const JSONRPCRequest& request) mutable -> UniValue
 {
@@ -1633,11 +1633,17 @@ static const CRPCCommand commands[] =
     { "wallet",             &sendtocontract,                 },
     { "wallet",             &removedelegationforaddress,     },
     { "wallet",             &setdelegateforaddress,          },
-    { "wallet",             &qrc20approve,                    },
-    { "wallet",             &qrc20transfer,                   },
-    { "wallet",             &qrc20transferfrom,               },
-    { "wallet",             &qrc20burn,                       },
-    { "wallet",             &qrc20burnfrom,                   },
+    { "wallet",             &dw20approve,                    },
+    { "wallet",             &dw20transfer,                   },
+    { "wallet",             &dw20transferfrom,               },
+    { "wallet",             &dw20burn,                       },
+    { "wallet",             &dw20burnfrom,                   },
+    // Previous names of the dw20* commands
+    HiddenRPCAlias("qrc20approve", &dw20approve),
+    HiddenRPCAlias("qrc20transfer", &dw20transfer),
+    HiddenRPCAlias("qrc20transferfrom", &dw20transferfrom),
+    HiddenRPCAlias("qrc20burn", &dw20burn),
+    HiddenRPCAlias("qrc20burnfrom", &dw20burnfrom),
 };
 // clang-format on
     return commands;

@@ -53,7 +53,7 @@ class DigiWageEVMLondonTest(BitcoinTestFramework):
         for i in range(1, self.num_nodes):
             self.node_addresses.append(self.nodes[i].getnewaddress())
             self.node.sendtoaddress(address=self.node_addresses[i-1], amount=40000)
-            self.node.qrc20transfer(self.contract_address, self.sender, self.node_addresses[i-1], "1000000")
+            self.node.dw20transfer(self.contract_address, self.sender, self.node_addresses[i-1], "1000000")
             balances.append({'address':self.node_addresses[i-1], 'amount':1000000})
             generatesynchronized(self.node, 6, None, self.nodes[0:(self.num_nodes-1)])
             self.nodes[i].splitutxosforaddress(self.node_addresses[i-1], 100, 100, 10000)
@@ -85,7 +85,7 @@ class DigiWageEVMLondonTest(BitcoinTestFramework):
                     self.log.info("Fork active at height {}, generating more transactions".format(london_height))
                     printforkdone = True
                 if i>0 and self.node.getblockcount() <= london_height+30:
-                    self.node.qrc20transfer(self.contract_address, self.sender, self.node_addresses[i-1], "1000000")
+                    self.node.dw20transfer(self.contract_address, self.sender, self.node_addresses[i-1], "1000000")
                     balances[i-1]["amount"]+=1000000
                     self.nodes[i].sendtoaddress(address=self.node_addresses[i-1], amount=777)
                 elif self.node.getblockcount() > london_height+30 and printforkdone and not printmempoolwait:
@@ -99,7 +99,7 @@ class DigiWageEVMLondonTest(BitcoinTestFramework):
 
         self.log.info("Checking balances)")
         for i in range(1, self.num_nodes):
-            assert_equal(Decimal(balances[i-1]["amount"]), Decimal(self.nodes[i].qrc20balanceof(self.contract_address, self.node_addresses[i-1])))   
+            assert_equal(Decimal(balances[i-1]["amount"]), Decimal(self.nodes[i].dw20balanceof(self.contract_address, self.node_addresses[i-1])))   
         
 if __name__ == '__main__':
     DigiWageEVMLondonTest().main()

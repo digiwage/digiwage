@@ -72,7 +72,7 @@ DigiWage Core is our primary mainnet wallet. It implements a full node and is ca
 DigiWage Core currently implements the following:
 
 * Sending/Receiving DIGIWAGE coins
-* Sending/Receiving QRC20 tokens on the DigiWage network
+* Sending/Receiving DW20 tokens (the ERC-20 token interface) on the DigiWage network
 * Staking and creating blocks for the DigiWage network
 * Creating and interacting with smart contracts
 * Running a full node for distributing the blockchain to other users
@@ -89,7 +89,7 @@ DigiWage Core uses a full node model, and thus requires downloading the entire b
 
 ### DigiWage Web Wallet
 
-A browser wallet that supports the Ledger hardware wallet, offline cold wallet, restoration from mobile wallets, creation of QRC20 tokens and QRC1155 NFTs.
+A browser wallet that supports the Ledger hardware wallet, offline cold wallet, restoration from mobile wallets, creation of DW20 tokens and NFTs.
 
 Web site https://digiwagewallet.org
 
