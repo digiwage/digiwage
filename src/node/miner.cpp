@@ -1960,7 +1960,7 @@ protected:
         // Time budget for filling the block. Legacy DigiWage chains allow only
         // (time slot - 1) s of future drift, which leaves no room for contract
         // execution (nBytecodeTimeBuffer); a later timestamp is still valid there,
-        // so keep at least Qtum's 15 s budget.
+        // so keep at least the standard 15 s budget.
         int64_t fillUntil = FutureDrift(GetAdjustedTimeSeconds(), d->nHeight, d->consensusParams);
         if (d->consensusParams.digiwage_legacy_chain) fillUntil = std::max<int64_t>(fillUntil, GetAdjustedTimeSeconds() + 15);
 

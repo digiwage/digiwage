@@ -150,7 +150,7 @@ double GetPoSKernelPS(ChainstateManager& chainman)
             if (pindexPrevStake)
             {
                 // The DigiWage kernel checks hash < target * (value / 100), so the
-                // same difficulty means 100x the stake weight of Qtum's target * value.
+                // same difficulty means 100x the stake weight of a plain target * value kernel.
                 const bool digiwageKernel = consensusParams.digiwage_history &&
                                             pindexPrevStake->nHeight > consensusParams.digiwage_last_pow_height;
                 dStakeKernelsTriedAvg += GetDifficulty(pindexPrevStake) * 4294967296.0 * (digiwageKernel ? 100 : 1);
