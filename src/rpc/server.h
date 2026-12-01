@@ -1,5 +1,6 @@
 // Copyright (c) 2010 Satoshi Nakamoto
 // Copyright (c) 2009-2021 The Bitcoin Core developers
+// Copyright (c) 2026 The DigiWage developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
@@ -158,6 +159,17 @@ public:
     std::vector<std::string> argNames;
     intptr_t unique_id;
 };
+
+/**
+ * Register fn under an additional, hidden name so that scripts written for a
+ * command's previous name keep working. The alias is left out of "help".
+ */
+inline CRPCCommand HiddenRPCAlias(std::string name, RpcMethodFnType fn)
+{
+    CRPCCommand command{"hidden", fn};
+    command.name = std::move(name);
+    return command;
+}
 
 /**
  * RPC command dispatcher.

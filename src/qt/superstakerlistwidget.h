@@ -1,3 +1,8 @@
+// Copyright (c) 2019-2023 The Qtum Core developers
+// Copyright (c) 2026 The DigiWage developers
+// Distributed under the MIT software license, see the accompanying
+// file COPYING or http://www.opensource.org/licenses/mit-license.php.
+
 #ifndef SUPERSTAKERLISTWIDGET_H
 #define SUPERSTAKERLISTWIDGET_H
 

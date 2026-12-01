@@ -68,5 +68,10 @@ and the v2 prefix `DarkNet Signed Message:\n`.
 - Addresses, amounts and confirmations behave as in v2. RPC help examples now use
   DigiWage addresses.
 - Smart contracts and tokens become available at the fork height.
+- Token RPCs are named `dw20*` (`dw20transfer`, `dw20balanceof`,
+  `dw20listtransactions`, ...). DW20 tokens use the standard ERC-20 contract
+  interface (`transfer`, `balanceOf`, `approve`, ...), so existing token
+  contracts and tools work unchanged. The earlier `qrc20*` command names still
+  work but are not listed in `help`; new integrations should use `dw20*`.
 - Upgrade before the fork height. Do not credit deposits seen only by a v2 node
   after the fork: it is on a separate chain.

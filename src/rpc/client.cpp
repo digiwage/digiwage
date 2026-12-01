@@ -1,5 +1,6 @@
 // Copyright (c) 2010 Satoshi Nakamoto
 // Copyright (c) 2009-2022 The Bitcoin Core developers
+// Copyright (c) 2026 The DigiWage developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
@@ -125,6 +126,8 @@ static const CRPCConvertParam vRPCConvertParams[] =
     { "waitforlogs", 1, "toblock"},
     { "waitforlogs", 2, "filter"},
     { "waitforlogs", 3, "minconf"},
+    { "dw20listtransactions", 2, "fromblock"},
+    { "dw20listtransactions", 3, "minconf"},
     { "qrc20listtransactions", 2, "fromblock"},
     { "qrc20listtransactions", 3, "minconf"},
     //////////////////////////////////////////////////
@@ -248,6 +251,21 @@ static const CRPCConvertParam vRPCConvertParams[] =
     { "setdelegateforaddress", 3, "gaslimit" },
     { "setdelegateforaddress", 4, "gasprice" },
     { "setsuperstakervaluesforaddress", 0, "params" },
+    { "dw20approve", 4, "gaslimit" },
+    { "dw20approve", 5, "gasprice" },
+    { "dw20approve", 6, "checkoutputs" },
+    { "dw20transfer", 4, "gaslimit" },
+    { "dw20transfer", 5, "gasprice" },
+    { "dw20transfer", 6, "checkoutputs" },
+    { "dw20transferfrom", 5, "gaslimit" },
+    { "dw20transferfrom", 6, "gasprice" },
+    { "dw20transferfrom", 7, "checkoutputs" },
+    { "dw20burn", 3, "gaslimit" },
+    { "dw20burn", 4, "gasprice" },
+    { "dw20burn", 5, "checkoutputs" },
+    { "dw20burnfrom", 4, "gaslimit" },
+    { "dw20burnfrom", 5, "gasprice" },
+    { "dw20burnfrom", 6, "checkoutputs" },
     { "qrc20approve", 4, "gaslimit" },
     { "qrc20approve", 5, "gasprice" },
     { "qrc20approve", 6, "checkoutputs" },

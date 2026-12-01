@@ -3,6 +3,9 @@
 #include <script/standard.h>
 #include <chainparams.h>
 #include <digiwage/digiwagedelegation.h>
+#include <key.h>
+#include <util/signstr.h>
+#include <util/strencodings.h>
 
 namespace DelegationTest{
 
@@ -55,15 +58,45 @@ BOOST_AUTO_TEST_CASE(checking_add_bytecode_delegation){
 }
 
 BOOST_AUTO_TEST_CASE(checking_verify_delegation){
-    // Check verify delegation
     uint160 address(ParseHex(DELEGATE_ADDRESS_HEX));
+    uint160 staker(ParseHex(STAKER_ADDRESS_HEX));
+
+    // POD_HEX was signed with the existing testnet's prefix
+    std::vector<unsigned char> legacyPoD = ParseHex(POD_HEX);
+    BOOST_CHECK(SignStr::VerifyMessage(CKeyID(address), staker.GetReverseHex(), legacyPoD, TESTNET_POD_MESSAGE_MAGIC));
+    BOOST_CHECK(!SignStr::VerifyMessage(CKeyID(address), staker.GetReverseHex(), legacyPoD, POD_MESSAGE_MAGIC));
+
+    // VerifyDelegation uses the active network's prefix
+    BOOST_CHECK_EQUAL(Params().GetConsensus().podMessageMagic, POD_MESSAGE_MAGIC);
+    CKey key;
+    key.MakeNewKey(true);
+    uint160 delegate(key.GetPubKey().GetID());
     Delegation delegation;
-    delegation.staker = uint160(ParseHex(STAKER_ADDRESS_HEX));
+    delegation.staker = staker;
     delegation.fee = STAKER_FEE;
-    delegation.PoD = ParseHex(POD_HEX);
-    BOOST_CHECK(DigiWageDelegation::VerifyDelegation(address, delegation) == true);
+    BOOST_REQUIRE(SignStr::SignMessage(key, staker.GetReverseHex(), delegation.PoD, POD_MESSAGE_MAGIC));
+    BOOST_CHECK(DigiWageDelegation::VerifyDelegation(delegate, delegation) == true);
     delegation.PoD[0] = 20;
+    BOOST_CHECK(DigiWageDelegation::VerifyDelegation(delegate, delegation) == false);
+
+    // A PoD signed with the testnet prefix is not accepted on this network
+    delegation.PoD = legacyPoD;
     BOOST_CHECK(DigiWageDelegation::VerifyDelegation(address, delegation) == false);
+}
+
+BOOST_AUTO_TEST_CASE(checking_delegations_contract_code){
+    // The existing testnet keeps the deployed code byte for byte
+    BOOST_CHECK(DelegationsContractCode(TESTNET_POD_MESSAGE_MAGIC) == DELEGATIONS_CONTRACT_CODE);
+
+    // Other networks only swap the prefix constant: same size, nothing else moves
+    const std::string code = DelegationsContractCode(POD_MESSAGE_MAGIC);
+    BOOST_REQUIRE_EQUAL(code.size(), DELEGATIONS_CONTRACT_CODE.size());
+    BOOST_CHECK(code.find(HexStr(MakeUCharSpan(TESTNET_POD_MESSAGE_MAGIC))) == std::string::npos);
+    BOOST_CHECK(code.find("1b81526020017f19" + HexStr(MakeUCharSpan(POD_MESSAGE_MAGIC)) + "28") != std::string::npos);
+    size_t first = 0, last = code.size();
+    while (code[first] == DELEGATIONS_CONTRACT_CODE[first]) ++first;
+    while (code[last - 1] == DELEGATIONS_CONTRACT_CODE[last - 1]) --last;
+    BOOST_CHECK(last - first <= 2 * (2 + 6 + 32)); // within PUSH1 <len> ... PUSH32 <constant>
 }
 
 BOOST_AUTO_TEST_CASE(checking_delegations_from_events){
@@ -130,6 +163,8 @@ BOOST_AUTO_TEST_CASE(checking_delegations_contract){
     uint160 address(ParseHex(DELEGATE_ADDRESS_HEX));
     bool contractRet = digiwageDelegation.GetDelegation(address, delegation, m_node.chainman->ActiveChainstate());
     BOOST_CHECK(contractRet == true);
+    BOOST_CHECK(delegation.staker == uint160(ParseHex(STAKER_ADDRESS_HEX)));
+    BOOST_CHECK(delegation.fee == STAKER_FEE);
 
     // Verify delegation is valid
     BOOST_CHECK(DigiWageDelegation::VerifyDelegation(address, delegation) == true);
@@ -151,6 +186,51 @@ BOOST_AUTO_TEST_CASE(checking_delegations_contract){
 
     // Verify delegation is valid
     BOOST_CHECK(DigiWageDelegation::VerifyDelegation(address, delegation) == false);
+}
+
+BOOST_AUTO_TEST_CASE(checking_delegations_contract_network_prefix){
+    // Same as above, with the contract code and PoD prefix of this network
+    genesisLoading();
+    createNewBlocks(this, 1000);
+    dev::h256 hashTx(HASHTX);
+
+    std::vector<DigiWageTransaction> txs;
+    std::vector<unsigned char> code = ParseHex(DelegationsContractCode(POD_MESSAGE_MAGIC, HexStr(DELEGATION_CODE)));
+    txs.push_back(createDigiWageTransaction(code, 0, GASLIMIT, dev::u256(1), hashTx, dev::Address()));
+    executeBC(txs, *m_node.chainman);
+    dev::Address contractAddress = createDigiWageAddress(txs[0].getHashWith(), txs[0].getNVout());
+    UpdateDelegationsAddress(h160Touint(contractAddress));
+    DigiWageDelegation digiwageDelegation;
+    BOOST_REQUIRE(digiwageDelegation.ExistDelegationContract() == true);
+
+    uint160 staker(ParseHex(STAKER_ADDRESS_HEX));
+    auto addDelegation = [&](const CKey& key, const std::string& magic) {
+        std::vector<unsigned char> pod;
+        BOOST_REQUIRE(SignStr::SignMessage(key, staker.GetReverseHex(), pod, magic));
+        std::string datahex, errorMessage;
+        BOOST_REQUIRE(DigiWageDelegation::BytecodeAdd(STAKER_ADDRESS_HEX, STAKER_FEE, pod, datahex, errorMessage));
+        uint160 delegate(key.GetPubKey().GetID());
+        std::vector<DigiWageTransaction> txsAdd;
+        DigiWageTransaction txAdd = createDigiWageTransaction(ParseHex(datahex), 0, GASLIMIT, dev::u256(1), ++hashTx, contractAddress);
+        txAdd.forceSender(dev::Address(HexStr(delegate)));
+        txsAdd.push_back(txAdd);
+        executeBC(txsAdd, *m_node.chainman);
+        Delegation delegation;
+        BOOST_CHECK(digiwageDelegation.GetDelegation(delegate, delegation, m_node.chainman->ActiveChainstate()));
+        return delegation;
+    };
+
+    // Accepted when signed with this network's prefix
+    CKey key;
+    key.MakeNewKey(true);
+    Delegation delegation = addDelegation(key, POD_MESSAGE_MAGIC);
+    BOOST_CHECK(delegation.staker == staker);
+    BOOST_CHECK(delegation.fee == STAKER_FEE);
+
+    // Rejected by the contract when signed with the testnet prefix
+    CKey otherKey;
+    otherKey.MakeNewKey(true);
+    BOOST_CHECK(addDelegation(otherKey, TESTNET_POD_MESSAGE_MAGIC).IsNull());
 }
 
 BOOST_AUTO_TEST_SUITE_END()

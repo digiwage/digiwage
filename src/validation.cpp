@@ -1,5 +1,6 @@
 // Copyright (c) 2009-2010 Satoshi Nakamoto
 // Copyright (c) 2009-2022 The Bitcoin Core developers
+// Copyright (c) 2026 The DigiWage developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
@@ -5242,7 +5243,7 @@ bool GetBlockDelegation(const CBlock& block, const uint160& staker, uint160& add
     // Get the delegate
     std::string strMessage = staker.GetReverseHex();
     CKeyID keyid;
-    if(!SignStr::GetKeyIdMessage(strMessage, block.GetProofOfDelegation(), keyid))
+    if(!SignStr::GetKeyIdMessage(strMessage, block.GetProofOfDelegation(), keyid, chainstate.m_chainman.GetConsensus().podMessageMagic))
         return false;
     address = uint160(keyid);
 

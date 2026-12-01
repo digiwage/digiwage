@@ -1,3 +1,8 @@
+// Copyright (c) 2020-2023 The Qtum Core developers
+// Copyright (c) 2026 The DigiWage developers
+// Distributed under the MIT software license, see the accompanying
+// file COPYING or http://www.opensource.org/licenses/mit-license.php.
+
 #include <qt/contractutil.h>
 
 QString ContractUtil::errorMessage(const FunctionABI& function, const std::vector<ParameterABI::ErrorType> &errors, bool in)

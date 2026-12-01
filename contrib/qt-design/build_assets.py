@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 The DigiWage developers
+# Distributed under the MIT software license, see the accompanying
+# file COPYING or http://www.opensource.org/licenses/mit-license.php.
 """Generate the wallet's design assets from tokens.py.
 
 Run from the repository root:  python3 contrib/qt-design/build_assets.py

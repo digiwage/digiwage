@@ -253,7 +253,7 @@ bool DigiWageDelegation::VerifyDelegation(const uint160 &address, const Delegati
     if(address == uint160() || delegation.IsNull() || delegation.fee > 100)
         return false;
 
-    return SignStr::VerifyMessage(CKeyID(address), delegation.staker.GetReverseHex(), delegation.PoD);
+    return SignStr::VerifyMessage(CKeyID(address), delegation.staker.GetReverseHex(), delegation.PoD, Params().GetConsensus().podMessageMagic);
 }
 
 bool DigiWageDelegation::FilterDelegationEvents(std::vector<DelegationEvent> &events, const IDelegationFilter &filter, ChainstateManager &chainman, int fromBlock, int toBlock, int minconf) const
