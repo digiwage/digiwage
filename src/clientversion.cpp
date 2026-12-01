@@ -81,12 +81,20 @@ std::string CopyrightHolders(const std::string& strPrefix)
 {
     const auto copyright_devs = strprintf(_(COPYRIGHT_HOLDERS).translated, COPYRIGHT_HOLDERS_SUBSTITUTION);
     std::string strCopyrightHolders = strPrefix + copyright_devs;
+
+    // Keep the upstream copyright holders
+    if (copyright_devs.find("Qtum Core") == std::string::npos) {
+        strCopyrightHolders += "\n" + strPrefix + "The Qtum Core developers";
+    }
+    if (copyright_devs.find("Bitcoin Core") == std::string::npos) {
+        strCopyrightHolders += "\n" + strPrefix + "The Bitcoin Core developers";
+    }
     return strCopyrightHolders;
 }
 
 std::string LicenseInfo()
 {
-    const std::string URL_SOURCE_CODE = "<https://github.com/digiwageproject/digiwage>";
+    const std::string URL_SOURCE_CODE = "<https://github.com/digiwage/digiwage>";
 
     return CopyrightHolders(strprintf(_("Copyright (C) %i").translated, COPYRIGHT_YEAR) + " ") + "\n" +
            "\n" +

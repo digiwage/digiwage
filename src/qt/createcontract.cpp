@@ -1,3 +1,8 @@
+// Copyright (c) 2017-2023 The Qtum Core developers
+// Copyright (c) 2026 The DigiWage developers
+// Distributed under the MIT software license, see the accompanying
+// file COPYING or http://www.opensource.org/licenses/mit-license.php.
+
 #include <qt/createcontract.h>
 #include <qt/forms/ui_createcontract.h>
 #include <qt/platformstyle.h>

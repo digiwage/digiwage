@@ -1,3 +1,7 @@
+# Copyright (c) 2026 The DigiWage developers
+# Distributed under the MIT software license, see the accompanying
+# file COPYING or http://www.opensource.org/licenses/mit-license.php.
+
 """Design tokens for the DigiWage desktop wallet: the single source of truth.
 
 build_assets.py turns these into src/qt/res/styles/{dark,light}.ini (read at

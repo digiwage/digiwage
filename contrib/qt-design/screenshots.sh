@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 The DigiWage developers
+# Distributed under the MIT software license, see the accompanying
+# file COPYING or http://www.opensource.org/licenses/mit-license.php.
 # Launch digiwage-qt against a throwaway datadir and capture every page/dialog
 # in Dark and Light. Usage: screenshots.sh <out-dir> [scale-factor]
 set -euo pipefail
