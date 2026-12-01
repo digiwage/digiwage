@@ -484,6 +484,8 @@ BASE_SCRIPTS = [
     'digiwage_simple_delegation_contract.py --legacy-wallet',
     'digiwage_delegation_contract.py --legacy-wallet',
     'digiwage_wrc20.py --legacy-wallet',
+    'digiwage_segwit_activation.py --legacy-wallet',
+    'digiwage_segwit_activation.py --descriptors',
 ]
 # scripts irreleveant for DigiWage
 DISABLED_SCRIPTS = [
