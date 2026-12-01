@@ -19,6 +19,7 @@
 #include <script/interpreter.h>
 #include <script/script.h>
 #include <uint256.h>
+#include <tinyformat.h>
 #include <util/strencodings.h>
 #include <util/convert.h>
 
@@ -257,6 +258,7 @@ public:
         consensus.nCheckpointSpan = consensus.nCoinbaseMaturity;
         consensus.nRBTCheckpointSpan = consensus.nRBTCoinbaseMaturity;
         consensus.delegationsAddress = uint160(ParseHex("0000000000000000000000000000000000000086")); // Delegations contract for offline staking
+        consensus.podMessageMagic = POD_MESSAGE_MAGIC;
         consensus.nStakeTimestampMask = 15;
         consensus.nRBTStakeTimestampMask = 3;
     }
@@ -326,6 +328,9 @@ public:
         // is deployed in that block) 100 blocks later.
         consensus.nEnableHeaderSignatureHeight = consensus.digiwage_contract_height;
         consensus.nOfflineStakeHeight = consensus.digiwage_contract_height + 100;
+        // The delegations contract is already deployed on this testnet with the
+        // original PoD prefix; changing it would invalidate the existing chain.
+        consensus.podMessageMagic = TESTNET_POD_MESSAGE_MAGIC;
         // Dark Gravity Wave spacing (legacy nTargetSpacing).
         consensus.nPowTargetSpacing = 30;
 
@@ -414,6 +419,7 @@ public:
         consensus.nEnableHeaderSignatureHeight = consensus.digiwage_contract_height;
         consensus.SegwitHeight = consensus.digiwage_contract_height; // as on mainnet
         consensus.nOfflineStakeHeight = opts.offline_stake_height;
+        consensus.podMessageMagic = POD_MESSAGE_MAGIC; // as on mainnet
         consensus.digiwage_stake_hardening_height = opts.hardening_height;
         consensus.digiwage_halving_start_height = opts.halving_start_height;
         if (opts.halving_interval > 0) consensus.nSubsidyHalvingInterval = opts.halving_interval;
@@ -554,6 +560,7 @@ public:
         consensus.nCheckpointSpan = consensus.nCoinbaseMaturity;
         consensus.nRBTCheckpointSpan = consensus.nRBTCoinbaseMaturity;
         consensus.delegationsAddress = uint160(ParseHex("0000000000000000000000000000000000000086")); // Delegations contract for offline staking
+        consensus.podMessageMagic = POD_MESSAGE_MAGIC;
         consensus.nStakeTimestampMask = 15;
         consensus.nRBTStakeTimestampMask = 3;
     }
@@ -702,6 +709,7 @@ public:
         consensus.nCheckpointSpan = 500;
         consensus.nRBTCheckpointSpan = consensus.nBlocktimeDownscaleFactor * 500;
         consensus.delegationsAddress = uint160(ParseHex("0000000000000000000000000000000000000086")); // Delegations contract for offline staking
+        consensus.podMessageMagic = POD_MESSAGE_MAGIC;
         consensus.nStakeTimestampMask = 15;
         consensus.nRBTStakeTimestampMask = 3;
 
@@ -791,4 +799,26 @@ std::unique_ptr<const CChainParams> CChainParams::TestNet()
 std::unique_ptr<const CChainParams> CChainParams::UnitTest(const RegTestOptions& options)
 {
     return std::make_unique<const CUnitTestParams>(options);
+}
+
+std::string DelegationsContractCode(const std::string& pod_message_magic, const std::string& code_hex)
+{
+    // The contract holds the PoD prefix as a Solidity bytes constant:
+    //   PUSH1 <len> DUP2 MSTORE PUSH1 0x20 ADD PUSH32 <compact size, prefix, 0x28>
+    // (0x28 is the compact size of the 40-character hex staker address that
+    // follows the prefix). The hash is built from the stored length, so the
+    // constant can be swapped for any prefix that fits in 32 bytes without
+    // changing the code size or any jump destination.
+    auto prefix_constant = [](const std::string& magic) {
+        assert(magic.size() < 0xfd);
+        std::string bytes = std::string(1, char(magic.size())) + magic + std::string(1, char(40));
+        assert(bytes.size() <= 32);
+        return strprintf("60%02x81526020017f%s%s", bytes.size(), HexStr(MakeUCharSpan(bytes)), std::string(2 * (32 - bytes.size()), '0'));
+    };
+    const std::string from = prefix_constant(TESTNET_POD_MESSAGE_MAGIC);
+    const size_t pos = code_hex.find(from);
+    assert(pos != std::string::npos && pos % 2 == 0 && code_hex.find(from, pos + 1) == std::string::npos);
+    std::string code = code_hex;
+    code.replace(pos, from.size(), prefix_constant(pod_message_magic));
+    return code;
 }

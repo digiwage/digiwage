@@ -12,6 +12,7 @@
 #include <chrono>
 #include <limits>
 #include <map>
+#include <string>
 #include <vector>
 
 namespace Consensus {
@@ -237,6 +238,9 @@ struct Params {
     int nCheckpointSpan;
     int nRBTCheckpointSpan;
     uint160 delegationsAddress;
+    /** Prefix of the proof-of-delegation (PoD) message. The node and the
+     *  delegations contract (see DelegationsContractCode) must use the same one. */
+    std::string podMessageMagic;
     int nLastMPoSBlock;
     int nLastBigReward;
     uint32_t nStakeTimestampMask;

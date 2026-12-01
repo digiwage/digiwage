@@ -295,7 +295,7 @@ void DigiWageState::deployDelegationsContract(){
     dev::Address delegationsAddress = uintToh160(Params().GetConsensus().delegationsAddress);
     if(!DigiWageState::addressInUse(delegationsAddress)){
         DigiWageState::createContract(delegationsAddress);
-        DigiWageState::setCode(delegationsAddress, bytes{fromHex(DELEGATIONS_CONTRACT_CODE)}, DigiWageState::version(delegationsAddress));
+        DigiWageState::setCode(delegationsAddress, bytes{fromHex(DelegationsContractCode(Params().GetConsensus().podMessageMagic))}, DigiWageState::version(delegationsAddress));
         commit(CommitBehaviour::RemoveEmptyAccounts);
         db().commit();
     }

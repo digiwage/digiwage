@@ -1018,7 +1018,7 @@ RPCHelpMan setdelegateforaddress()
     {
         std::string str_sig;
         // Signed with the PoD prefix the delegations contract verifies
-        SigningResult res = pwallet->SignMessage(hexStaker, pkhSender, str_sig, SignStr::strPoDMessageMagic);
+        SigningResult res = pwallet->SignMessage(hexStaker, pkhSender, str_sig, Params().GetConsensus().podMessageMagic);
         if(res == SigningResult::PRIVATE_KEY_NOT_AVAILABLE)
         {
             throw JSONRPCError(RPC_WALLET_ERROR, "Private key not available for the sender address");

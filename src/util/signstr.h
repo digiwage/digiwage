@@ -12,23 +12,24 @@
 namespace SignStr
 {
 const std::string strMessageMagic = "DigiWage Signed Message:\n";
-// Proofs of delegation (PoD) keep Qtum's prefix: the delegations contract
-// deployed at nOfflineStakeHeight verifies them with "\x15Qtum Signed Message:\n".
-const std::string strPoDMessageMagic = "Qtum Signed Message:\n";
 
-inline bool SignMessage(const CKey& key, const std::string& strMessage, std::vector<unsigned char>& vchSig)
+// The functions below sign and verify proofs of delegation (PoD). Pass the
+// network's Consensus::Params::podMessageMagic: the delegations contract
+// verifies the same prefix.
+
+inline bool SignMessage(const CKey& key, const std::string& strMessage, std::vector<unsigned char>& vchSig, const std::string& magic)
 {
     CHashWriter ss(SER_GETHASH, 0);
-    ss << strPoDMessageMagic;
+    ss << magic;
     ss << strMessage;
 
     return key.SignCompact(ss.GetHash(), vchSig);
 }
 
-inline bool VerifyMessage(const CKeyID& keyID, const std::string& strMessage, const std::vector<unsigned char>& vchSig)
+inline bool VerifyMessage(const CKeyID& keyID, const std::string& strMessage, const std::vector<unsigned char>& vchSig, const std::string& magic)
 {
     CHashWriter ss(SER_GETHASH, 0);
-    ss << strPoDMessageMagic;
+    ss << magic;
     ss << strMessage;
 
     CPubKey pubkey;
@@ -38,10 +39,10 @@ inline bool VerifyMessage(const CKeyID& keyID, const std::string& strMessage, co
     return (pubkey.GetID() == keyID);
 }
 
-inline bool GetKeyIdMessage(const std::string& strMessage, const std::vector<unsigned char>& vchSig, CKeyID& keyID)
+inline bool GetKeyIdMessage(const std::string& strMessage, const std::vector<unsigned char>& vchSig, CKeyID& keyID, const std::string& magic)
 {
     CHashWriter ss(SER_GETHASH, 0);
-    ss << strPoDMessageMagic;
+    ss << magic;
     ss << strMessage;
 
     CPubKey pubkey;
