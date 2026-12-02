@@ -617,3 +617,13 @@ def create_delegated_pos_block(staker, staker_eckey, staker_prevout, delegator_a
     return block
 
 
+def assert_block_rejected(node, block, header_reason, connect_reason):
+    """Submit an invalid proof-of-stake block and check that it is refused and
+    the tip does not move. DigiWage does not run the stake check on headers
+    (it would penalise honest peers whose headers arrive before the stake
+    coin is known), so such a block is refused when it is connected, with
+    connect_reason, instead of with the header-stage header_reason."""
+    tip = node.getbestblockhash()
+    result = node.submitblock(block.serialize().hex())
+    assert result in (header_reason, connect_reason), f"unexpected submitblock result {result!r}"
+    assert node.getbestblockhash() == tip, "invalid block became the tip"

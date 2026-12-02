@@ -356,7 +356,7 @@ class DigiWageSimpleDelegationContractTest(BitcoinTestFramework):
         block = create_delegated_pos_block(self.staker, self.staker_eckey, staker_prevout_for_nas, self.delegator_address_hex, pod, fee, delegator_prevouts, nFees=0, nTime=t, use_pos_reward=use_pos_reward)
         print(block.nTime)
         for n in self.nodes:
-            assert_equal(n.submitblock(bytes_to_hex_str(block.serialize())), 'bad-cb-header')
+            assert_block_rejected(n, block, 'bad-cb-header', 'bad-delegate-output')
         self.sync_all()
 
     def cannot_submit_compact_sig_block_before_activation_height_test(self):
