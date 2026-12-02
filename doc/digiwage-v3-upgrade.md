@@ -63,11 +63,26 @@ and the v2 prefix `DarkNet Signed Message:\n`.
 - The update check runs in the background and only links to
   https://github.com/digiwage/digiwage/releases.
 
+## SegWit, Taproot and timelocks
+
+SegWit (`dw1q...` addresses), Taproot (`dw1p...`) and relative timelocks (CSV,
+`OP_CHECKSEQUENCEVERIFY`) activate together at the fork height.
+
+- **Before the fork the wallet only uses legacy addresses.** It refuses to create
+  SegWit or Taproot addresses and refuses to send to them, and nodes do not relay
+  transactions that create such outputs: until activation, coins sent to them
+  could be taken by anyone.
+- **Only legacy addresses stake.** Coins on SegWit or Taproot addresses keep their
+  value but do not count towards staking. The wallet keeps legacy addresses as its
+  default for receiving and change.
+
 ## For exchanges and services
 
 - Addresses, amounts and confirmations behave as in v2. RPC help examples now use
   DigiWage addresses.
 - Smart contracts and tokens become available at the fork height.
+- Do not hand out SegWit or Taproot deposit addresses before the fork height.
+  After it, keep staking balances on legacy addresses.
 - Token RPCs are named `wrc20*` (`wrc20transfer`, `wrc20balanceof`,
   `wrc20listtransactions`, ...). WRC20 tokens use the standard ERC-20 contract
   interface (`transfer`, `balanceOf`, `approve`, ...), so existing token
