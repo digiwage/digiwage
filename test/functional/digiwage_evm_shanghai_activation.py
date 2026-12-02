@@ -79,18 +79,23 @@ class DigiWageEVMLondonTest(BitcoinTestFramework):
         self.log.info("Waiting for fork to activate (using PoS)")
         printforkdone=False
         printmempoolwait=False
+        last_sent_height = -1
         while True:
             for i in range(0, self.num_nodes):
                 if(not printforkdone and self.node.getblockcount() >= shanghai_height):
                     self.log.info("Fork active at height {}, generating more transactions".format(shanghai_height))
                     printforkdone = True
-                if i>0 and self.node.getblockcount() <= shanghai_height+30:
+                if i>0 and self.node.getblockcount() <= shanghai_height+30 and self.node.getblockcount() > last_sent_height:
                     self.node.wrc20transfer(self.contract_address, self.sender, self.node_addresses[i-1], "1000000")
                     balances[i-1]["amount"]+=1000000
                     self.nodes[i].sendtoaddress(address=self.node_addresses[i-1], amount=777)
                 elif self.node.getblockcount() > shanghai_height+30 and printforkdone and not printmempoolwait:
                     self.log.info("Stopped transactions generation, waiting for mempool to be cleared")
                     printmempoolwait= True
+            # One batch per block: the transfers all come from the contract sender,
+            # so sending faster than blocks arrive grows its unconfirmed chain past
+            # the mempool ancestor limit.
+            last_sent_height = max(last_sent_height, self.node.getblockcount())
             mempoolclear= True;
             for i in range(0, self.num_nodes):
                 if self.nodes[i].getmempoolinfo()['size']: mempoolclear= False;
