@@ -4079,14 +4079,6 @@ void RegisterBlockchainRPCCommands(CRPCTable& t)
         {"hidden", &waitforblockheight},
         {"hidden", &syncwithvalidationinterfacequeue},
         {"hidden", &dumptxoutset},
-        // Previous names of the wrc20* commands
-        HiddenRPCAlias("qrc20name", &wrc20name),
-        HiddenRPCAlias("qrc20symbol", &wrc20symbol),
-        HiddenRPCAlias("qrc20totalsupply", &wrc20totalsupply),
-        HiddenRPCAlias("qrc20decimals", &wrc20decimals),
-        HiddenRPCAlias("qrc20balanceof", &wrc20balanceof),
-        HiddenRPCAlias("qrc20allowance", &wrc20allowance),
-        HiddenRPCAlias("qrc20listtransactions", &wrc20listtransactions),
     };
     for (const auto& c : commands) {
         t.appendCommand(c.name, &c);

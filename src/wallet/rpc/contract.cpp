@@ -1643,12 +1643,6 @@ static const CRPCCommand commands[] =
     { "wallet",             &wrc20transferfrom,               },
     { "wallet",             &wrc20burn,                       },
     { "wallet",             &wrc20burnfrom,                   },
-    // Previous names of the wrc20* commands
-    HiddenRPCAlias("qrc20approve", &wrc20approve),
-    HiddenRPCAlias("qrc20transfer", &wrc20transfer),
-    HiddenRPCAlias("qrc20transferfrom", &wrc20transferfrom),
-    HiddenRPCAlias("qrc20burn", &wrc20burn),
-    HiddenRPCAlias("qrc20burnfrom", &wrc20burnfrom),
 };
 // clang-format on
     return commands;

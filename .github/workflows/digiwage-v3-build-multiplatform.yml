@@ -206,6 +206,11 @@ jobs:
         run: |
           make -j"$(nproc)"
 
+      - name: WRC20 real regtest RPC acceptance
+        if: matrix.target.host == 'x86_64-pc-linux-gnu'
+        run: |
+          python3 test/functional/digiwage_wrc20.py --legacy-wallet --configfile="$PWD/test/config.ini"
+
       - name: Package Release Binaries
         shell: bash
         run: |

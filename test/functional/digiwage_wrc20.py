@@ -55,18 +55,28 @@ class DigiWageWRC20Test(BitcoinTestFramework):
     def wrc20decimals_test(self):
         assert_equal(self.node.wrc20decimals(self.contract_address), 8)
 
-    def previous_names_test(self):
-        # The commands were renamed to wrc20*; the previous qrc20* names stay
-        # callable as hidden aliases so existing scripts keep working.
-        assert_equal(self.node.qrc20name(self.contract_address), self.node.wrc20name(self.contract_address))
-        assert_equal(self.node.qrc20decimals(self.contract_address), self.node.wrc20decimals(self.contract_address))
-        assert_equal(self.node.qrc20balanceof(self.contract_address, self.creator),
-                     self.node.wrc20balanceof(self.contract_address, self.creator))
+    def rpc_names_test(self):
+        # All canonical names are documented; obsolete names must not dispatch.
+        suffixes = (
+            "name", "symbol", "totalsupply", "decimals", "balanceof", "allowance",
+            "listtransactions", "approve", "transfer", "transferfrom", "burn", "burnfrom",
+        )
         help_text = self.node.help()
-        assert 'wrc20transfer ' in help_text
-        assert 'qrc20' not in help_text
-        # Wallet commands are aliased too.
-        assert self.node.help('qrc20transfer').startswith('wrc20transfer ')
+        help_names = {line.split()[0] for line in help_text.splitlines() if line.strip()}
+        for suffix in suffixes:
+            method = "wrc20" + suffix
+            assert method in help_names, method
+            assert self.node.help(method).startswith(method + " "), method
+            # Negative compatibility tests: these names are intentionally unsupported.
+            for prefix in ("dw20", "qrc20"):
+                obsolete = prefix + suffix
+                assert obsolete not in help_names, obsolete
+                assert_raises_rpc_error(-32601, "Method not found", getattr(self.node, obsolete))
+        assert_equal(self.node.wrc20balanceof(contractaddress=self.contract_address, address=self.creator),
+                     self.node.wrc20balanceof(self.contract_address, self.creator))
+        assert_equal(self.node.wrc20listtransactions(contractaddress=self.contract_address,
+                                                      address=self.creator, fromblock=0, minconf=0),
+                     self.node.wrc20listtransactions(self.contract_address, self.creator, 0, 0))
 
     def double_spend_tx(self, origin_node, txid, signer_address, double_spending_node):
         tx_to_double_spend_raw_hex = origin_node.getrawtransaction(txid)
@@ -175,7 +185,7 @@ class DigiWageWRC20Test(BitcoinTestFramework):
         self.wrc20symbol_test()
         self.wrc20totalsupply_test()
         self.wrc20decimals_test()
-        self.previous_names_test()
+        self.rpc_names_test()
         assert_equal(self.node.wrc20balanceof(self.contract_address, self.creator), f"{10**65}.00000000")
 
         self.disconnect_nodes(0, 1)
@@ -185,7 +195,7 @@ class DigiWageWRC20Test(BitcoinTestFramework):
         self.node.wrc20transfer(self.contract_address, self.creator, self.receiver, "0.00000001")
         self.node.generate(1)
         tip = self.node.getblock(self.node.getbestblockhash())
-        assert_equal(self.node.wrc20listtransactions(self.contract_address, self.creator, 0, 0), 
+        assert_equal(self.node.wrc20listtransactions(self.contract_address, self.creator, 0, 0),
             [{
                 'receiver': self.receiver, 
                 'sender': self.creator,
@@ -197,7 +207,7 @@ class DigiWageWRC20Test(BitcoinTestFramework):
                 'transactionHash': tip['tx'][1]
             }])
 
-        assert_equal(self.node.wrc20listtransactions(self.contract_address, self.receiver, 0, 0), 
+        assert_equal(self.node.wrc20listtransactions(self.contract_address, self.receiver, 0, 0),
             [{
                 'receiver': self.receiver, 
                 'sender': self.creator,
@@ -235,7 +245,7 @@ class DigiWageWRC20Test(BitcoinTestFramework):
         self.node.generate(1)
         #sync_blocks(self.nodes)
         tip = self.node.getblock(self.node.getbestblockhash())
-        assert_equal(self.node.wrc20listtransactions(self.contract_address, self.receiver, 0, 0), 
+        assert_equal(self.node.wrc20listtransactions(self.contract_address, self.receiver, 0, 0),
             [{
                 'receiver': self.receiver, 
                 'sender': self.creator,
@@ -246,7 +256,7 @@ class DigiWageWRC20Test(BitcoinTestFramework):
                 'blocktime': tip['time'], 
                 'transactionHash': tip['tx'][1]
             }])
-        assert_equal(self.node.wrc20listtransactions(self.contract_address, self.creator, 0, 0), 
+        assert_equal(self.node.wrc20listtransactions(self.contract_address, self.creator, 0, 0),
             [{
                 'receiver': self.receiver, 
                 'sender': self.creator,
@@ -341,6 +351,12 @@ class DigiWageWRC20Test(BitcoinTestFramework):
         assert_equal(float(self.node.wrc20allowance(self.contract_address, self.creator, self.receiver)), 0)
         assert_equal(self.reorg_node.wrc20balanceof(self.contract_address, self.creator), f"{10**65-1}.90000000")
         assert_equal(self.node.wrc20balanceof(self.contract_address, self.approve_tx_receiver), f"0.10000000")
+        # The historical deployed fixture has no burn ABI. Exercise both real
+        # burn RPCs through their validation paths without broadcasting burns.
+        assert_raises_rpc_error(-1, "Not enough token balance", self.node.wrc20burn,
+                                self.contract_address, self.creator, str(10**65 + 1))
+        assert_raises_rpc_error(-1, "Not enough token allowance", self.reorg_node.wrc20burnfrom,
+                                self.contract_address, self.creator, self.receiver, "0.1")
 
 
 
