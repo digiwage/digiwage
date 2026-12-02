@@ -127,22 +127,47 @@ BOOST_AUTO_TEST_CASE(mainnet_fork_parameters)
     BOOST_CHECK_EQUAL(GetBlockSubsidy(f + 7 * 985500, c), 0);
 }
 
-BOOST_AUTO_TEST_CASE(testnet_never_halves)
+BOOST_AUTO_TEST_CASE(testnet_follows_mainnet_from_its_fork)
 {
-    // Regression: testnet used to inherit CMainParams' halving start height
-    // (4,000,000) instead of never.
     const auto test = CChainParams::TestNet();
     const Consensus::Params& c = test->GetConsensus();
-    BOOST_CHECK_EQUAL(c.digiwage_halving_start_height, std::numeric_limits<int>::max());
-    // Testnet must not inherit mainnet's SegWit height either.
-    BOOST_CHECK_EQUAL(c.SegwitHeight, std::numeric_limits<int>::max());
-    BOOST_CHECK_EQUAL(GetBlockSubsidy(20000000, c), 75 * COIN / 10);
-    BOOST_CHECK_EQUAL(GetBlockSubsidy(4000000 + 7 * 985500, c), 75 * COIN / 10);
-    // Low heights keep the legacy tiers (testnet's fork is at 1000).
-    BOOST_CHECK_EQUAL(GetBlockSubsidy(c.digiwage_contract_height, c), 120 * COIN);
-    // Existing testnet history is never re-validated with the new rules
-    // until a release height is chosen.
-    BOOST_CHECK_EQUAL(c.digiwage_stake_hardening_height, std::numeric_limits<int>::max());
+    const int f = c.digiwage_contract_height;
+    BOOST_CHECK_EQUAL(f, 10000);
+    // Every v3 rule activates with the fork, as on mainnet.
+    BOOST_CHECK_EQUAL(c.SegwitHeight, f);
+    BOOST_CHECK_EQUAL(c.CSVHeight, f);
+    BOOST_CHECK_EQUAL(c.digiwage_stake_hardening_height, f);
+    BOOST_CHECK_EQUAL(c.nEnableHeaderSignatureHeight, f);
+    BOOST_CHECK_EQUAL(c.QIP5Height, f);
+    BOOST_CHECK_EQUAL(c.nShanghaiHeight, f);
+    BOOST_CHECK_EQUAL(c.nOfflineStakeHeight, std::numeric_limits<int>::max());
+    BOOST_CHECK_EQUAL(c.podMessageMagic, POD_MESSAGE_MAGIC);
+    BOOST_CHECK(c.digiwage_cold_staking_allowed);
+
+    // One halving 180 blocks after the fork, then mainnet's interval.
+    BOOST_CHECK_EQUAL(c.digiwage_halving_start_height, f);
+    BOOST_CHECK_EQUAL(c.digiwage_first_halving_interval, 180);
+    BOOST_CHECK_EQUAL(c.nSubsidyHalvingInterval, 985500);
+    BOOST_CHECK_EQUAL(GetBlockSubsidy(f - 1, c), 120 * COIN);
+    BOOST_CHECK_EQUAL(GetBlockSubsidy(f, c), 120 * COIN);
+    BOOST_CHECK_EQUAL(GetBlockSubsidy(f + 179, c), 120 * COIN);
+    BOOST_CHECK_EQUAL(GetBlockSubsidy(f + 180, c), 60 * COIN);
+    // Later the legacy tier is 7.5 (above 604,800): halved once, then again
+    // 985,500 blocks after the first halving.
+    BOOST_CHECK_EQUAL(GetBlockSubsidy(f + 180 + 985499, c), 375 * COIN / 100);
+    BOOST_CHECK_EQUAL(GetBlockSubsidy(f + 180 + 985500, c), 1875 * COIN / 1000);
+}
+
+BOOST_AUTO_TEST_CASE(mainnet_first_halving_is_the_regular_interval)
+{
+    // Mainnet leaves digiwage_first_halving_interval unset, so halvings stay
+    // at multiples of nSubsidyHalvingInterval from the fork.
+    const auto main = CChainParams::Main();
+    const Consensus::Params& c = main->GetConsensus();
+    BOOST_CHECK_EQUAL(c.digiwage_first_halving_interval, 0);
+    const int f = c.digiwage_halving_start_height;
+    BOOST_CHECK_EQUAL(GetBlockSubsidy(f + 985499, c), 75 * COIN / 10);
+    BOOST_CHECK_EQUAL(GetBlockSubsidy(f + 985500, c), 375 * COIN / 100);
 }
 
 BOOST_AUTO_TEST_CASE(paritynet_is_isolated_copy_of_testnet)

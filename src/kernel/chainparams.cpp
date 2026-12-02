@@ -283,27 +283,20 @@ public:
         consensus.digiwage_stake_modifier_v2_height = 320;
         consensus.digiwage_zerocoin_height = 250;
         consensus.digiwage_rhf_height = 350;
-        consensus.digiwage_contract_height = 1000;
-        // Deliberately NOT activating halving here. CMainParams sets
-        // digiwage_halving_start_height from its own contract height, so it
-        // must be reset explicitly (inheriting it would start halving at
-        // 4,000,000). This testnet runs long-term alongside mainnet, so its
-        // subsidy must never reach zero. The halving mechanism is covered by
-        // digiwage_halving_activates_and_caps_at_zero
-        // (src/test/digiwage_header_tests.cpp) and exercised live on the
-        // -paritynet test network.
-        consensus.digiwage_halving_start_height = std::numeric_limits<int>::max();
-        // SegWit: the live testnet is already past its contract fork, so it
-        // must not inherit mainnet's SegwitHeight (4,000,000) and must not
-        // activate retroactively. TODO(release): choose a future height.
-        consensus.SegwitHeight = std::numeric_limits<int>::max();
-        // Same for CSV (mainnet activates it at the contract fork).
-        // TODO(release): choose a future height together with SegWit.
-        consensus.CSVHeight = std::numeric_limits<int>::max();
-        // TODO(release): set the testnet stake-hardening height (must equal
-        // the v2 testnet height_start_StakeHardening). Never re-validates the
-        // existing testnet history while unset.
-        consensus.digiwage_stake_hardening_height = std::numeric_limits<int>::max();
+        // Public testnet (December 2026): a fresh chain that rehearses the
+        // mainnet migration. The v2 codebase runs it up to the contract fork;
+        // from the fork every rule matches mainnet. Only the heights differ.
+        consensus.digiwage_contract_height = 10000;
+        // Halving starts at the fork, as on mainnet. The first halving comes
+        // 180 blocks (about 1.5 hours) after it so it can be watched; after
+        // that the interval is mainnet's 985,500 blocks.
+        consensus.digiwage_halving_start_height = consensus.digiwage_contract_height;
+        consensus.digiwage_first_halving_interval = 180;
+        // SegWit, Taproot, CSV and stake hardening activate with the fork, as
+        // on mainnet. The v2 testnet uses the same hardening height.
+        consensus.SegwitHeight = consensus.digiwage_contract_height;
+        consensus.CSVHeight = consensus.digiwage_contract_height;
+        consensus.digiwage_stake_hardening_height = consensus.digiwage_contract_height;
         consensus.digiwage_stake_min_depth = 50;
         consensus.digiwage_last_pow_height = 200;
         // Legacy GetNextWorkRequired uses the PoS retarget once the previous
@@ -318,8 +311,9 @@ public:
         // selection interval, so legacy stakes do hit the zero modifier.
         consensus.digiwage_old_modifier_zero_fallback = true;
         consensus.digiwage_zerocoin_time_start = 1501776000; // legacy testnet ZC_TimeStart
-        // SPORK_17_COLDSTAKING_ENFORCEMENT is off on the legacy testnet.
-        consensus.digiwage_cold_staking_allowed = false;
+        // Cold staking as on mainnet: SPORK_17_COLDSTAKING_ENFORCEMENT is
+        // activated on the v2 testnet right after launch.
+        consensus.digiwage_cold_staking_allowed = true;
 
         consensus.BIP65Height = consensus.digiwage_rhf_height; // height_start_BIP65 = height_RHF
         consensus.QIP5Height = consensus.digiwage_contract_height;
@@ -330,35 +324,31 @@ public:
         consensus.nShanghaiHeight = consensus.digiwage_contract_height;
         // Mainnet is past its UTXO cache fix long before the contract fork; do the same here.
         consensus.nFixUTXOCacheHFHeight = 0;
-        // Header signatures with v6, offline staking (the delegations contract
-        // is deployed in that block) 100 blocks later.
+        // Header signatures with v6; offline staking off, as on mainnet.
         consensus.nEnableHeaderSignatureHeight = consensus.digiwage_contract_height;
-        consensus.nOfflineStakeHeight = consensus.digiwage_contract_height + 100;
-        // The delegations contract is already deployed on this testnet with the
-        // original PoD prefix; changing it would invalidate the existing chain.
-        consensus.podMessageMagic = TESTNET_POD_MESSAGE_MAGIC;
+        consensus.nOfflineStakeHeight = std::numeric_limits<int>::max();
+        consensus.podMessageMagic = POD_MESSAGE_MAGIC;
         // Dark Gravity Wave spacing (legacy nTargetSpacing).
         consensus.nPowTargetSpacing = 30;
 
-        pchMessageStart[0] = 0xb4;
-        pchMessageStart[1] = 0xd9;
-        pchMessageStart[2] = 0x7e;
-        pchMessageStart[3] = 0xe2;
-        // Deliberately outside mainnet's 46xxx range so it's never mistaken
-        // for mainnet.
-        nDefaultPort = 37003;
+        pchMessageStart[0] = 0x8c;
+        pchMessageStart[1] = 0x2e;
+        pchMessageStart[2] = 0x51;
+        pchMessageStart[3] = 0xa7;
+        // Outside mainnet's 46xxx range and the retired testnet's 37xxx.
+        nDefaultPort = 38003;
         nPruneAfterHeight = 1000;
         m_assumed_blockchain_size = 1;
         m_assumed_chain_state_size = 1;
 
         // Built by the v2 codebase as well (same construction as mainnet's
         // genesis: version 1 header, Quark hash).
-        const char* timestamp = "DigiWage testnet 07 Oct 2026: genesis from the v2 codebase";
+        const char* timestamp = "DigiWage testnet 01 Dec 2026: v2 to v3 rehearsal";
         const CScript output = CScript() << ParseHex("04682170b57e85aeae3ee34f858112040a933f6c48402620be4db4796e26f7d11d481f6ad9f05c471f8414c7ad7e1a90562906cff8b8c8b159666fbc4ff5af6904") << OP_CHECKSIG;
-        genesis = CreateGenesisBlock(timestamp, output, 1791331200, 3503134, 0x1e0ffff0, 1, 120 * COIN, true);
+        genesis = CreateGenesisBlock(timestamp, output, 1796083200, 2570827, 0x1e0ffff0, 1, 120 * COIN, true);
         consensus.hashGenesisBlock = genesis.GetHash();
-        assert(consensus.hashGenesisBlock == uint256S("0x00000fe47393963de56853012882fd1d260656affca9ccad8f79389bf882d462"));
-        assert(genesis.hashMerkleRoot == uint256S("0xfa9f7e6d88345be6c5e3b83fefee899647bf875024779ce10c7f010e95d39eae"));
+        assert(consensus.hashGenesisBlock == uint256S("0x000009c2139d4224dcf7e8c8bfd4199a6ab46f29645587d718a19c1bde7e76fc"));
+        assert(genesis.hashMerkleRoot == uint256S("0xc00a544ecfaf042829c8fdf54ac6e319c29bafb40b3921d113294ac5acbcd1ed"));
         consensus.BIP34Hash = consensus.hashGenesisBlock;
 
         vFixedSeeds.clear();
@@ -429,7 +419,10 @@ public:
         consensus.podMessageMagic = POD_MESSAGE_MAGIC; // as on mainnet
         consensus.digiwage_stake_hardening_height = opts.hardening_height;
         consensus.digiwage_halving_start_height = opts.halving_start_height;
-        if (opts.halving_interval > 0) consensus.nSubsidyHalvingInterval = opts.halving_interval;
+        if (opts.halving_interval > 0) {
+            consensus.nSubsidyHalvingInterval = opts.halving_interval;
+            consensus.digiwage_first_halving_interval = opts.halving_interval;
+        }
         // Mainnet has SPORK_17 (cold staking) active; mirror it.
         consensus.digiwage_cold_staking_allowed = true;
     }
@@ -822,7 +815,7 @@ std::string DelegationsContractCode(const std::string& pod_message_magic, const 
         assert(bytes.size() <= 32);
         return strprintf("60%02x81526020017f%s%s", bytes.size(), HexStr(MakeUCharSpan(bytes)), std::string(2 * (32 - bytes.size()), '0'));
     };
-    const std::string from = prefix_constant(TESTNET_POD_MESSAGE_MAGIC);
+    const std::string from = prefix_constant(LEGACY_POD_MESSAGE_MAGIC);
     const size_t pos = code_hex.find(from);
     assert(pos != std::string::npos && pos % 2 == 0 && code_hex.find(from, pos + 1) == std::string::npos);
     std::string code = code_hex;

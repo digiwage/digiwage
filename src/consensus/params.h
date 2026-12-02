@@ -91,6 +91,10 @@ struct Params {
     // nSubsidyHalvingInterval blocks starting from that frozen value.
     // Defaults to "never" so a network must opt in explicitly.
     int digiwage_halving_start_height{std::numeric_limits<int>::max()};
+    // Length of the first halving interval; 0 means nSubsidyHalvingInterval.
+    // Lets a test network halve soon after its fork and then follow mainnet's
+    // schedule.
+    int digiwage_first_halving_interval{0};
     uint256 digiwage_pos_limit_v2{};
     // Legacy rules that used to be hardcoded to mainnet values. The defaults
     // are those mainnet values, so only networks that override them change.

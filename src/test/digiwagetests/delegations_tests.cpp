@@ -61,9 +61,9 @@ BOOST_AUTO_TEST_CASE(checking_verify_delegation){
     uint160 address(ParseHex(DELEGATE_ADDRESS_HEX));
     uint160 staker(ParseHex(STAKER_ADDRESS_HEX));
 
-    // POD_HEX was signed with the existing testnet's prefix
+    // POD_HEX was signed with the legacy prefix the bundled contract code uses
     std::vector<unsigned char> legacyPoD = ParseHex(POD_HEX);
-    BOOST_CHECK(SignStr::VerifyMessage(CKeyID(address), staker.GetReverseHex(), legacyPoD, TESTNET_POD_MESSAGE_MAGIC));
+    BOOST_CHECK(SignStr::VerifyMessage(CKeyID(address), staker.GetReverseHex(), legacyPoD, LEGACY_POD_MESSAGE_MAGIC));
     BOOST_CHECK(!SignStr::VerifyMessage(CKeyID(address), staker.GetReverseHex(), legacyPoD, POD_MESSAGE_MAGIC));
 
     // VerifyDelegation uses the active network's prefix
@@ -79,19 +79,19 @@ BOOST_AUTO_TEST_CASE(checking_verify_delegation){
     delegation.PoD[0] = 20;
     BOOST_CHECK(DigiWageDelegation::VerifyDelegation(delegate, delegation) == false);
 
-    // A PoD signed with the testnet prefix is not accepted on this network
+    // A PoD signed with the legacy prefix is not accepted on this network
     delegation.PoD = legacyPoD;
     BOOST_CHECK(DigiWageDelegation::VerifyDelegation(address, delegation) == false);
 }
 
 BOOST_AUTO_TEST_CASE(checking_delegations_contract_code){
-    // The existing testnet keeps the deployed code byte for byte
-    BOOST_CHECK(DelegationsContractCode(TESTNET_POD_MESSAGE_MAGIC) == DELEGATIONS_CONTRACT_CODE);
+    // The legacy prefix leaves the bundled code byte for byte
+    BOOST_CHECK(DelegationsContractCode(LEGACY_POD_MESSAGE_MAGIC) == DELEGATIONS_CONTRACT_CODE);
 
     // Other networks only swap the prefix constant: same size, nothing else moves
     const std::string code = DelegationsContractCode(POD_MESSAGE_MAGIC);
     BOOST_REQUIRE_EQUAL(code.size(), DELEGATIONS_CONTRACT_CODE.size());
-    BOOST_CHECK(code.find(HexStr(MakeUCharSpan(TESTNET_POD_MESSAGE_MAGIC))) == std::string::npos);
+    BOOST_CHECK(code.find(HexStr(MakeUCharSpan(LEGACY_POD_MESSAGE_MAGIC))) == std::string::npos);
     BOOST_CHECK(code.find("1b81526020017f19" + HexStr(MakeUCharSpan(POD_MESSAGE_MAGIC)) + "28") != std::string::npos);
     size_t first = 0, last = code.size();
     while (code[first] == DELEGATIONS_CONTRACT_CODE[first]) ++first;
@@ -166,9 +166,9 @@ BOOST_AUTO_TEST_CASE(checking_delegations_contract){
     BOOST_CHECK(delegation.staker == uint160(ParseHex(STAKER_ADDRESS_HEX)));
     BOOST_CHECK(delegation.fee == STAKER_FEE);
 
-    // Verify delegation is valid. DELEGATION_CODE and POD_HEX use the existing
-    // testnet's PoD prefix, so check the proof with that prefix.
-    BOOST_CHECK(SignStr::VerifyMessage(CKeyID(address), delegation.staker.GetReverseHex(), delegation.PoD, TESTNET_POD_MESSAGE_MAGIC));
+    // Verify delegation is valid. DELEGATION_CODE and POD_HEX use the legacy
+    // PoD prefix, so check the proof with that prefix.
+    BOOST_CHECK(SignStr::VerifyMessage(CKeyID(address), delegation.staker.GetReverseHex(), delegation.PoD, LEGACY_POD_MESSAGE_MAGIC));
 
     // Check staker fee
     BOOST_CHECK(delegation.fee == STAKER_FEE);
@@ -228,10 +228,10 @@ BOOST_AUTO_TEST_CASE(checking_delegations_contract_network_prefix){
     BOOST_CHECK(delegation.staker == staker);
     BOOST_CHECK(delegation.fee == STAKER_FEE);
 
-    // Rejected by the contract when signed with the testnet prefix
+    // Rejected by the contract when signed with the legacy prefix
     CKey otherKey;
     otherKey.MakeNewKey(true);
-    BOOST_CHECK(addDelegation(otherKey, TESTNET_POD_MESSAGE_MAGIC).IsNull());
+    BOOST_CHECK(addDelegation(otherKey, LEGACY_POD_MESSAGE_MAGIC).IsNull());
 }
 
 BOOST_AUTO_TEST_SUITE_END()

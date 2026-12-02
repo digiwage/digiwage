@@ -38,8 +38,8 @@ Network at a glance
 |-----------------------|----------------------|-----------------------|------------------------|
 | Ticker                | WAGE                 | WAGE (no value)       | WAGE (local)           |
 | Consensus             | Proof of stake       | Proof of stake        | Proof of stake         |
-| P2P port              | 46003                | 37003                 | 23888                  |
-| RPC port              | 46002                | 37002                 | 13889                  |
+| P2P port              | 46003                | 38003                 | 23888                  |
+| RPC port              | 46002                | 38002                 | 13889                  |
 | Addresses             | `D...`, `dw1...`     | `t...`, `tdw1...`     | `rgtd1...`             |
 | EVM chain ID          | 46003                | 46103                 | 46203                  |
 

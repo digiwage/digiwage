@@ -1873,8 +1873,15 @@ CAmount GetBlockSubsidy(int nHeight, const Consensus::Params& consensusParams)
         // the frozen 7.5 COIN; a test network that forks earlier halves its
         // current tier, which keeps the mechanism live-testable.
         if (nHeight >= consensusParams.digiwage_halving_start_height) {
-            int halvings = (nHeight - consensusParams.digiwage_halving_start_height)
-                            / consensusParams.nSubsidyHalvingInterval;
+            // The first halving comes after digiwage_first_halving_interval
+            // blocks (the regular interval unless a test network shortens it),
+            // the following ones every nSubsidyHalvingInterval blocks.
+            const int since_start = nHeight - consensusParams.digiwage_halving_start_height;
+            const int first = consensusParams.digiwage_first_halving_interval > 0 ?
+                                  consensusParams.digiwage_first_halving_interval :
+                                  consensusParams.nSubsidyHalvingInterval;
+            const int halvings = since_start < first ? 0 :
+                                 1 + (since_start - first) / consensusParams.nSubsidyHalvingInterval;
             // Force subsidy to zero when right shift is undefined.
             if (halvings >= 7) return 0;
             nSubsidy >>= halvings;
