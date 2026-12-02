@@ -286,7 +286,7 @@ public:
         // Public testnet (December 2026): a fresh chain that rehearses the
         // mainnet migration. The v2 codebase runs it up to the contract fork;
         // from the fork every rule matches mainnet. Only the heights differ.
-        consensus.digiwage_contract_height = 10000;
+        consensus.digiwage_contract_height = 1000;
         // Halving starts at the fork, as on mainnet. The first halving comes
         // 180 blocks (about 1.5 hours) after it so it can be watched; after
         // that the interval is mainnet's 985,500 blocks.

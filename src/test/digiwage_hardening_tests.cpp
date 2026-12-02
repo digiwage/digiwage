@@ -132,7 +132,7 @@ BOOST_AUTO_TEST_CASE(testnet_follows_mainnet_from_its_fork)
     const auto test = CChainParams::TestNet();
     const Consensus::Params& c = test->GetConsensus();
     const int f = c.digiwage_contract_height;
-    BOOST_CHECK_EQUAL(f, 10000);
+    BOOST_CHECK_EQUAL(f, 1000);
     // Every v3 rule activates with the fork, as on mainnet.
     BOOST_CHECK_EQUAL(c.SegwitHeight, f);
     BOOST_CHECK_EQUAL(c.CSVHeight, f);
