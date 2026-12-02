@@ -4021,7 +4021,10 @@ void PeerManagerImpl::ProcessMessage(CNode& pfrom, const std::string& msg_type, 
                 UpdateBlockAvailability(pfrom.GetId(), inv.hash);
                 if (!fAlreadyHave && !m_chainman.m_blockman.LoadingBlocks() && !IsBlockRequested(inv.hash)) {
                     if (m_chainparams.GetConsensus().digiwage_history) {
-                        legacy_blocks.emplace_back(MSG_BLOCK, inv.hash);
+                        // Ask for witness data when the peer can serve it: blocks
+                        // from the contract fork on carry it, and a block fetched
+                        // without it fails validation (bad-witness-nonce-size).
+                        legacy_blocks.emplace_back(MSG_BLOCK | GetFetchFlags(*peer), inv.hash);
                         m_digiwage_requested_blocks.insert(inv.hash);
                         continue;
                     }
