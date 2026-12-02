@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
- <class>DW20Token</class>
- <widget class="QWidget" name="DW20Token">
+ <class>WRC20Token</class>
+ <widget class="QWidget" name="WRC20Token">
   <property name="geometry">
    <rect>
     <x>0</x>

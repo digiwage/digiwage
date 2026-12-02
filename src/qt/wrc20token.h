@@ -1,5 +1,5 @@
-#ifndef BITCOIN_QT_DW20TOKEN_H
-#define BITCOIN_QT_DW20TOKEN_H
+#ifndef BITCOIN_QT_WRC20TOKEN_H
+#define BITCOIN_QT_WRC20TOKEN_H
 
 #include <qt/sendtokenpage.h>
 #include <qt/receivetokenpage.h>
@@ -17,16 +17,16 @@ class PlatformStyle;
 class QMenu;
 
 namespace Ui {
-class DW20Token;
+class WRC20Token;
 }
 
-class DW20Token : public QWidget
+class WRC20Token : public QWidget
 {
     Q_OBJECT
 
 public:
-    explicit DW20Token(const PlatformStyle *platformStyle, QWidget *parent = 0);
-    ~DW20Token();
+    explicit WRC20Token(const PlatformStyle *platformStyle, QWidget *parent = 0);
+    ~WRC20Token();
 
     void setModel(WalletModel *_model);
     void setClientModel(ClientModel *clientModel);
@@ -54,7 +54,7 @@ public Q_SLOTS:
     void on_addToken();
 
 private:
-    Ui::DW20Token *ui;
+    Ui::WRC20Token *ui;
     SendTokenPage* m_sendTokenPage;
     ReceiveTokenPage* m_receiveTokenPage;
     AddTokenPage* m_addTokenPage;
@@ -71,4 +71,4 @@ private:
     TokenListWidget* m_tokenList;
 };
 
-#endif // BITCOIN_QT_DW20TOKEN_H
+#endif // BITCOIN_QT_WRC20TOKEN_H

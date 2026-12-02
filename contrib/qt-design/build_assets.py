@@ -26,7 +26,7 @@ ICONS = {"add": "plus", "add_recipient": "user-plus", "add_token": "circle-plus"
  "hd_disabled": "key-round", "hd_enabled": "key-round", "history": "history", "import": "file-up", "ledger_off": "usb",
  "ledger_on": "usb", "lock_closed": "lock", "lock_open": "lock-open", "lock_staking": "lock-keyhole",
  "network_disabled": "wifi-off", "overview": "layout-dashboard", "plus_full": "plus", "proxy": "shield",
- "dw20token": "coins", "quit": "log-out", "receive": "arrow-down-left", "receive_from": "arrow-down-left",
+ "wrc20token": "coins", "quit": "log-out", "receive": "arrow-down-left", "receive_from": "arrow-down-left",
  "remove": "trash-2", "remove_entry": "x", "request_payment": "hand-coins", "restore": "rotate-ccw",
  "send": "arrow-up-right", "send_to": "arrow-up-right", "show": "eye", "smart_contract": "file-code", "split": "split",
  "staking_off": "zap-off", "staking_on": "zap", "superstake": "rocket", "synced": "circle-check", "token": "coins",

@@ -43,7 +43,7 @@ QT_FORMS_UI = \
   qt/forms/optionsdialog.ui \
   qt/forms/overviewpage.ui \
   qt/forms/psbtoperationsdialog.ui \
-  qt/forms/dw20token.ui \
+  qt/forms/wrc20token.ui \
   qt/forms/receivecoinsdialog.ui \
   qt/forms/receiverequestdialog.ui \
   qt/forms/receivetokenpage.ui \
@@ -125,7 +125,7 @@ QT_MOC_CPP = \
   qt/moc_paymentserver.cpp \
   qt/moc_psbtoperationsdialog.cpp \
   qt/moc_qrimagewidget.cpp \
-  qt/moc_dw20token.cpp \
+  qt/moc_wrc20token.cpp \
   qt/moc_qswitchcontrol.cpp \
   qt/moc_qvalidatedlineedit.cpp \
   qt/moc_qvalidatedtextedit.cpp \
@@ -268,7 +268,7 @@ BITCOIN_QT_H = \
   qt/uitour.h \
   qt/psbtoperationsdialog.h \
   qt/qrimagewidget.h \
-  qt/dw20token.h \
+  qt/wrc20token.h \
   qt/qswitchcontrol.h \
   qt/qvalidatedlineedit.h \
   qt/qvalidatedtextedit.h \
@@ -415,7 +415,7 @@ QT_RES_ICONS = \
   qt/res/icons/contract_output.svg \
   qt/res/icons/smart_contract.svg \
   qt/res/icons/lock_staking.svg \
-  qt/res/icons/dw20token.svg \
+  qt/res/icons/wrc20token.svg \
   qt/res/icons/add_recipient.svg \
   qt/res/icons/encrypt.svg \
   qt/res/icons/receive_from.svg \
@@ -521,7 +521,7 @@ BITCOIN_QT_WALLET_CPP = \
   qt/overviewpage.cpp \
   qt/paymentserver.cpp \
   qt/psbtoperationsdialog.cpp \
-  qt/dw20token.cpp \
+  qt/wrc20token.cpp \
   qt/qrimagewidget.cpp \
   qt/receivecoinsdialog.cpp \
   qt/receiverequestdialog.cpp \
