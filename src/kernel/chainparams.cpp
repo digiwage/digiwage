@@ -115,7 +115,10 @@ public:
         consensus.BIP34Hash = uint256S("0x000009f854e700ab62642c7d3e94be65a1d8c112384f5edfb4b2b3fa3fecaef6");
         consensus.BIP65Height = 1552000;
         consensus.BIP66Height = std::numeric_limits<int>::max();
-        consensus.CSVHeight = std::numeric_limits<int>::max();
+        // CSV (BIP68 sequence locks, BIP112 OP_CHECKSEQUENCEVERIFY, BIP113
+        // median time past) activates with the contract fork, together with
+        // SegWit and Taproot, so time-locked witness scripts are enforced.
+        consensus.CSVHeight = consensus.digiwage_contract_height;
         // SegWit (and with it Taproot/tapscript, whose script flags are always
         // on from the contract fork) activates with the contract fork, enabling
         // native witness transactions and Ordinals-style inscriptions. Below the
@@ -294,6 +297,9 @@ public:
         // must not inherit mainnet's SegwitHeight (4,000,000) and must not
         // activate retroactively. TODO(release): choose a future height.
         consensus.SegwitHeight = std::numeric_limits<int>::max();
+        // Same for CSV (mainnet activates it at the contract fork).
+        // TODO(release): choose a future height together with SegWit.
+        consensus.CSVHeight = std::numeric_limits<int>::max();
         // TODO(release): set the testnet stake-hardening height (must equal
         // the v2 testnet height_start_StakeHardening). Never re-validates the
         // existing testnet history while unset.
@@ -418,6 +424,7 @@ public:
         consensus.nShanghaiHeight = consensus.digiwage_contract_height;
         consensus.nEnableHeaderSignatureHeight = consensus.digiwage_contract_height;
         consensus.SegwitHeight = consensus.digiwage_contract_height; // as on mainnet
+        consensus.CSVHeight = consensus.digiwage_contract_height; // as on mainnet
         consensus.nOfflineStakeHeight = opts.offline_stake_height;
         consensus.podMessageMagic = POD_MESSAGE_MAGIC; // as on mainnet
         consensus.digiwage_stake_hardening_height = opts.hardening_height;
