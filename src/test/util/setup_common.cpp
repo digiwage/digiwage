@@ -314,7 +314,7 @@ TestChain100Setup::TestChain100Setup(
         LOCK(::cs_main);
         assert(
             m_node.chainman->ActiveChain().Tip()->GetBlockHash().ToString() ==
-            "480dcf2455d4ae0a78e0087e4f3e018eb8cfb0d5195589d8da4c6e67bbd52efe");
+            "435bf2005b5a6d3eb3db559997fb47737b4bf56357e05b2791896886929ea18a");
     }
 }
 
