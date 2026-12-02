@@ -29,3 +29,7 @@ if ENABLE_REDUCED_BLOCK_TIME:
 	MAX_BLOCK_SIGOPS //= FACTOR_REDUCED_BLOCK_TIME
 
 MAX_BLOCK_SIGOPS_WEIGHT = MAX_BLOCK_SIGOPS * 4
+# Regtest consensus coinbase and stake maturity (consensus.nCoinbaseMaturity in
+# src/kernel/chainparams.cpp). COINBASE_MATURITY above is a safe upper bound for
+# waiting until coins mature; use this one where a test needs the exact boundary.
+REGTEST_STAKE_MATURITY = 100

@@ -116,7 +116,7 @@ class DigiWageSimpleDelegationContractTest(BitcoinTestFramework):
         self.sync_all()
 
         # 2.
-        generatesynchronized(self.staker, COINBASE_MATURITY-2, self.staker_address, self.nodes)
+        generatesynchronized(self.staker, REGTEST_STAKE_MATURITY-2, self.staker_address, self.nodes)
         self.sync_all()
         t = self.staker.getblock(self.staker.getbestblockhash())['time'] & 0xfffffff0
         t += 0x10
@@ -213,7 +213,7 @@ class DigiWageSimpleDelegationContractTest(BitcoinTestFramework):
         block.sign_block(self.delegator_eckey, pod=pod)
         block.vchBlockSig += pod
         for n in self.nodes:
-            assert_equal(n.submitblock(bytes_to_hex_str(block.serialize())), 'bad-cb-header')
+            assert_block_rejected(n, block, 'bad-cb-header', 'bad-delegate-output')
 
 
     """
