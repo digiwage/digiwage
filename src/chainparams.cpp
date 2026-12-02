@@ -116,7 +116,7 @@ static const Checkpoints::CCheckpointData data = {
 
 static Checkpoints::MapCheckpoints mapCheckpointsTestnet =
     boost::assign::map_list_of
-    (0, uint256S("0x00000fe47393963de56853012882fd1d260656affca9ccad8f79389bf882d462"));
+    (0, uint256S("0x000009c2139d4224dcf7e8c8bfd4199a6ab46f29645587d718a19c1bde7e76fc"));
 static const Checkpoints::CCheckpointData dataTestnet = {
     &mapCheckpointsTestnet,
     0,
@@ -173,7 +173,9 @@ public:
         consensus.height_RHF = 1552000; //82e98476d3865d29dec0a9f75988413248856e774a3434a714a7f1e3b558ef81
         // TODO(release): set the mainnet stake-hardening activation height
         // before shipping. Must match digiwage_stake_hardening_height in v3.
-        consensus.height_start_StakeHardening = std::numeric_limits<int>::max();
+        // Must equal digiwage_contract_height in the v3 code (mainnet): the
+        // contract fork height. Set both to the same number for the release.
+        consensus.height_start_StakeHardening = 4000000;
         consensus.height_last_ZC_AccumCheckpoint = INT_MAX;
         consensus.height_start_BIP65 = consensus.height_RHF;  // 3367b6142ecf62e6526c4b01abd19a3783a9144c20b72311c3e97708b86791b0 - block v5 (default)
         consensus.height_start_MessSignaturesV2 = consensus.height_RHF;  // TimeProtocolV2, Blocks V7 and newMessageSignatures
@@ -243,12 +245,12 @@ public:
 
         // Testnet has its own genesis block (it used to share mainnet's).
         // Same construction as mainnet: version 1 header, Quark hash.
-        const char* pszTimestamp = "DigiWage testnet 07 Oct 2026: genesis from the v2 codebase";
+        const char* pszTimestamp = "DigiWage testnet 01 Dec 2026: v2 to v3 rehearsal";
         const CScript genesisOutputScript = CScript() << ParseHex("04682170b57e85aeae3ee34f858112040a933f6c48402620be4db4796e26f7d11d481f6ad9f05c471f8414c7ad7e1a90562906cff8b8c8b159666fbc4ff5af6904") << OP_CHECKSIG;
-        genesis = CreateGenesisBlock(pszTimestamp, genesisOutputScript, 1791331200, 3503134, 0x1e0ffff0, 1, 120 * COIN);
+        genesis = CreateGenesisBlock(pszTimestamp, genesisOutputScript, 1796083200, 2570827, 0x1e0ffff0, 1, 120 * COIN);
         consensus.hashGenesisBlock = genesis.GetHash();
-        assert(consensus.hashGenesisBlock == uint256("0x00000fe47393963de56853012882fd1d260656affca9ccad8f79389bf882d462"));
-        assert(genesis.hashMerkleRoot == uint256("0xfa9f7e6d88345be6c5e3b83fefee899647bf875024779ce10c7f010e95d39eae"));
+        assert(consensus.hashGenesisBlock == uint256("0x000009c2139d4224dcf7e8c8bfd4199a6ab46f29645587d718a19c1bde7e76fc"));
+        assert(genesis.hashMerkleRoot == uint256("0xc00a544ecfaf042829c8fdf54ac6e319c29bafb40b3921d113294ac5acbcd1ed"));
 
         consensus.fPowAllowMinDifficultyBlocks = true;
         consensus.powLimit   = ~UINT256_ZERO >> 20;   // DIGIWAGE starting difficulty is 1 / 2^12
@@ -279,7 +281,8 @@ public:
         consensus.height_RHF = 350;
         // TODO(release): set the testnet stake-hardening activation height.
         // Must match digiwage_stake_hardening_height in v3.
-        consensus.height_start_StakeHardening = std::numeric_limits<int>::max();
+        // Must equal digiwage_contract_height in the v3 code (testnet).
+        consensus.height_start_StakeHardening = 10000;
         consensus.height_last_ZC_AccumCheckpoint = INT_MAX;;
         consensus.height_start_BIP65 = consensus.height_RHF;
         consensus.height_start_MessSignaturesV2 = consensus.height_RHF;      // TimeProtocolV2, Blocks V7 and newMessageSignatures
@@ -311,11 +314,11 @@ public:
          * a large 4-byte int at any alignment.
          */
 
-        pchMessageStart[0] = 0xb4;
-        pchMessageStart[1] = 0xd9;
-        pchMessageStart[2] = 0x7e;
-        pchMessageStart[3] = 0xe2;
-        nDefaultPort = 37003;
+        pchMessageStart[0] = 0x8c;
+        pchMessageStart[1] = 0x2e;
+        pchMessageStart[2] = 0x51;
+        pchMessageStart[3] = 0xa7;
+        nDefaultPort = 38003;
         vFixedSeeds.clear();
         vSeeds.clear();
         vSeeds.push_back(CDNSSeedData("194.163.172.250", "194.163.172.250"));

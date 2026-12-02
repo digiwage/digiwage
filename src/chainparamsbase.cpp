@@ -36,8 +36,8 @@ public:
     CBaseTestNetParams()
     {
         networkID = CBaseChainParams::TESTNET;
-        nRPCPort = 37002;
-        strDataDir = "testnet5";
+        nRPCPort = 38002;
+        strDataDir = "testnet6";
     }
 };
 static CBaseTestNetParams testNetParams;
