@@ -3725,9 +3725,9 @@ UniValue CreateUTXOSnapshot(
     return result;
 }
 
-static RPCHelpMan dw20name()
+static RPCHelpMan wrc20name()
 {
-    return RPCHelpMan{"dw20name",
+    return RPCHelpMan{"wrc20name",
                 "\nReturns the name of the token\n",
                 {
                     {"contractaddress", RPCArg::Type::STR_HEX, RPCArg::Optional::NO, "The contract address"},
@@ -3735,8 +3735,8 @@ static RPCHelpMan dw20name()
                 RPCResult{
                     RPCResult::Type::STR, "name", "The name of the token"},
                 RPCExamples{
-                    HelpExampleCli("dw20name", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\"")
-            + HelpExampleRpc("dw20name", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\"")
+                    HelpExampleCli("wrc20name", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\"")
+            + HelpExampleRpc("wrc20name", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\"")
                 },
         [&](const RPCHelpMan& self, const JSONRPCRequest& request) -> UniValue
 {
@@ -3755,9 +3755,9 @@ static RPCHelpMan dw20name()
     };
 }
 
-static RPCHelpMan dw20symbol()
+static RPCHelpMan wrc20symbol()
 {
-    return RPCHelpMan{"dw20symbol",
+    return RPCHelpMan{"wrc20symbol",
                 "\nReturns the symbol of the token\n",
                 {
                     {"contractaddress", RPCArg::Type::STR_HEX, RPCArg::Optional::NO, "The contract address"},
@@ -3765,8 +3765,8 @@ static RPCHelpMan dw20symbol()
                 RPCResult{
                     RPCResult::Type::STR, "symbol", "The symbol of the token"},
                 RPCExamples{
-                    HelpExampleCli("dw20symbol", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\"")
-            + HelpExampleRpc("dw20symbol", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\"")
+                    HelpExampleCli("wrc20symbol", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\"")
+            + HelpExampleRpc("wrc20symbol", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\"")
                 },
         [&](const RPCHelpMan& self, const JSONRPCRequest& request) -> UniValue
 {
@@ -3785,9 +3785,9 @@ static RPCHelpMan dw20symbol()
     };
 }
 
-static RPCHelpMan dw20totalsupply()
+static RPCHelpMan wrc20totalsupply()
 {
-    return RPCHelpMan{"dw20totalsupply",
+    return RPCHelpMan{"wrc20totalsupply",
                 "\nReturns the total supply of the token\n",
                 {
                     {"contractaddress", RPCArg::Type::STR_HEX, RPCArg::Optional::NO, "The contract address"},
@@ -3795,8 +3795,8 @@ static RPCHelpMan dw20totalsupply()
                 RPCResult{
                     RPCResult::Type::STR, "totalSupply", "The total supply of the token"},
                 RPCExamples{
-                    HelpExampleCli("dw20totalsupply", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\"")
-            + HelpExampleRpc("dw20totalsupply", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\"")
+                    HelpExampleCli("wrc20totalsupply", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\"")
+            + HelpExampleRpc("wrc20totalsupply", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\"")
                 },
         [&](const RPCHelpMan& self, const JSONRPCRequest& request) -> UniValue
 {
@@ -3825,9 +3825,9 @@ static RPCHelpMan dw20totalsupply()
     };
 }
 
-static RPCHelpMan dw20decimals()
+static RPCHelpMan wrc20decimals()
 {
-    return RPCHelpMan{"dw20decimals",
+    return RPCHelpMan{"wrc20decimals",
                 "\nReturns the number of decimals of the token\n",
                 {
                     {"contractaddress", RPCArg::Type::STR_HEX, RPCArg::Optional::NO, "The contract address"},
@@ -3835,8 +3835,8 @@ static RPCHelpMan dw20decimals()
                 RPCResult{
                     RPCResult::Type::NUM, "decimals", "The number of decimals of the token"},
                 RPCExamples{
-                    HelpExampleCli("dw20decimals", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\"")
-            + HelpExampleRpc("dw20decimals", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\"")
+                    HelpExampleCli("wrc20decimals", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\"")
+            + HelpExampleRpc("wrc20decimals", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\"")
                 },
         [&](const RPCHelpMan& self, const JSONRPCRequest& request) -> UniValue
 {
@@ -3855,9 +3855,9 @@ static RPCHelpMan dw20decimals()
     };
 }
 
-static RPCHelpMan dw20balanceof()
+static RPCHelpMan wrc20balanceof()
 {
-    return RPCHelpMan{"dw20balanceof",
+    return RPCHelpMan{"wrc20balanceof",
                 "\nReturns the token balance for address\n",
                 {
                     {"contractaddress", RPCArg::Type::STR_HEX, RPCArg::Optional::NO, "The contract address"},
@@ -3866,8 +3866,8 @@ static RPCHelpMan dw20balanceof()
                 RPCResult{
                     RPCResult::Type::STR, "balance", "The token balance of the chosen address"},
                 RPCExamples{
-                    HelpExampleCli("dw20balanceof", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\"")
-            + HelpExampleRpc("dw20balanceof", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\"")
+                    HelpExampleCli("wrc20balanceof", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\"")
+            + HelpExampleRpc("wrc20balanceof", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\"")
                 },
         [&](const RPCHelpMan& self, const JSONRPCRequest& request) -> UniValue
 {
@@ -3898,9 +3898,9 @@ static RPCHelpMan dw20balanceof()
     };
 }
 
-static RPCHelpMan dw20allowance()
+static RPCHelpMan wrc20allowance()
 {
-    return RPCHelpMan{"dw20allowance",
+    return RPCHelpMan{"wrc20allowance",
                 "\nReturns remaining tokens allowed to spend for an address\n",
                 {
                     {"contractaddress", RPCArg::Type::STR_HEX, RPCArg::Optional::NO, "The contract address"},
@@ -3910,8 +3910,8 @@ static RPCHelpMan dw20allowance()
                 RPCResult{
                     RPCResult::Type::STR, "allowance", "Amount of remaining tokens allowed to spent"},
                 RPCExamples{
-                    HelpExampleCli("dw20allowance", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\"")
-            + HelpExampleRpc("dw20allowance", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\"")
+                    HelpExampleCli("wrc20allowance", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\"")
+            + HelpExampleRpc("wrc20allowance", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" \"D5e8sdUY6xCrvPLsJQS7d8D8qHqeNCKLHY\"")
                 },
         [&](const RPCHelpMan& self, const JSONRPCRequest& request) -> UniValue
 {
@@ -3940,9 +3940,9 @@ static RPCHelpMan dw20allowance()
     };
 }
 
-static RPCHelpMan dw20listtransactions()
+static RPCHelpMan wrc20listtransactions()
 {
-    return RPCHelpMan{"dw20listtransactions",
+    return RPCHelpMan{"wrc20listtransactions",
                 "\nReturns transactions history for a specific address.\n",
                 {
                     {"contractaddress", RPCArg::Type::STR_HEX, RPCArg::Optional::NO, "The contract address."},
@@ -3967,10 +3967,10 @@ static RPCHelpMan dw20listtransactions()
                     }}
                 },
                 RPCExamples{
-                    HelpExampleCli("dw20listtransactions", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\"")
-            + HelpExampleCli("dw20listtransactions", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" 0 6")
-            + HelpExampleRpc("dw20listtransactions", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\"")
-            + HelpExampleRpc("dw20listtransactions", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" 0 6")
+                    HelpExampleCli("wrc20listtransactions", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\"")
+            + HelpExampleCli("wrc20listtransactions", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" 0 6")
+            + HelpExampleRpc("wrc20listtransactions", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\"")
+            + HelpExampleRpc("wrc20listtransactions", "\"eb23c0b3e6042821da281a2e2364feb22dd543e3\" \"DFYPBGHum6YGaewoMAmdqBn5Q7G5PQCF53\" 0 6")
                 },
         [&](const RPCHelpMan& self, const JSONRPCRequest& request) -> UniValue
 {
@@ -4058,13 +4058,13 @@ void RegisterBlockchainRPCCommands(CRPCTable& t)
         {"blockchain", &scanblocks},
         {"blockchain", &getblockfilter},
         {"blockchain", &callcontract},
-        {"blockchain", &dw20name},
-        {"blockchain", &dw20symbol},
-        {"blockchain", &dw20totalsupply},
-        {"blockchain", &dw20decimals},
-        {"blockchain", &dw20balanceof},
-        {"blockchain", &dw20allowance},
-        {"blockchain", &dw20listtransactions},
+        {"blockchain", &wrc20name},
+        {"blockchain", &wrc20symbol},
+        {"blockchain", &wrc20totalsupply},
+        {"blockchain", &wrc20decimals},
+        {"blockchain", &wrc20balanceof},
+        {"blockchain", &wrc20allowance},
+        {"blockchain", &wrc20listtransactions},
         {"blockchain", &listcontracts},
         {"blockchain", &gettransactionreceipt},
         {"blockchain", &searchlogs},
@@ -4079,14 +4079,6 @@ void RegisterBlockchainRPCCommands(CRPCTable& t)
         {"hidden", &waitforblockheight},
         {"hidden", &syncwithvalidationinterfacequeue},
         {"hidden", &dumptxoutset},
-        // Previous names of the dw20* commands
-        HiddenRPCAlias("qrc20name", &dw20name),
-        HiddenRPCAlias("qrc20symbol", &dw20symbol),
-        HiddenRPCAlias("qrc20totalsupply", &dw20totalsupply),
-        HiddenRPCAlias("qrc20decimals", &dw20decimals),
-        HiddenRPCAlias("qrc20balanceof", &dw20balanceof),
-        HiddenRPCAlias("qrc20allowance", &dw20allowance),
-        HiddenRPCAlias("qrc20listtransactions", &dw20listtransactions),
     };
     for (const auto& c : commands) {
         t.appendCommand(c.name, &c);

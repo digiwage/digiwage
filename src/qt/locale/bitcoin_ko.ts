@@ -2788,7 +2788,7 @@ BIP70의 광범위한 보안 결함으로 인해 모든 가맹점에서는 지�
     </message>
 </context>
 <context>
-    <name>DW20Token</name>
+    <name>WRC20Token</name>
     <message>
         <source>Form</source>
         <translation type="unfinished">서식</translation>

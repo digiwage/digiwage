@@ -63,7 +63,7 @@
         <file alias="contract_input">res/icons/contract_input.svg</file>
         <file alias="contract_output">res/icons/contract_output.svg</file>
         <file alias="smart_contract">res/icons/smart_contract.svg</file>
-        <file alias="dw20token">res/icons/dw20token.svg</file>
+        <file alias="wrc20token">res/icons/wrc20token.svg</file>
         <file alias="token">res/icons/token.svg</file>
         <file alias="show">res/icons/show.svg</file>
         <file alias="backup_wallet">res/icons/backup_wallet.svg</file>

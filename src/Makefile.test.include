@@ -142,6 +142,7 @@ BITCOIN_TESTS =\
   test/result_tests.cpp \
   test/reverselock_tests.cpp \
   test/rpc_tests.cpp \
+  test/wrc20_rpc_conversion_tests.cpp \
   test/sanity_tests.cpp \
   test/scheduler_tests.cpp \
   test/script_p2sh_tests.cpp \

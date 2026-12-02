@@ -21,9 +21,9 @@ What v3 adds
 - **Smart contracts.** EVM bytecode runs on the UTXO chain, so contracts
   compiled with the standard Solidity tools can be deployed unchanged.
   Contracts become available at the v3 fork height.
-- **DW20 tokens.** Tokens use the standard ERC-20 contract interface
+- **WRC20 tokens.** Tokens use the standard ERC-20 contract interface
   (`transfer`, `balanceOf`, `approve`, ...). The node and wallet can read,
-  send and track them (`dw20*` RPCs and the Tokens page).
+  send and track them (`wrc20*` RPCs and the Tokens page).
 - **SegWit and Taproot** addresses, activated at the fork.
 - **The same chain and the same coins.** v3 validates the full v2 history.
   Wallets, addresses and signed messages from v2 keep working.
@@ -79,9 +79,9 @@ Smart contracts from the command line
     # Inspect the result of a contract transaction
     digiwage-cli gettransactionreceipt <txid>
 
-    # Work with DW20 tokens
-    digiwage-cli dw20balanceof <token contract> <address>
-    digiwage-cli dw20transfer <token contract> <from address> <to address> <amount>
+    # Work with WRC20 tokens
+    digiwage-cli wrc20balanceof <token contract> <address>
+    digiwage-cli wrc20transfer <token contract> <from address> <to address> <amount>
 
 Run `digiwage-cli help <command>` for the full arguments of each command.
 
