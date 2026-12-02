@@ -62,7 +62,7 @@ class DigiWagePODTest(BitcoinTestFramework):
 
         best_block_hash = self.delegator.getbestblockhash()
         block = create_delegated_pos_block(self.staker, staker_key, staker_prevout_for_nas, delegator_address_hex, pod, fee, delegator_prevouts, nFees=0, nTime=mocktime)
-        assert_block_rejected(self.staker, block, 'bad-cb-header', 'stake-prevout-diff-block-prevout')
+        assert_block_rejected(self.staker, block, 'bad-cb-header', 'bad-blk-sig-not-der')
         assert_equal(self.staker.getbestblockhash(), best_block_hash)
 
         # re-enable delegation from now

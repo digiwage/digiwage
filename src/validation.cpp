@@ -5553,6 +5553,18 @@ static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidatio
         nHeight < consensusParams.digiwage_contract_height && block.nVersion >= 6) {
         return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "premature-version-6");
     }
+    // Before offline staking activates, version 6 proof-of-stake headers carry
+    // a DER block signature (a compact one starts with 27..34, never 0x30).
+    // Checking the format here, before the header is stored, keeps a refused
+    // block from marking its stake as seen. The signature itself is verified
+    // when the block is connected (ContextualCheckBlock).
+    if (block.IsProofOfStake() && block.nVersion >= 6 && nHeight < consensusParams.nOfflineStakeHeight) {
+        const std::vector<unsigned char> sig = block.GetBlockSignature();
+        if (sig.empty() || sig[0] != 0x30) {
+            return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "bad-blk-sig-not-der",
+                                 "block signature must be DER before offline staking activates");
+        }
+    }
     if (consensusParams.digiwage_legacy_chain) {
         // Legacy CheckBlockTime applies to every block, PoW or PoS.
         if (block.GetBlockTime() > TicksSinceEpoch<std::chrono::seconds>(now) + DigiwageFutureDrift(nHeight, consensusParams))
@@ -5685,6 +5697,19 @@ static bool ContextualCheckBlock(const CBlock& block, BlockValidationState& stat
             if (tx->HasWitness()) {
                 return state.Invalid(BlockValidationResult::BLOCK_MUTATED, "unexpected-witness", strprintf("%s : unexpected witness data found", __func__));
             }
+        }
+    }
+
+    // Before offline staking activates, proof-of-stake blocks are signed with a
+    // DER (LowS) signature; compact signatures, which carry the delegation
+    // proof, are only valid from the offline staking height. Stakers already
+    // sign this way; legacy (v2) blocks keep their own rules.
+    if (block.IsProofOfStake() && block.nVersion >= 6 && nHeight < chainman.GetConsensus().nOfflineStakeHeight) {
+        std::vector<unsigned char> vchPubKey;
+        if (!GetBlockPublicKey(block, vchPubKey) ||
+            !CPubKey(vchPubKey).Verify(block.GetHashWithoutSign(), block.GetBlockSignature())) {
+            return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-blk-sig-not-der",
+                                 "block signature must be DER before offline staking activates");
         }
     }
 
