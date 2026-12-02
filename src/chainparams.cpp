@@ -282,7 +282,7 @@ public:
         // TODO(release): set the testnet stake-hardening activation height.
         // Must match digiwage_stake_hardening_height in v3.
         // Must equal digiwage_contract_height in the v3 code (testnet).
-        consensus.height_start_StakeHardening = 10000;
+        consensus.height_start_StakeHardening = 1000;
         consensus.height_last_ZC_AccumCheckpoint = INT_MAX;;
         consensus.height_start_BIP65 = consensus.height_RHF;
         consensus.height_start_MessSignaturesV2 = consensus.height_RHF;      // TimeProtocolV2, Blocks V7 and newMessageSignatures
