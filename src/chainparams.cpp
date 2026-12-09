@@ -175,7 +175,7 @@ public:
         // before shipping. Must match digiwage_stake_hardening_height in v3.
         // Must equal digiwage_contract_height in the v3 code (mainnet): the
         // contract fork height. Set both to the same number for the release.
-        consensus.height_start_StakeHardening = 4000000;
+        consensus.height_start_StakeHardening = 3580000;
         consensus.height_last_ZC_AccumCheckpoint = INT_MAX;
         consensus.height_start_BIP65 = consensus.height_RHF;  // 3367b6142ecf62e6526c4b01abd19a3783a9144c20b72311c3e97708b86791b0 - block v5 (default)
         consensus.height_start_MessSignaturesV2 = consensus.height_RHF;  // TimeProtocolV2, Blocks V7 and newMessageSignatures
