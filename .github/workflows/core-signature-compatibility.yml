@@ -9,12 +9,14 @@ on:
     branches:
       - digiwage-v3
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 jobs:
   extension-signature-compatibility:
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/digiwage-v3' && vars.DIGIWAGE_APPROVED_RELEASE_TAG != '' && github.sha == vars.DIGIWAGE_APPROVED_RELEASE_SHA) }}
     name: Core Extension Signature Compatibility
     runs-on: ubuntu-22.04
     timeout-minutes: 180

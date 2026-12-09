@@ -116,7 +116,11 @@ $(OSX_APP)/Contents/Resources/Base.lproj/InfoPlist.strings:
 	$(MKDIR_P) $(@D)
 	echo '{	CFBundleDisplayName = "$(PACKAGE_NAME)"; CFBundleName = "$(PACKAGE_NAME)"; }' > $@
 
-OSX_APP_BUILT=$(OSX_APP)/Contents/PkgInfo $(OSX_APP)/Contents/Resources/empty.lproj \
+$(OSX_APP)/Contents/Resources/LICENSES.txt: $(top_srcdir)/contrib/release/collect-licenses.py $(top_srcdir)/COPYING $(top_srcdir)/contrib/debian/copyright $(top_srcdir)/contrib/macdeploy/LICENSE $(top_srcdir)/src/crc32c/LICENSE $(top_srcdir)/src/crypto/ctaes/COPYING $(top_srcdir)/src/cryptopp/License.txt $(top_srcdir)/src/eth_client/utils/ethash/LICENSE $(top_srcdir)/src/eth_client/utils/ethash/cmake/cable/LICENSE $(top_srcdir)/src/eth_client/utils/libscrypt/LICENSE $(top_srcdir)/src/leveldb/LICENSE $(top_srcdir)/src/libff/LICENSE $(top_srcdir)/src/minisketch/LICENSE $(top_srcdir)/src/qt/res/fonts/LICENSE-Inter-OFL.txt $(top_srcdir)/src/qt/res/icons/LICENSE-lucide.txt $(top_srcdir)/src/secp256k1/COPYING
+	$(MKDIR_P) $(@D)
+	$(PYTHON) $(top_srcdir)/contrib/release/collect-licenses.py $@
+
+OSX_APP_BUILT=$(OSX_APP)/Contents/Resources/LICENSES.txt $(OSX_APP)/Contents/PkgInfo $(OSX_APP)/Contents/Resources/empty.lproj \
   $(OSX_APP)/Contents/Resources/bitcoin.icns $(OSX_APP)/Contents/Info.plist \
   $(OSX_APP)/Contents/MacOS/DigiWage-Qt $(OSX_APP)/Contents/Resources/Base.lproj/InfoPlist.strings
 
@@ -253,7 +257,7 @@ endif
 
 dist_noinst_SCRIPTS = autogen.sh
 
-EXTRA_DIST = $(DIST_SHARE) $(DIST_CONTRIB) $(WINDOWS_PACKAGING) $(OSX_PACKAGING) $(BIN_CHECKS)
+EXTRA_DIST = contrib/release/collect-licenses.py COPYING contrib/debian/copyright contrib/macdeploy/LICENSE src/crc32c/LICENSE src/crypto/ctaes/COPYING src/cryptopp/License.txt src/eth_client/utils/ethash/LICENSE src/eth_client/utils/ethash/cmake/cable/LICENSE src/eth_client/utils/libscrypt/LICENSE src/leveldb/LICENSE src/libff/LICENSE src/minisketch/LICENSE src/qt/res/fonts/LICENSE-Inter-OFL.txt src/qt/res/icons/LICENSE-lucide.txt src/secp256k1/COPYING $(DIST_SHARE) $(DIST_CONTRIB) $(WINDOWS_PACKAGING) $(OSX_PACKAGING) $(BIN_CHECKS)
 
 EXTRA_DIST += \
     test/functional \

@@ -97,7 +97,7 @@ static unsigned int DigiwageNextWork(const CBlockIndex* last, const Consensus::P
     // Start it at ~2^208 (about 2-3 min expected) and let the normal
     // retarget take over. Gated three ways so it can never apply to mainnet: exact height,
     // fPowNoRetargeting (false on mainnet) and a contract height below 1000
-    // (4,000,000 on mainnet).
+    // (3,580,000 on mainnet).
     if (last->nHeight == 1000 && params.fPowNoRetargeting && params.digiwage_contract_height < 1000) {
         arith_uint256 easy;
         easy.SetCompact(0x1b010000);

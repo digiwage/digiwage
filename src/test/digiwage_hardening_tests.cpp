@@ -11,6 +11,7 @@
 #include <script/script.h>
 #include <test/util/setup_common.h>
 #include <validation.h>
+#include <uint256.h>
 
 #include <boost/test/unit_test.hpp>
 
@@ -100,6 +101,45 @@ BOOST_AUTO_TEST_CASE(coldstake_strict_flag_only_by_height)
     BOOST_CHECK(!(DigiwageLegacyBlockScriptFlags(999, p) & SCRIPT_VERIFY_COLDSTAKE_STRICT));
     BOOST_CHECK(!(DigiwageLegacyStakeScriptFlags(999, p) & SCRIPT_VERIFY_COLDSTAKE_STRICT));
     BOOST_CHECK(DigiwageLegacyStakeScriptFlags(1000, p) & SCRIPT_VERIFY_COLDSTAKE_STRICT);
+}
+
+BOOST_AUTO_TEST_CASE(production_activation_identity_and_boundary)
+{
+    const auto main = CChainParams::Main();
+    const auto test = CChainParams::TestNet();
+    const auto check = [](const Consensus::Params& c, int expected_height) {
+        BOOST_CHECK_EQUAL(c.digiwage_contract_height, expected_height);
+        BOOST_CHECK_EQUAL(c.digiwage_halving_start_height, expected_height);
+        BOOST_CHECK_EQUAL(c.digiwage_stake_hardening_height, expected_height);
+        BOOST_CHECK_EQUAL(c.CSVHeight, expected_height);
+        BOOST_CHECK_EQUAL(c.SegwitHeight, expected_height);
+        BOOST_CHECK_EQUAL(c.QIP5Height, expected_height);
+        BOOST_CHECK_EQUAL(c.QIP6Height, expected_height);
+        BOOST_CHECK_EQUAL(c.QIP7Height, expected_height);
+        BOOST_CHECK_EQUAL(c.nMuirGlacierHeight, expected_height);
+        BOOST_CHECK_EQUAL(c.nLondonHeight, expected_height);
+        BOOST_CHECK_EQUAL(c.nShanghaiHeight, expected_height);
+        BOOST_CHECK_EQUAL(c.nEnableHeaderSignatureHeight, expected_height);
+        BOOST_CHECK_EQUAL(c.nOfflineStakeHeight, std::numeric_limits<int>::max());
+        for (int delta : {-2, -1, 0, 1, 2}) {
+            const int h = expected_height + delta;
+            const unsigned int contract_flags = GetContractScriptFlags(h, c);
+            if (delta < 0) {
+                BOOST_CHECK_EQUAL(contract_flags, 0U);
+            } else {
+                BOOST_CHECK(contract_flags & SCRIPT_EXEC_BYTE_CODE);
+                BOOST_CHECK(contract_flags & SCRIPT_OUTPUT_SENDER);
+            }
+            BOOST_CHECK_EQUAL(bool(DigiwageLegacyStakeScriptFlags(h, c) & SCRIPT_VERIFY_COLDSTAKE_STRICT), delta >= 0);
+            BOOST_CHECK_EQUAL(bool(DigiwageLegacyBlockScriptFlags(h, c) & SCRIPT_VERIFY_COLDSTAKE_STRICT), delta >= 0);
+        }
+    };
+    check(main->GetConsensus(), 3580000);
+    check(test->GetConsensus(), 1000);
+    BOOST_CHECK(main->GetConsensus().hashGenesisBlock == uint256S("000009f854e700ab62642c7d3e94be65a1d8c112384f5edfb4b2b3fa3fecaef6"));
+    BOOST_CHECK(test->GetConsensus().hashGenesisBlock == uint256S("000009c2139d4224dcf7e8c8bfd4199a6ab46f29645587d718a19c1bde7e76fc"));
+    BOOST_CHECK_EQUAL(GetBlockSubsidy(4565499, main->GetConsensus()), 75 * COIN / 10);
+    BOOST_CHECK_EQUAL(GetBlockSubsidy(4565500, main->GetConsensus()), 375 * COIN / 100);
 }
 
 BOOST_AUTO_TEST_CASE(mainnet_fork_parameters)

@@ -1869,7 +1869,7 @@ CAmount GetBlockSubsidy(int nHeight, const Consensus::Params& consensusParams)
         else if (nHeight <= 604800) nSubsidy = 15 * COIN;
         else nSubsidy = 75 * COIN / 10;
         // Halving divides whichever tier applies. Mainnet starts halving at
-        // the contract fork (4,000,000), long past the last tier, so it halves
+        // the contract fork (3,580,000), long past the last tier, so it halves
         // the frozen 7.5 COIN; a test network that forks earlier halves its
         // current tier, which keeps the mechanism live-testable.
         if (nHeight >= consensusParams.digiwage_halving_start_height) {

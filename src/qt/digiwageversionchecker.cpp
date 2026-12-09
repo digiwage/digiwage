@@ -17,7 +17,7 @@
 
 DigiWageVersionChecker::DigiWageVersionChecker(QObject *parent) : QObject(parent)
 {
-    currentVersion = Version(CLIENT_VERSION_MAJOR, CLIENT_VERSION_MINOR, CLIENT_VERSION_BUILD);
+    currentVersion = Version(QString::fromLatin1(DIGIWAGE_RELEASE_VERSION));
 }
 
 DigiWageVersionChecker::~DigiWageVersionChecker() = default;

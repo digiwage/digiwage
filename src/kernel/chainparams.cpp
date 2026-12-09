@@ -94,7 +94,7 @@ public:
         consensus.digiwage_rhf_height = 1552000;
         // Scheduled native-EVM hard fork. Version-6 blocks commit the EVM
         // state/UTXO roots and the stake prevout in their header.
-        consensus.digiwage_contract_height = 4000000;
+        consensus.digiwage_contract_height = 3580000;
         // Halving starts at the contract fork: the frozen 7.5 COIN tier
         // begins actually decaying from that height, every
         // nSubsidyHalvingInterval blocks (985500 x 60 s = ~1.9 years).

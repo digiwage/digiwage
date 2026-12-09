@@ -3,11 +3,11 @@
 <plist version="0.9">
 <dict>
   <key>LSMinimumSystemVersion</key>
-  <string>10.15.0</string>
+  <string>@DIGIWAGE_MACOS_MIN@</string>
 
   <key>LSArchitecturePriority</key>
   <array>
-    <string>x86_64</string>
+    <string>@DIGIWAGE_MACOS_ARCH@</string>
   </array>
 
   <key>CFBundleIconFile</key>
@@ -25,7 +25,7 @@
   <string>@CLIENT_VERSION_MAJOR@.@CLIENT_VERSION_MINOR@.@CLIENT_VERSION_BUILD@, Copyright © 2009-@COPYRIGHT_YEAR@ @COPYRIGHT_HOLDERS_FINAL@</string>
 
   <key>CFBundleShortVersionString</key>
-  <string>@CLIENT_VERSION_MAJOR@.@CLIENT_VERSION_MINOR@.@CLIENT_VERSION_BUILD@</string>
+  <string>@DIGIWAGE_RELEASE_VERSION@</string>
 
   <key>CFBundleVersion</key>
   <string>@CLIENT_VERSION_MAJOR@.@CLIENT_VERSION_MINOR@.@CLIENT_VERSION_BUILD@</string>

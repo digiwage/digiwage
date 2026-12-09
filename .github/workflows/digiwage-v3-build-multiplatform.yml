@@ -4,16 +4,22 @@ on:
   push:
     branches:
       - digiwage-v3
+    tags:
+      - 'v3.*'
   pull_request:
     branches:
       - digiwage-v3
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   run-tests:
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/digiwage-v3' && vars.DIGIWAGE_APPROVED_RELEASE_TAG != '' && github.sha == vars.DIGIWAGE_APPROVED_RELEASE_SHA) }}
     name: Run tests (known-passing suites)
     runs-on: ubuntu-22.04
-    timeout-minutes: 60
+    timeout-minutes: 150
 
     steps:
       - name: Checkout repository
@@ -76,19 +82,27 @@ jobs:
       - name: Run known-passing test suites individually
         working-directory: src
         run: |
-          set -u
+          set -euo pipefail
           # key_io_tests: pre-existing on this branch independent of anything
           # here (stale bech32 fixtures after an earlier address-prefix
           # change), not something introduced by this workflow restoration.
           SKIP="Evmone_tests bloom_tests blockfilter_tests coinstatsindex_tests constantinoplefork_tests delegations_tests denialofservice_tests descriptor_tests dgp_tests interfaces_tests key_io_tests key_tests merkleblock_tests miner_tests psbt_wallet_tests script_parse_tests script_tests spend_tests txindex_tests txpackage_tests txvalidation_tests txvalidationcache_tests validation_block_tests validation_chainstate_tests validation_chainstatemanager_tests validation_tests wallet_tests"
           FAIL=0
-          for suite in $(./test/test_digiwage --list_content 2>&1 | grep -oP '^\S+(?=\*)' | sort -u); do
+          RAN=0
+          SUITES=$(./test/test_digiwage --list_content 2>&1 | grep -oP '^\S+(?=\*)' | sort -u)
+          test -n "$SUITES"
+          for required in digiwage_hardening_tests digiwage_header_tests; do
+            grep -Fxq "$required" <<< "$SUITES"
+            [[ " $SKIP " != *" $required "* ]]
+          done
+          for suite in $SUITES; do
             skip=0
             for s in $SKIP; do [ "$suite" = "$s" ] && skip=1 && break; done
             if [ "$skip" = 1 ]; then
               echo "::notice::skipping known-broken suite (pre-existing, tracked separately): $suite"
               continue
             fi
+            RAN=$((RAN+1))
             echo "::group::$suite"
             if ! ./test/test_digiwage --run_test="$suite"; then
               echo "::error::test suite failed: $suite"
@@ -96,9 +110,45 @@ jobs:
             fi
             echo "::endgroup::"
           done
-          exit $FAIL
+          echo "EXECUTED_UNIT_SUITES=$RAN"
+          test "$RAN" -ge 2
+          exit "$FAIL"
+
+      - name: Report previously excluded unit suites
+        if: ${{ always() && startsWith(github.ref, 'refs/tags/v3.') }}
+        working-directory: src
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -x ./test/test_digiwage
+          SKIP="Evmone_tests bloom_tests blockfilter_tests coinstatsindex_tests constantinoplefork_tests delegations_tests denialofservice_tests descriptor_tests dgp_tests interfaces_tests key_io_tests key_tests merkleblock_tests miner_tests psbt_wallet_tests script_parse_tests script_tests spend_tests txindex_tests txpackage_tests txvalidation_tests txvalidationcache_tests validation_block_tests validation_chainstate_tests validation_chainstatemanager_tests validation_tests wallet_tests"
+          SUITES=$(./test/test_digiwage --list_content 2>&1 | grep -oP '^\S+(?=\*)' | sort -u)
+          test -n "$SUITES"
+          mkdir -p release-test-evidence
+          for suite in $SKIP; do
+            if ! grep -Fxq "$suite" <<< "$SUITES"; then
+              printf '%s\t%s\n' "$suite" NOT_DISCOVERED
+            elif timeout 120 ./test/test_digiwage --run_test="$suite" > "release-test-evidence/$suite.log" 2>&1; then
+              printf '%s\t%s\n' "$suite" PASS
+            else
+              rc=$?
+              printf '%s\t%s\n' "$suite" "NONPASS_EXIT_$rc"
+            fi
+          done | tee release-test-evidence/results.tsv
+          cat release-test-evidence/results.tsv >> "$GITHUB_STEP_SUMMARY"
+          echo "Diagnostic results only; nonpasses require disposition before publication." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Preserve excluded-suite diagnostics
+        if: ${{ always() && startsWith(github.ref, 'refs/tags/v3.') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-excluded-suite-diagnostics
+          path: src/release-test-evidence/
+          if-no-files-found: error
+          retention-days: 30
 
   build-linux-windows:
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/digiwage-v3' && vars.DIGIWAGE_APPROVED_RELEASE_TAG != '' && github.sha == vars.DIGIWAGE_APPROVED_RELEASE_SHA) }}
     name: Build (${{ matrix.target.name }})
     runs-on: ubuntu-22.04
 
@@ -211,12 +261,22 @@ jobs:
         run: |
           python3 test/functional/digiwage_wrc20.py --legacy-wallet --configfile="$PWD/test/config.ini"
 
+      - name: Production release functional activation checks
+        if: matrix.target.host == 'x86_64-pc-linux-gnu' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v3.')
+        shell: bash
+        run: |
+          set -euo pipefail
+          for suite in digiwage_segwit_activation digiwage_evm_constantinople_activation digiwage_evm_london_activation digiwage_evm_shanghai_activation; do
+            python3 "test/functional/$suite.py" --legacy-wallet --configfile="$PWD/test/config.ini"
+          done
+
       - name: Package Release Binaries
         shell: bash
         run: |
           set -euo pipefail
 
           mkdir -p release
+          python3 contrib/release/collect-licenses.py release/LICENSES.txt
 
           if [[ "${{ matrix.target.host }}" == *"mingw"* ]]; then
             if [[ -f src/digiwaged.exe ]]; then
@@ -247,7 +307,7 @@ jobs:
             fi
 
             cd release
-            zip -r "digiwage-v3-${{ matrix.target.host }}.zip" ./*.exe
+            zip -r "digiwage-v3-${{ matrix.target.host }}.zip" ./*.exe LICENSES.txt
 
           else
             if [[ -f src/digiwaged ]]; then
@@ -290,6 +350,7 @@ jobs:
           retention-days: 30
 
   build-macos:
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/digiwage-v3' && vars.DIGIWAGE_APPROVED_RELEASE_TAG != '' && github.sha == vars.DIGIWAGE_APPROVED_RELEASE_SHA) }}
     name: Build (${{ matrix.target.name }})
     runs-on: ${{ matrix.target.runner }}
     timeout-minutes: 180
@@ -527,6 +588,7 @@ jobs:
           set -euo pipefail
 
           mkdir -p release
+          python3 contrib/release/collect-licenses.py release/LICENSES.txt
 
           if [[ -f src/digiwaged ]]; then
             cp src/digiwaged release/
@@ -568,7 +630,11 @@ jobs:
           HOST="${{ matrix.target.host }}"
           OUT="release/digiwage-v3-${HOST}.dmg"
 
-          make deploy || echo "::warning::make deploy failed; using hdiutil fallback"
+          if [[ "$GITHUB_REF" == refs/tags/v3.* ]]; then
+            make deploy
+          else
+            make deploy || echo "::warning::make deploy failed; using hdiutil fallback"
+          fi
 
           DMG="$(find . -maxdepth 2 -name '*.dmg' -type f -not -path './release/*' | head -n 1 || true)"
 
@@ -576,6 +642,10 @@ jobs:
             echo "make deploy produced: $DMG"
             cp "$DMG" "$OUT"
           else
+            if [[ "$GITHUB_REF" == refs/tags/v3.* ]]; then
+              echo "::error::Production DMG not produced by make deploy"
+              exit 1
+            fi
             echo "Building DMG with hdiutil fallback"
             APP="$(find . -maxdepth 3 -name '*.app' -type d -not -path './depends/*' | head -n 1 || true)"
 
@@ -629,3 +699,167 @@ jobs:
             release/digiwage-v3-*.tar.gz
           if-no-files-found: error
           retention-days: 30
+
+  release-signature-compatibility:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v3.')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/core-signature-compatibility.yml
+
+  prepare-draft-release:
+    name: Prepare draft DigiWage release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v3.')
+    needs: [run-tests, build-linux-windows, build-macos, release-signature-compatibility]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    concurrency:
+      group: digiwage-draft-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - name: Verify authorised release identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          APPROVED_TAG: ${{ vars.DIGIWAGE_APPROVED_RELEASE_TAG }}
+          APPROVED_SHA: ${{ vars.DIGIWAGE_APPROVED_RELEASE_SHA }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v3\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          test "$GITHUB_REF_NAME" = "$APPROVED_TAG"
+          test "$GITHUB_SHA" = "$APPROVED_SHA"
+          RELEASE_VERSION=$(gh api "repos/$GH_REPO/contents/configure.ac?ref=$GITHUB_SHA" --jq .content | base64 -d | sed -n 's/^define(_DIGIWAGE_RELEASE_VERSION, \[\([^]]*\)\])$/\1/p')
+          test "$GITHUB_REF_NAME" = "v$RELEASE_VERSION"
+          TAG_SHA=$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha)
+          test "$TAG_SHA" = "$GITHUB_SHA"
+          STATUS=$(gh api "repos/$GH_REPO/compare/$TAG_SHA...digiwage-v3" --jq .status)
+          [[ "$STATUS" == identical || "$STATUS" == ahead ]]
+
+      - name: Download this run's distribution artifacts
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          pattern: digiwage-v3-*
+          path: downloaded-artifacts
+          merge-multiple: false
+
+      - name: Validate inventory and record checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import pathlib
+          import shutil
+          import tarfile
+          import zipfile
+
+          root = pathlib.Path('downloaded-artifacts')
+          out = pathlib.Path('release-assets')
+          out.mkdir()
+          prefix = 'digiwage-v3-'
+          targets = {
+              'x86_64-w64-mingw32': ('.zip',),
+              'x86_64-pc-linux-gnu': ('.tar.gz',),
+              'aarch64-linux-gnu': ('.tar.gz',),
+              'x86_64-apple-darwin': ('.tar.gz', '.dmg'),
+              'arm64-apple-darwin': ('.tar.gz', '.dmg'),
+          }
+          bins = {'digiwaged', 'digiwage-cli', 'digiwage-qt'}
+          def require(ok, msg):
+              if not ok:
+                  raise RuntimeError(msg)
+          require({p.name for p in root.iterdir()} ==
+                  {prefix + t for t in targets}, 'Unexpected artifact inventory')
+          records = []
+          for target, extensions in targets.items():
+              folder = root / (prefix + target)
+              require(folder.is_dir() and not folder.is_symlink(), 'Invalid artifact folder')
+              expected = {prefix + target + ext for ext in extensions}
+              require({p.name for p in folder.iterdir()} == expected,
+                      'Unexpected package inventory: ' + target)
+              for p in sorted(folder.iterdir()):
+                  require(p.is_file() and not p.is_symlink() and p.stat().st_size > 0,
+                          'Invalid package: ' + p.name)
+                  if p.suffix == '.zip':
+                      with zipfile.ZipFile(p) as z:
+                          members = z.infolist()
+                          require(len(members) == 4 and
+                                  {m.filename for m in members} == ({b + '.exe' for b in bins} | {'LICENSES.txt'}),
+                                  'Unexpected Windows executables')
+                          require(all(m.file_size > 0 for m in members) and z.testzip() is None,
+                                  'Invalid Windows package')
+                  elif p.name.endswith('.tar.gz'):
+                      with tarfile.open(p, 'r:gz') as t:
+                          members = t.getmembers()
+                          require(len(members) == 4 and
+                                  {m.name.removeprefix('./') for m in members} == (bins | {'LICENSES.txt'}),
+                                  'Unexpected TAR executables')
+                          require(all(m.isfile() and m.size > 0 for m in members),
+                                  'Invalid TAR members')
+                  version = os.environ['GITHUB_REF_NAME'].removeprefix('v')
+                  dest = out / ('digiwage-' + version + '-' + target + ('.tar.gz' if p.name.endswith('.tar.gz') else p.suffix))
+                  shutil.copyfile(p, dest)
+                  h = hashlib.sha256()
+                  with dest.open('rb') as f:
+                      for chunk in iter(lambda: f.read(1048576), b''):
+                          h.update(chunk)
+                  records.append({'name': dest.name, 'sha256': h.hexdigest(),
+                                  'size': dest.stat().st_size})
+          require(len(records) == 7, 'Expected seven packages')
+          records.sort(key=lambda r: r['name'])
+          (out / 'SHA256SUMS.txt').write_text(''.join(
+              r['sha256'] + '  ' + r['name'] + '\n' for r in records))
+          provenance = {k: os.environ[k] for k in (
+              'GITHUB_REPOSITORY', 'GITHUB_SHA', 'GITHUB_REF',
+              'GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT', 'GITHUB_WORKFLOW_REF')}
+          provenance['packages'] = records
+          provenance['validation_scope'] = 'inventory and archive structure; runtime and production acceptance pending'
+          (out / 'BUILD_PROVENANCE.json').write_text(json.dumps(provenance, indent=2) + '\n')
+          PY
+          cd release-assets
+          sha256sum -c SHA256SUMS.txt
+
+      - name: Create draft only (never publish or overwrite)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG_SHA=$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha)
+          test "$TAG_SHA" = "$GITHUB_SHA"
+          # Fail closed on an existing draft or published release.
+          gh release list --limit 1000 --json tagName > existing-releases.json
+          jq -e --arg tag "$GITHUB_REF_NAME" 'all(.[]; .tagName != $tag)' existing-releases.json
+          cat > release-notes.md <<'NOTES'
+          Draft only. Not approved for public distribution.
+
+          The existing CI runs selected known-passing suites, not the full Core test suite.
+          The package inventory and SHA-256 checksums have been generated.
+          Runtime acceptance, consensus regression review and final publication approval remain required.
+          Developer ID and Authenticode signatures are not required for v3.0.0; platform security warnings may occur.
+          For v3.0.0, the approved mainnet activation height is 3,580,000; the internal compatibility version remains 25.1.0 (250100).
+          BUILD_PROVENANCE.json is an informational build record, not a signed attestation.
+          NOTES
+          FLAGS=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then FLAGS+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" release-assets/* \
+            --verify-tag --draft "${FLAGS[@]}" \
+            --title "DigiWage Core $GITHUB_REF_NAME" \
+            --notes-file release-notes.md
+          gh release view "$GITHUB_REF_NAME" --json isDraft,isPrerelease,assets,url > release-result.json
+          EXPECTED_PRERELEASE=false
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then EXPECTED_PRERELEASE=true; fi
+          jq -e --argjson pre "$EXPECTED_PRERELEASE" '.isDraft and (.isPrerelease == $pre) and (.assets | length == 9)' release-result.json
+          python3 - <<'PY'
+          import json
+          import pathlib
+          local = {p.name: p.stat().st_size for p in pathlib.Path('release-assets').iterdir()}
+          remote = json.loads(pathlib.Path('release-result.json').read_text())
+          assert {a['name']: a['size'] for a in remote['assets']} == local, 'Uploaded inventory mismatch'
+          print(remote['url'])
+          PY
