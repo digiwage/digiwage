@@ -239,6 +239,15 @@ jobs:
           set -euo pipefail
           make V=1 -j"$(nproc)" 2>&1 | tee target-build-evidence/compile.log
 
+      - name: Verify tracked source integrity after compilation
+        id: verify_source
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git status --porcelain --untracked-files=no --ignore-submodules=none | tee target-build-evidence/tracked-source-status.txt
+          test ! -s target-build-evidence/tracked-source-status.txt
+
       - name: Preserve exact compiled target executables
         if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
         run: |
@@ -276,7 +285,7 @@ jobs:
         run: bash contrib/release/check-linux-runtime.sh linux-runtime-evidence
 
       - name: Verify HTTPS release checker against controlled TLS endpoints
-        if: matrix.target.host == 'x86_64-pc-linux-gnu'
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' && matrix.target.host == 'x86_64-pc-linux-gnu' }}
         shell: bash
         run: python3 contrib/release/test-release-https.py linux-runtime-evidence
 
@@ -550,23 +559,9 @@ jobs:
           xcodebuild -version
           xcrun --show-sdk-version
 
-      # NEW: Qt 5.15's bundled libpng includes <fp.h>, which modern macOS SDKs
-      # no longer ship. Redirect it to <math.h>.
-      - name: Patch Qt libpng (fp.h)
-        run: |
-          python3 - <<'EOF'
-          p = 'depends/packages/qt.mk'
-          s = open(p).read()
-          marker = 'define $(package)_preprocess_cmds\n'
-          line = ("  sed -i.old 's/include <fp.h>/include <math.h>/' "
-                  "qtbase/src/3rdparty/libpng/pngpriv.h && \\\n")
-          if 'pngpriv.h' not in s and marker in s:
-              open(p, 'w').write(s.replace(marker, marker + line, 1))
-              print('Patched qt.mk')
-          else:
-              print('qt.mk already patched or marker not found')
-          EOF
-          grep -n "pngpriv" depends/packages/qt.mk || true
+      # The macOS libpng compatibility edit is now in the tracked Qt recipe.
+      - name: Confirm tracked source before dependency build
+        run: git diff --exit-code HEAD --
 
       - name: Pre-fetch missing dependency sources
         run: |
@@ -636,6 +631,15 @@ jobs:
           set -euo pipefail
           make V=1 -j"$(sysctl -n hw.ncpu)" 2>&1 | tee target-build-evidence/compile.log
 
+      - name: Verify tracked source integrity after compilation
+        id: verify_source
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git status --porcelain --untracked-files=no --ignore-submodules=none | tee target-build-evidence/tracked-source-status.txt
+          test ! -s target-build-evidence/tracked-source-status.txt
+
       - name: Preserve exact compiled target executables
         if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
         run: |
@@ -643,6 +647,7 @@ jobs:
           python3 contrib/release/capture-target-binaries.py "${{ matrix.target.host }}" target-build-evidence
 
       - name: Preserve candidate relinking inputs
+        id: capture_relink
         if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
         shell: bash
         run: |
@@ -651,25 +656,9 @@ jobs:
           cp target-build-evidence/compile.log relink-materials/compile.log
           python3 contrib/release/capture-target-metadata.py "${{ matrix.target.host }}" relink-materials
 
-      - name: Upload candidate relinking inputs
-        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: relink-materials-${{ matrix.target.host }}
-          path: relink-materials/
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Preserve target build and exact executable evidence
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: target-build-evidence-${{ matrix.target.host }}
-          path: target-build-evidence/
-          if-no-files-found: warn
-          retention-days: 30
-
       - name: Package Release Binaries (tar.gz)
+        id: package_dist
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' && steps.verify_source.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -714,6 +703,8 @@ jobs:
       # doesn't yield a .dmg, wrap the (statically linked) Qt binary in a
       # minimal .app bundle and build the DMG with hdiutil.
       - name: Create DMG
+        id: package_dmg
+        if: ${{ !cancelled() && steps.package_dist.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -780,7 +771,10 @@ jobs:
 
           ls -la release
 
-      - name: Upload Artifacts
+      - name: Upload distributions (attempt 1/3)
+        id: dist_upload_1
+        if: ${{ !cancelled() && steps.package_dist.outcome == 'success' && steps.package_dmg.outcome == 'success' }}
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: digiwage-v3-${{ matrix.target.host }}
@@ -788,6 +782,134 @@ jobs:
             release/digiwage-v3-*.dmg
             release/digiwage-v3-*.tar.gz
           if-no-files-found: error
+          retention-days: 30
+
+      - name: Backoff before Upload distributions retry 1
+        if: ${{ !cancelled() && steps.package_dist.outcome == 'success' && steps.package_dmg.outcome == 'success' && steps.dist_upload_1.outcome == 'failure' }}
+        run: sleep 20
+
+      - name: Upload distributions (attempt 2/3)
+        id: dist_upload_2
+        if: ${{ !cancelled() && steps.package_dist.outcome == 'success' && steps.package_dmg.outcome == 'success' && steps.dist_upload_1.outcome == 'failure' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: digiwage-v3-${{ matrix.target.host }}
+          path: |
+            release/digiwage-v3-*.dmg
+            release/digiwage-v3-*.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+      - name: Backoff before Upload distributions retry 2
+        if: ${{ !cancelled() && steps.package_dist.outcome == 'success' && steps.package_dmg.outcome == 'success' && steps.dist_upload_1.outcome == 'failure' && steps.dist_upload_2.outcome == 'failure' }}
+        run: sleep 40
+
+      - name: Upload distributions (attempt 3/3)
+        id: dist_upload_3
+        if: ${{ !cancelled() && steps.package_dist.outcome == 'success' && steps.package_dmg.outcome == 'success' && steps.dist_upload_1.outcome == 'failure' && steps.dist_upload_2.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: digiwage-v3-${{ matrix.target.host }}
+          path: |
+            release/digiwage-v3-*.dmg
+            release/digiwage-v3-*.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+      - name: Upload target build evidence (attempt 1/3)
+        id: target_upload_1
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: target-build-evidence-${{ matrix.target.host }}
+          path: target-build-evidence/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Backoff before Upload target build evidence retry 1
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' && steps.target_upload_1.outcome == 'failure' }}
+        run: sleep 20
+
+      - name: Upload target build evidence (attempt 2/3)
+        id: target_upload_2
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' && steps.target_upload_1.outcome == 'failure' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: target-build-evidence-${{ matrix.target.host }}
+          path: target-build-evidence/
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+      - name: Backoff before Upload target build evidence retry 2
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' && steps.target_upload_1.outcome == 'failure' && steps.target_upload_2.outcome == 'failure' }}
+        run: sleep 40
+
+      - name: Upload target build evidence (attempt 3/3)
+        id: target_upload_3
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' && steps.target_upload_1.outcome == 'failure' && steps.target_upload_2.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: target-build-evidence-${{ matrix.target.host }}
+          path: target-build-evidence/
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+      - name: Upload relinking materials (attempt 1/3)
+        id: relink_upload_1
+        if: ${{ !cancelled() && steps.capture_relink.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: relink-materials-${{ matrix.target.host }}
+          path: relink-materials/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Backoff before Upload relinking materials retry 1
+        if: ${{ !cancelled() && steps.capture_relink.outcome == 'success' && steps.relink_upload_1.outcome == 'failure' }}
+        run: sleep 20
+
+      - name: Upload relinking materials (attempt 2/3)
+        id: relink_upload_2
+        if: ${{ !cancelled() && steps.capture_relink.outcome == 'success' && steps.relink_upload_1.outcome == 'failure' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: relink-materials-${{ matrix.target.host }}
+          path: relink-materials/
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+      - name: Backoff before Upload relinking materials retry 2
+        if: ${{ !cancelled() && steps.capture_relink.outcome == 'success' && steps.relink_upload_1.outcome == 'failure' && steps.relink_upload_2.outcome == 'failure' }}
+        run: sleep 40
+
+      - name: Upload relinking materials (attempt 3/3)
+        id: relink_upload_3
+        if: ${{ !cancelled() && steps.capture_relink.outcome == 'success' && steps.relink_upload_1.outcome == 'failure' && steps.relink_upload_2.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: relink-materials-${{ matrix.target.host }}
+          path: relink-materials/
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+      - name: Preserve early failure build evidence
+        if: ${{ !cancelled() && steps.compile_dist.outcome != 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: target-build-evidence-${{ matrix.target.host }}
+          path: target-build-evidence/
+          if-no-files-found: warn
           retention-days: 30
 
   release-signature-compatibility:

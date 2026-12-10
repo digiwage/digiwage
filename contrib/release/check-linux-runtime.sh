@@ -64,10 +64,13 @@ record qt-version timeout 60s "${isolated[@]}" QT_QPA_PLATFORM=xcb QT_DEBUG_PLUG
 record qt-test-version timeout 60s "${isolated[@]}" QT_QPA_PLATFORM=xcb QT_DEBUG_PLUGINS=1 xvfb-run -a -s '-screen 0 1024x768x24 -nolisten tcp' src/qt/digiwage-qt -datadir="$sandbox/chain" -testnet --version
 record qt-regtest-version timeout 60s "${isolated[@]}" QT_QPA_PLATFORM=xcb QT_DEBUG_PLUGINS=1 xvfb-run -a -s '-screen 0 1024x768x24 -nolisten tcp' src/qt/digiwage-qt -datadir="$sandbox/chain" -regtest --version
 record qt-help timeout 60s "${isolated[@]}" QT_QPA_PLATFORM=xcb QT_DEBUG_PLUGINS=1 xvfb-run -a -s '-screen 0 1024x768x24 -nolisten tcp' src/qt/digiwage-qt -datadir="$sandbox/chain" -help
-expected_version='(25\.1\.0|3\.0\.1)'
-if [[ ${GITHUB_REF:-} == refs/tags/v3.0.1 ]]; then expected_version='3\.0\.1'; fi
+product_version=$(sed -n 's/^#define DIGIWAGE_RELEASE_VERSION "\([0-9][0-9.]*\)"$/\1/p' src/config/bitcoin-config.h)
+[[ "$product_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+if [[ ${GITHUB_REF:-} == refs/tags/v3.* ]]; then
+  test "$GITHUB_REF" = "refs/tags/v$product_version"
+fi
 for name in daemon cli qt qt-test qt-regtest; do
-  if ! grep -Ei "DigiWage.*${expected_version}([^0-9.]|$)" "$out/$name-version.txt"; then
+  if ! grep -Fx -e "DigiWage version v$product_version" -e "DigiWage RPC client version v$product_version" "$out/$name-version.txt"; then
     echo "Missing expected DigiWage version in $name"; fail=1
   fi
 done

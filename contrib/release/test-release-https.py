@@ -4,7 +4,7 @@ root=pathlib.Path.cwd();out=(root/sys.argv[1]).resolve();out.mkdir(parents=True,
 def call(args,cwd,log):
  with (out/log).open('wb') as f: subprocess.run(args,cwd=cwd,stdout=f,stderr=subprocess.STDOUT,check=True,timeout=180)
 with tempfile.TemporaryDirectory(prefix='digiwage-https-') as tmp:
- p=pathlib.Path(tmp);(p/'qt').mkdir()
+ p=pathlib.Path(tmp);(p/'qt').mkdir();(p/'broken-ca-link').symlink_to(p/'missing-ca-directory')
  for n in ['digiwageversionchecker.cpp','digiwageversionchecker.h']:shutil.copyfile(root/'src/qt'/n,p/'qt'/n)
  # Start a loopback-only listener with an OS-assigned port; compile only the checker and its moc.
  server=http.server.ThreadingHTTPServer(('127.0.0.1',0),http.server.BaseHTTPRequestHandler)
@@ -14,6 +14,7 @@ with tempfile.TemporaryDirectory(prefix='digiwage-https-') as tmp:
 #include <QSslConfiguration>
 #include <QSslCertificate>
 #include <QSslSocket>
+#include <QFileInfo>
 #include <QTimer>
 #include <QDebug>
 #include <QStringList>
@@ -25,6 +26,9 @@ int main(int argc,char **argv) {
  if(certs.isEmpty()) return 4;
  auto cfg=QSslConfiguration::defaultConfiguration(); cfg.setCaCertificates(certs); QSslConfiguration::setDefaultConfiguration(cfg);
  if (!QSslCertificate::fromPath(QString()).isEmpty()) return 5;
+ const QFileInfo broken(QStringLiteral("broken-ca-link"));
+ if (!broken.isSymLink() || !broken.canonicalFilePath().isEmpty()) return 8;
+ if (!QSslCertificate::fromPath(broken.canonicalFilePath()).isEmpty()) return 9;
  bool expect=QString::fromLocal8Bit(argv[2])==QStringLiteral("yes");
  DigiWageVersionChecker checker;
  QObject::connect(&checker,&DigiWageVersionChecker::newVersionAvailable,&app,[&](const QString &v){qInfo()<<"VERSION_SIGNAL"<<v; app.exit(expect && v==QStringLiteral("99.0.0") ? 0:6);});

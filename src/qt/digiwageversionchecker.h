@@ -6,6 +6,7 @@
 #define BITCOIN_QT_DIGIWAGEVERSIONCHECKER_H
 
 #include <QObject>
+#include <QStringList>
 
 class QNetworkAccessManager;
 class QNetworkReply;

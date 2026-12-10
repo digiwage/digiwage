@@ -5,6 +5,7 @@ $(package)_file_name=sqlite-autoconf-$($(package)_version).tar.gz
 $(package)_sha256_hash=1d9c4569215c99f8e8e1c4a8aa405a89105de45bb1ce010a6bfba9dfa74049e8
 
 define $(package)_set_vars
+$(package)_cppflags_mingw32+=-D_WIN32_WINNT=0x0601 -DWINVER=0x0601
 $(package)_config_opts=--disable-shared --disable-readline --enable-static --disable-load-extension
 $(package)_config_opts+= --disable-rtree --disable-fts4 --disable-fts5
 $(package)_cflags_linux+=-fPIC

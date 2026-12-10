@@ -19,3 +19,11 @@ The GUI includes the XCB platform plugin and needs an X11 display (or XWayland).
 - Historical V2 mainnet data replay and V3 upgrade compatibility using isolated copies, genesis/anchor and activation assertions. No live node, wallet, signing or broadcast.
 - Final asset manifest includes seven binary packages, source, five target redistribution/relink sets and checksums/provenance; use separate files under 2 GiB each or explicitly documented verified split archives. Do not mix v3.0.0 assets.
 - Official release draft creation and public publication are separate explicit authorisations.
+
+## Production recovery after run 48568885838
+
+- The original run's artifacts remain attributed to dcbe5d238cb9ef62aea19f7c1edbdd4e8b85a0ca, not this correction. All retained evidence is preserved.
+- Product version is sourced from DIGIWAGE_RELEASE_VERSION independently of Git metadata. Compatibility version and activation heights are unchanged.
+- Windows SQLite targets the existing Core Windows API baseline, 0x0601; this is not an operating-system support declaration.
+- The macOS libpng edit is tracked in the Qt recipe instead of altering the checkout during CI. Package before upload; independently retry uploads on transient failures.
+- Re-run final platform builds from one approved immutable corrected source revision. Prior test passes are historical evidence, not substituted for final acceptance. No tag replacement or publication is authorised by this change.

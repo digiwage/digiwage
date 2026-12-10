@@ -30,20 +30,17 @@ const std::string CLIENT_NAME("DigiWage Core");
 
 //! git will put "#define GIT_COMMIT_ID ..." on the next line inside archives. $Format:%n#define GIT_COMMIT_ID "%H"$
 
-#ifdef BUILD_GIT_TAG
-    #define BUILD_DESC BUILD_GIT_TAG
+// The product release identity is independent of the wire/client compatibility
+// version and of whether a source archive or shallow checkout contains a Git tag.
+#define BUILD_DESC "v" DIGIWAGE_RELEASE_VERSION
+#if CLIENT_VERSION_IS_RELEASE || defined(BUILD_GIT_TAG)
     #define BUILD_SUFFIX ""
+#elif defined(BUILD_GIT_COMMIT)
+    #define BUILD_SUFFIX "-" BUILD_GIT_COMMIT
+#elif defined(GIT_COMMIT_ID)
+    #define BUILD_SUFFIX "-g" GIT_COMMIT_ID
 #else
-    #define BUILD_DESC "v" PACKAGE_VERSION
-    #if CLIENT_VERSION_IS_RELEASE
-        #define BUILD_SUFFIX ""
-    #elif defined(BUILD_GIT_COMMIT)
-        #define BUILD_SUFFIX "-" BUILD_GIT_COMMIT
-    #elif defined(GIT_COMMIT_ID)
-        #define BUILD_SUFFIX "-g" GIT_COMMIT_ID
-    #else
-        #define BUILD_SUFFIX "-unk"
-    #endif
+    #define BUILD_SUFFIX "-unk"
 #endif
 
 static std::string FormatVersion(int nVersion)
