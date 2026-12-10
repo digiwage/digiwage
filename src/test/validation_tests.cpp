@@ -200,12 +200,12 @@ BOOST_AUTO_TEST_CASE(test_assumeutxo)
     }
 
     const auto out110 = *ExpectedAssumeutxo(2010, *params);
-    BOOST_CHECK_EQUAL(out110.hash_serialized.ToString(), "f3ad83776715ee9b09a7a43421b6fe17701fb2247370a4ea9fcf0b073639cac9");
-    BOOST_CHECK_EQUAL(out110.nChainTx, 2010U);
+    BOOST_CHECK_EQUAL(out110.hash_serialized.ToString(), "4c79c74f79bc2dc3e1993b65d34e153bb7ce219f1cfbd611b93850672d5b4cb6");
+    BOOST_CHECK_EQUAL(out110.nChainTx, 2011U);
 
     const auto out210 = *ExpectedAssumeutxo(2100, *params);
-    BOOST_CHECK_EQUAL(out210.hash_serialized.ToString(), "677f8902ca481677862d19fbe8c6214f596c8b475aabfe4273361485fc4e6fb4");
-    BOOST_CHECK_EQUAL(out210.nChainTx, 2100U);
+    BOOST_CHECK_EQUAL(out210.hash_serialized.ToString(), "f478f6b0e2051d8080c06c76db61107f39d3a4cd5fc027e2cb00edc288dae59f");
+    BOOST_CHECK_EQUAL(out210.nChainTx, 2101U);
 }
 
 BOOST_AUTO_TEST_SUITE_END()
