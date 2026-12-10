@@ -17,7 +17,7 @@ permissions:
 jobs:
   run-tests:
     if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/digiwage-v3' && vars.DIGIWAGE_APPROVED_RELEASE_TAG != '' && github.sha == vars.DIGIWAGE_APPROVED_RELEASE_SHA) }}
-    name: Run tests (known-passing suites)
+    name: Run all Core unit suites individually
     runs-on: ubuntu-22.04
     timeout-minutes: 150
 
@@ -38,11 +38,11 @@ jobs:
         run: |
           if [ -d "depends" ]; then
             mkdir -p depends/sources
-            if [ ! -f "depends/sources/gmp-6.2.1.tar.xz" ]; then
-              curl -fsSL https://ftp.gnu.org/gnu/gmp/gmp-6.2.1.tar.xz \
-                -o depends/sources/gmp-6.2.1.tar.xz || \
-              curl -fsSL https://gmplib.org/download/gmp/gmp-6.2.1.tar.xz \
-                -o depends/sources/gmp-6.2.1.tar.xz
+            if [ ! -f "depends/sources/gmp-6.3.0.tar.xz" ]; then
+              curl -fsSL https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz \
+                -o depends/sources/gmp-6.3.0.tar.xz || \
+              curl -fsSL https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz \
+                -o depends/sources/gmp-6.3.0.tar.xz
             fi
           fi
 
@@ -68,82 +68,44 @@ jobs:
         run: |
           make -j"$(nproc)" test/test_digiwage
 
-      # Running the full `make check` aborts partway through: a
-      # pre-existing, as-yet-unfixed ArgsManager::AddArg double-registration
-      # issue, confirmed independent of any DigiWage-specific change (see
-      # /root/audit/02-commit-census.md and /root/audit/00-MASTER-AUDIT.md,
-      # finding H1, in the project's own migration audit). Running suites
-      # individually sidesteps that and gives real, immediate regression
-      # coverage for everything that currently passes -- which is most of
-      # the suite. The suites listed under SKIP are independently confirmed
-      # broken on a clean, unmodified tree (not caused by any pending change
-      # in this PR); fixing them is tracked separately and intentionally not
-      # silently masked by omitting them without comment.
-      - name: Run known-passing test suites individually
-        working-directory: src
-        run: |
-          set -euo pipefail
-          # key_io_tests: pre-existing on this branch independent of anything
-          # here (stale bech32 fixtures after an earlier address-prefix
-          # change), not something introduced by this workflow restoration.
-          SKIP="Evmone_tests bloom_tests blockfilter_tests coinstatsindex_tests constantinoplefork_tests delegations_tests denialofservice_tests descriptor_tests dgp_tests interfaces_tests key_io_tests key_tests merkleblock_tests miner_tests psbt_wallet_tests script_parse_tests script_tests spend_tests txindex_tests txpackage_tests txvalidation_tests txvalidationcache_tests validation_block_tests validation_chainstate_tests validation_chainstatemanager_tests validation_tests wallet_tests"
-          FAIL=0
-          RAN=0
-          SUITES=$(./test/test_digiwage --list_content 2>&1 | grep -oP '^\S+(?=\*)' | sort -u)
-          test -n "$SUITES"
-          for required in digiwage_hardening_tests digiwage_header_tests; do
-            grep -Fxq "$required" <<< "$SUITES"
-            [[ " $SKIP " != *" $required "* ]]
-          done
-          for suite in $SUITES; do
-            skip=0
-            for s in $SKIP; do [ "$suite" = "$s" ] && skip=1 && break; done
-            if [ "$skip" = 1 ]; then
-              echo "::notice::skipping known-broken suite (pre-existing, tracked separately): $suite"
-              continue
-            fi
-            RAN=$((RAN+1))
-            echo "::group::$suite"
-            if ! ./test/test_digiwage --run_test="$suite"; then
-              echo "::error::test suite failed: $suite"
-              FAIL=1
-            fi
-            echo "::endgroup::"
-          done
-          echo "EXECUTED_UNIT_SUITES=$RAN"
-          test "$RAN" -ge 2
-          exit "$FAIL"
-
-      - name: Report previously excluded unit suites
-        if: ${{ always() && startsWith(github.ref, 'refs/tags/v3.') }}
+      - name: Run all discovered suites individually
         working-directory: src
         shell: bash
         run: |
           set -euo pipefail
-          test -x ./test/test_digiwage
-          SKIP="Evmone_tests bloom_tests blockfilter_tests coinstatsindex_tests constantinoplefork_tests delegations_tests denialofservice_tests descriptor_tests dgp_tests interfaces_tests key_io_tests key_tests merkleblock_tests miner_tests psbt_wallet_tests script_parse_tests script_tests spend_tests txindex_tests txpackage_tests txvalidation_tests txvalidationcache_tests validation_block_tests validation_chainstate_tests validation_chainstatemanager_tests validation_tests wallet_tests"
-          SUITES=$(./test/test_digiwage --list_content 2>&1 | grep -oP '^\S+(?=\*)' | sort -u)
-          test -n "$SUITES"
-          mkdir -p release-test-evidence
-          for suite in $SKIP; do
-            if ! grep -Fxq "$suite" <<< "$SUITES"; then
-              printf '%s\t%s\n' "$suite" NOT_DISCOVERED
-            elif timeout 120 ./test/test_digiwage --run_test="$suite" > "release-test-evidence/$suite.log" 2>&1; then
-              printf '%s\t%s\n' "$suite" PASS
+          mkdir -p regression-evidence
+          git rev-parse HEAD > regression-evidence/source-commit.txt
+          ./test/test_digiwage --list_content > regression-evidence/discovery.txt 2>&1
+          grep -oP '^\S+(?=\*)' regression-evidence/discovery.txt | sort -u > regression-evidence/suites.txt
+          test -s regression-evidence/suites.txt
+          REQUIRED="Evmone_tests addrman_tests allocator_tests amount_tests argsman_tests arith_uint256_tests banman_tests base32_tests base58_tests base64_tests bech32_tests bip32_tests blockchain_tests blockencodings_tests blockfilter_index_tests blockfilter_tests blockmanager_tests bloom_tests bswap_tests btcecrecoverfork_tests bytecodeexec_tests checkqueue_tests coins_tests coinselector_tests coinstatsindex_tests compilerbug_tests compress_tests condensingtransaction_tests constantinoplefork_tests crypto_tests cuckoocache_tests db_tests dbwrapper_tests delegations_tests denialofservice_tests descriptor_tests dgp_tests digiwage_hardening_tests digiwage_header_tests digiwagetxconverter_tests extension_signature_compatibility_tests feebumper_tests flatfile_tests fs_tests getarg_tests group_outputs_tests hash_tests headers_sync_chainwork_tests httpserver_tests i2p_tests init_tests interfaces_tests ismine_tests istanbulfork_tests key_io_tests key_tests logging_tests londonfork_tests mempool_tests merkle_tests merkleblock_tests miner_tests miniscript_tests minisketch_tests multisig_tests net_peer_eviction_tests net_tests netbase_tests orphanage_tests pmt_tests policy_fee_tests policyestimator_tests pow_tests prevector_tests psbt_wallet_tests raii_event_tests random_tests rbf_tests rest_tests result_tests reverselock_tests rpc_tests sanity_tests scheduler_tests script_p2sh_tests script_parse_tests script_segwit_tests script_standard_tests script_tests scriptnum_tests scriptpubkeyman_tests serfloat_tests serialize_tests settings_tests shanghaifork_tests sighash_tests sigopcount_tests skiplist_tests sock_tests spend_tests streams_tests sync_tests system_tests timedata_tests torcontrol_tests transaction_tests translation_tests txindex_tests txpackage_tests txreconciliation_tests txrequest_tests txvalidation_tests txvalidationcache_tests uint256_tests util_tests util_threadnames_tests validation_block_tests validation_chainstate_tests validation_chainstatemanager_tests validation_flush_tests validation_tests validationinterface_tests versionbits_tests wallet_crypto_tests wallet_tests wallet_transaction_tests wallet_util_tests walletdb_tests walletload_tests wrc20_rpc_conversion_tests xoroshiro128plusplus_tests"
+          FAIL=0
+          for suite in $REQUIRED; do
+            if ! grep -Fxq "$suite" regression-evidence/suites.txt; then
+              printf '%s\tNOT_DISCOVERED\n' "$suite" >> regression-evidence/results.tsv
+              FAIL=1
+            fi
+          done
+          while IFS= read -r suite; do
+            [[ "$suite" =~ ^[A-Za-z0-9_]+$ ]] || exit 2
+            if timeout 600 ./test/test_digiwage --run_test="$suite" > "regression-evidence/$suite.log" 2>&1; then
+              printf '%s\tPASS\n' "$suite" >> regression-evidence/results.tsv
             else
               rc=$?
-              printf '%s\t%s\n' "$suite" "NONPASS_EXIT_$rc"
+              printf '%s\tNONPASS_EXIT_%s\n' "$suite" "$rc" >> regression-evidence/results.tsv
+              FAIL=1
             fi
-          done | tee release-test-evidence/results.tsv
-          cat release-test-evidence/results.tsv >> "$GITHUB_STEP_SUMMARY"
-          echo "Diagnostic results only; nonpasses require disposition before publication." >> "$GITHUB_STEP_SUMMARY"
+          done < regression-evidence/suites.txt
+          cat regression-evidence/results.tsv
+          cat regression-evidence/results.tsv >> "$GITHUB_STEP_SUMMARY"
+          exit "$FAIL"
 
-      - name: Preserve excluded-suite diagnostics
-        if: ${{ always() && startsWith(github.ref, 'refs/tags/v3.') }}
+      - name: Preserve consolidated regression evidence
+        if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
-          name: release-excluded-suite-diagnostics
-          path: src/release-test-evidence/
+          name: consolidated-regression-evidence
+          path: src/regression-evidence/
           if-no-files-found: error
           retention-days: 30
 
@@ -195,11 +157,11 @@ jobs:
         run: |
           if [ -d "depends" ]; then
             mkdir -p depends/sources
-            if [ ! -f "depends/sources/gmp-6.2.1.tar.xz" ]; then
-              curl -fsSL https://ftp.gnu.org/gnu/gmp/gmp-6.2.1.tar.xz \
-                -o depends/sources/gmp-6.2.1.tar.xz || \
-              curl -fsSL https://gmplib.org/download/gmp/gmp-6.2.1.tar.xz \
-                -o depends/sources/gmp-6.2.1.tar.xz
+            if [ ! -f "depends/sources/gmp-6.3.0.tar.xz" ]; then
+              curl -fsSL https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz \
+                -o depends/sources/gmp-6.3.0.tar.xz || \
+              curl -fsSL https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz \
+                -o depends/sources/gmp-6.3.0.tar.xz
             fi
           fi
 
@@ -277,6 +239,9 @@ jobs:
 
           mkdir -p release
           python3 contrib/release/collect-licenses.py release/LICENSES.txt
+          python3 contrib/release/collect-third-party.py --sources depends/sources --host "${{ matrix.target.host }}" --output release/THIRD_PARTY_NOTICES.tmp
+          cat release/THIRD_PARTY_NOTICES.tmp >> release/LICENSES.txt
+          rm release/THIRD_PARTY_NOTICES.tmp
 
           if [[ "${{ matrix.target.host }}" == *"mingw"* ]]; then
             if [[ -f src/digiwaged.exe ]]; then
@@ -523,11 +488,11 @@ jobs:
         run: |
           if [ -d "depends" ]; then
             mkdir -p depends/sources
-            if [ ! -f "depends/sources/gmp-6.2.1.tar.xz" ]; then
-              curl -fsSL https://ftp.gnu.org/gnu/gmp/gmp-6.2.1.tar.xz \
-                -o depends/sources/gmp-6.2.1.tar.xz || \
-              curl -fsSL https://gmplib.org/download/gmp/gmp-6.2.1.tar.xz \
-                -o depends/sources/gmp-6.2.1.tar.xz
+            if [ ! -f "depends/sources/gmp-6.3.0.tar.xz" ]; then
+              curl -fsSL https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz \
+                -o depends/sources/gmp-6.3.0.tar.xz || \
+              curl -fsSL https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz \
+                -o depends/sources/gmp-6.3.0.tar.xz
             fi
           fi
 
@@ -589,6 +554,9 @@ jobs:
 
           mkdir -p release
           python3 contrib/release/collect-licenses.py release/LICENSES.txt
+          python3 contrib/release/collect-third-party.py --sources depends/sources --host "${{ matrix.target.host }}" --output release/THIRD_PARTY_NOTICES.tmp
+          cat release/THIRD_PARTY_NOTICES.tmp >> release/LICENSES.txt
+          rm release/THIRD_PARTY_NOTICES.tmp
 
           if [[ -f src/digiwaged ]]; then
             cp src/digiwaged release/

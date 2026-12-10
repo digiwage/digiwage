@@ -1,0 +1,33 @@
+--- a/src/minisoap.c
++++ b/src/minisoap.c
+@@ -91,7 +91,7 @@
+ 	headerssize = snprintf(headerbuf, sizeof(headerbuf),
+                        "POST %s HTTP/%s\r\n"
+ 	                   "Host: %s%s\r\n"
+-					   "User-Agent: " OS_STRING " " UPNP_VERSION_STRING " MiniUPnPc/" MINIUPNPC_VERSION_STRING "\r\n"
++					   "User-Agent: " UPNP_VERSION_STRING "\r\n"
+ 	                   "Content-Length: %d\r\n"
+ #if (UPNP_VERSION_MAJOR == 1) && (UPNP_VERSION_MINOR == 0)
+ 					   "Content-Type: text/xml\r\n"
+--- a/src/miniwget.c
++++ b/src/miniwget.c
+@@ -462,7 +462,7 @@
+                  "GET %s HTTP/%s\r\n"
+ 			     "Host: %s:%d\r\n"
+ 				 "Connection: close\r\n"
+-				 "User-Agent: " OS_STRING " " UPNP_VERSION_STRING " MiniUPnPc/" MINIUPNPC_VERSION_STRING "\r\n"
++				 "User-Agent: " UPNP_VERSION_STRING "\r\n"
+ 				 "\r\n",
+ 			   path, httpversion, host, port);
+ 	if ((unsigned int)len >= sizeof(buf))
+--- a/Makefile.mingw
++++ b/Makefile.mingw
+@@ -28,7 +28,7 @@
+ CFLAGS += -Wall
+ CFLAGS += -W -Wstrict-prototypes
+ 
+-CPPFLAGS += -DNDEBUG -D_WIN32_WINNT=0x501
++CPPFLAGS += -DNDEBUG -D_WIN32_WINNT=0x0601
+ CPPFLAGS += -Iinclude
+ CPPFLAGS += -I.
+ 

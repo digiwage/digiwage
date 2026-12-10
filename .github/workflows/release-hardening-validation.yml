@@ -1,0 +1,131 @@
+name: DigiWage hardened candidate validation
+
+on:
+  push:
+    branches:
+      - release-v3-hardening-validation
+
+permissions:
+  contents: read
+
+jobs:
+  consolidated-regression:
+    name: Full Linux build and regression acceptance
+    runs-on: ubuntu-22.04
+    timeout-minutes: 240
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Install Base Toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential libtool autotools-dev automake pkg-config \
+            bsdmainutils python3 cmake curl zip unzip
+
+      - name: Pre-fetch missing dependency sources
+        run: |
+          if [ -d "depends" ]; then
+            mkdir -p depends/sources
+            if [ ! -f "depends/sources/gmp-6.3.0.tar.xz" ]; then
+              curl -fsSL https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz \
+                -o depends/sources/gmp-6.3.0.tar.xz || \
+              curl -fsSL https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz \
+                -o depends/sources/gmp-6.3.0.tar.xz
+            fi
+          fi
+
+      - name: Build In-Tree Dependencies
+        run: |
+          cd depends
+          make -j"$(nproc)" HOST="x86_64-pc-linux-gnu"
+
+      - name: Autogen & Configure
+        run: |
+          ./autogen.sh
+          DEPENDS_PREFIX="$PWD/depends/x86_64-pc-linux-gnu"
+          export CONFIG_SITE="$DEPENDS_PREFIX/share/config.site"
+          ./configure --prefix="$DEPENDS_PREFIX" \
+                      --disable-maintainer-mode \
+                      --disable-dependency-tracking \
+                      --enable-static \
+                      --disable-shared \
+                      --with-gui=qt5
+
+      - name: Compile full distribution and tests
+        id: compile_full
+        run: |
+          make -j"$(nproc)"
+          test -x src/test/test_digiwage
+          test -x src/digiwaged
+          test -x src/digiwage-cli
+          test -x src/qt/digiwage-qt
+
+      - name: Run all discovered suites individually
+        working-directory: src
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p regression-evidence
+          git rev-parse HEAD > regression-evidence/source-commit.txt
+          ./test/test_digiwage --list_content > regression-evidence/discovery.txt 2>&1
+          grep -oP '^\S+(?=\*)' regression-evidence/discovery.txt | sort -u > regression-evidence/suites.txt
+          test -s regression-evidence/suites.txt
+          REQUIRED="Evmone_tests addrman_tests allocator_tests amount_tests argsman_tests arith_uint256_tests banman_tests base32_tests base58_tests base64_tests bech32_tests bip32_tests blockchain_tests blockencodings_tests blockfilter_index_tests blockfilter_tests blockmanager_tests bloom_tests bswap_tests btcecrecoverfork_tests bytecodeexec_tests checkqueue_tests coins_tests coinselector_tests coinstatsindex_tests compilerbug_tests compress_tests condensingtransaction_tests constantinoplefork_tests crypto_tests cuckoocache_tests db_tests dbwrapper_tests delegations_tests denialofservice_tests descriptor_tests dgp_tests digiwage_hardening_tests digiwage_header_tests digiwagetxconverter_tests extension_signature_compatibility_tests feebumper_tests flatfile_tests fs_tests getarg_tests group_outputs_tests hash_tests headers_sync_chainwork_tests httpserver_tests i2p_tests init_tests interfaces_tests ismine_tests istanbulfork_tests key_io_tests key_tests logging_tests londonfork_tests mempool_tests merkle_tests merkleblock_tests miner_tests miniscript_tests minisketch_tests multisig_tests net_peer_eviction_tests net_tests netbase_tests orphanage_tests pmt_tests policy_fee_tests policyestimator_tests pow_tests prevector_tests psbt_wallet_tests raii_event_tests random_tests rbf_tests rest_tests result_tests reverselock_tests rpc_tests sanity_tests scheduler_tests script_p2sh_tests script_parse_tests script_segwit_tests script_standard_tests script_tests scriptnum_tests scriptpubkeyman_tests serfloat_tests serialize_tests settings_tests shanghaifork_tests sighash_tests sigopcount_tests skiplist_tests sock_tests spend_tests streams_tests sync_tests system_tests timedata_tests torcontrol_tests transaction_tests translation_tests txindex_tests txpackage_tests txreconciliation_tests txrequest_tests txvalidation_tests txvalidationcache_tests uint256_tests util_tests util_threadnames_tests validation_block_tests validation_chainstate_tests validation_chainstatemanager_tests validation_flush_tests validation_tests validationinterface_tests versionbits_tests wallet_crypto_tests wallet_tests wallet_transaction_tests wallet_util_tests walletdb_tests walletload_tests wrc20_rpc_conversion_tests xoroshiro128plusplus_tests"
+          FAIL=0
+          for suite in $REQUIRED; do
+            if ! grep -Fxq "$suite" regression-evidence/suites.txt; then
+              printf '%s\tNOT_DISCOVERED\n' "$suite" >> regression-evidence/results.tsv
+              FAIL=1
+            fi
+          done
+          while IFS= read -r suite; do
+            [[ "$suite" =~ ^[A-Za-z0-9_]+$ ]] || exit 2
+            if timeout 600 ./test/test_digiwage --run_test="$suite" > "regression-evidence/$suite.log" 2>&1; then
+              printf '%s\tPASS\n' "$suite" >> regression-evidence/results.tsv
+            else
+              rc=$?
+              printf '%s\tNONPASS_EXIT_%s\n' "$suite" "$rc" >> regression-evidence/results.tsv
+              FAIL=1
+            fi
+          done < regression-evidence/suites.txt
+          cat regression-evidence/results.tsv
+          cat regression-evidence/results.tsv >> "$GITHUB_STEP_SUMMARY"
+          exit "$FAIL"
+
+      - name: Functional activation and WRC20 tests (isolated regtest)
+        if: ${{ !cancelled() && steps.compile_full.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p src/regression-evidence
+          FAIL=0
+          for suite in digiwage_wrc20 digiwage_segwit_activation digiwage_evm_constantinople_activation digiwage_evm_london_activation digiwage_evm_shanghai_activation; do
+            python3 "test/functional/$suite.py" --legacy-wallet --configfile="$PWD/test/config.ini" > "src/regression-evidence/$suite.functional.log" 2>&1 || { cat "src/regression-evidence/$suite.functional.log"; FAIL=1; }
+          done
+          exit "$FAIL"
+
+      - name: Verify source notices and runtime versions
+        if: ${{ !cancelled() && steps.compile_full.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          python3 contrib/release/collect-licenses.py src/regression-evidence/LICENSES.txt
+          python3 contrib/release/collect-third-party.py --sources depends/sources --host x86_64-pc-linux-gnu --output src/regression-evidence/THIRD_PARTY_NOTICES.txt --index src/regression-evidence/third-party-index.json
+          src/digiwaged --version > src/regression-evidence/daemon-version.txt
+          src/digiwage-cli --version > src/regression-evidence/cli-version.txt
+          QT_QPA_PLATFORM=offscreen src/qt/digiwage-qt --version > src/regression-evidence/qt-version.txt
+          ldd src/digiwaged > src/regression-evidence/daemon-linkage.txt
+          ldd src/qt/digiwage-qt > src/regression-evidence/qt-linkage.txt
+
+      - name: Preserve consolidated regression evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: consolidated-regression-evidence
+          path: src/regression-evidence/
+          if-no-files-found: error
+          retention-days: 30

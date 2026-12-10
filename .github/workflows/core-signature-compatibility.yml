@@ -37,11 +37,11 @@ jobs:
       - name: Pre-fetch missing dependency sources
         run: |
           mkdir -p depends/sources
-          if [ ! -f depends/sources/gmp-6.2.1.tar.xz ]; then
-            curl -fsSL https://ftp.gnu.org/gnu/gmp/gmp-6.2.1.tar.xz \
-              -o depends/sources/gmp-6.2.1.tar.xz || \
-            curl -fsSL https://gmplib.org/download/gmp/gmp-6.2.1.tar.xz \
-              -o depends/sources/gmp-6.2.1.tar.xz
+          if [ ! -f depends/sources/gmp-6.3.0.tar.xz ]; then
+            curl -fsSL https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz \
+              -o depends/sources/gmp-6.3.0.tar.xz || \
+            curl -fsSL https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz \
+              -o depends/sources/gmp-6.3.0.tar.xz
           fi
 
       - name: Build In-Tree Dependencies
