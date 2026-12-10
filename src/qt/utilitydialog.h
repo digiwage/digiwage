@@ -22,7 +22,8 @@ class HelpMessageDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit HelpMessageDialog(QWidget *parent, bool about);
+    enum class Mode { Help, Version, About };
+    explicit HelpMessageDialog(QWidget *parent, Mode mode);
     ~HelpMessageDialog();
 
     void printToConsole();

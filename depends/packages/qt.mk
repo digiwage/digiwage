@@ -4,6 +4,7 @@ $(package)_download_path=https://download.qt.io/archive/qt/5.15/$($(package)_ver
 $(package)_suffix=everywhere-opensource-src-$($(package)_version).tar.xz
 $(package)_file_name=qtbase-$($(package)_suffix)
 $(package)_sha256_hash=51e91c73abacab81e64efd01bf95794e79c0e605ad80947a024769f0dd620a32
+$(package)_dependencies=openssl
 $(package)_linux_dependencies=freetype fontconfig libxcb libxkbcommon libxcb_util libxcb_util_render libxcb_util_keysyms libxcb_util_image libxcb_util_wm
 $(package)_qt_libs=corelib network widgets gui plugins testlib
 $(package)_linguist_tools = lrelease lupdate lconvert
@@ -40,6 +41,7 @@ $(package)_patches += qtbase-debian-security-14-CVE-2026-105925.diff
 $(package)_patches += qtbase-debian-security-15-CVE-2026-103645.diff
 $(package)_patches += qtbase-debian-security-16-CVE-2026-116337.diff
 $(package)_patches += qtbase-digiwage-cxx-compatibility.patch
+$(package)_patches += qtbase-digiwage-empty-ca-path-CVE-2025-14575.patch
 $(package)_patches += qtsvg-reject_oversize_svgs.diff
 $(package)_patches += qtsvg-CVE-2026-8168.diff
 $(package)_qttranslations_file_name=qttranslations-$($(package)_suffix)
@@ -82,7 +84,15 @@ $(package)_config_opts += -no-libproxy
 $(package)_config_opts += -no-libudev
 $(package)_config_opts += -no-mimetype-database
 $(package)_config_opts += -no-mtdev
-$(package)_config_opts += -no-openssl
+$(package)_config_opts += -openssl-linked
+$(package)_config_opts += OPENSSL_PREFIX=$(host_prefix)
+ifeq ($(host_os),mingw32)
+$(package)_config_opts += "OPENSSL_LIBS=-L$(host_prefix)/lib -lssl -lcrypto -lws2_32 -lcrypt32 -ladvapi32 -luser32 -lgdi32 -lbcrypt"
+else ifeq ($(host_os),linux)
+$(package)_config_opts += "OPENSSL_LIBS=-L$(host_prefix)/lib -lssl -lcrypto -ldl -pthread"
+else
+$(package)_config_opts += "OPENSSL_LIBS=-L$(host_prefix)/lib -lssl -lcrypto"
+endif
 $(package)_config_opts += -no-openvg
 $(package)_config_opts += -no-reduce-relocations
 $(package)_config_opts += -no-schannel
@@ -119,7 +129,7 @@ $(package)_config_opts += -no-feature-concurrent
 $(package)_config_opts += -no-feature-dial
 $(package)_config_opts += -no-feature-fontcombobox
 $(package)_config_opts += -no-feature-ftp
-$(package)_config_opts += -no-feature-http
+$(package)_config_opts += -feature-http
 $(package)_config_opts += -no-feature-image_heuristic_mask
 $(package)_config_opts += -no-feature-keysequenceedit
 $(package)_config_opts += -no-feature-lcdnumber
@@ -292,6 +302,7 @@ define $(package)_preprocess_cmds
   patch -d qtbase -p1 -f -F 0 -i $($(package)_patch_dir)/qtbase-debian-security-15-CVE-2026-103645.diff && \
   patch -d qtbase -p1 -f -F 0 -i $($(package)_patch_dir)/qtbase-debian-security-16-CVE-2026-116337.diff && \
   patch -d qtbase -p1 -f -F 0 -i $($(package)_patch_dir)/qtbase-digiwage-cxx-compatibility.patch && \
+  patch -d qtbase -p1 -f -F 0 -i $($(package)_patch_dir)/qtbase-digiwage-empty-ca-path-CVE-2025-14575.patch && \
   patch -d qtsvg -p1 -f -F 0 -i $($(package)_patch_dir)/qtsvg-reject_oversize_svgs.diff && \
   patch -d qtsvg -p1 -f -F 0 -i $($(package)_patch_dir)/qtsvg-CVE-2026-8168.diff && \
   mkdir -p qtbase/mkspecs/macx-clang-linux &&\

@@ -31,7 +31,7 @@
 #include <QVBoxLayout>
 
 /** "Help message" or "About" dialog box */
-HelpMessageDialog::HelpMessageDialog(QWidget *parent, bool about) :
+HelpMessageDialog::HelpMessageDialog(QWidget *parent, Mode mode) :
     QDialog(parent, GUIUtil::dialog_flags),
     ui(new Ui::HelpMessageDialog)
 {
@@ -39,7 +39,7 @@ HelpMessageDialog::HelpMessageDialog(QWidget *parent, bool about) :
 
     QString version = QString{PACKAGE_NAME} + " " + tr("version") + " " + QString::fromStdString(FormatFullVersion());
 
-    if (about)
+    if (mode != Mode::Help)
     {
         setWindowTitle(tr("About %1").arg(PACKAGE_NAME));
 
@@ -52,18 +52,24 @@ HelpMessageDialog::HelpMessageDialog(QWidget *parent, bool about) :
         // Replace newlines with HTML breaks
         licenseInfoHTML.replace("\n", "<br>");
 
-        // Mirrors digiwageutils::ChainIdType (src/digiwage/digiwageutils.h);
-        // duplicated here rather than linking the EVM module into the Qt
-        // binary just to show this.
-        const std::string networkId = Params().NetworkIDString();
-        const int chainId = networkId == "test" ? 46103 : networkId == "regtest" ? 46203 : 46003;
-        const QString networkInfo = tr("Network: %1 (EVM chain id %2)")
-            .arg(QString::fromStdString(networkId)).arg(chainId);
-
+        // Command-line version output precedes InitConfig/SelectParams and
+        // must not depend on a selected chain or read its configuration.
+        text = version;
+        QString richText = version;
+        if (mode == Mode::About) {
+            // Only the initialized in-application About dialog has a network.
+            // Mirrors digiwageutils::ChainIdType without linking the EVM module.
+            const std::string networkId = Params().NetworkIDString();
+            const int chainId = networkId == "test" ? 46103 : networkId == "regtest" ? 46203 : 46003;
+            const QString networkInfo = tr("Network: %1 (EVM chain id %2)")
+                .arg(QString::fromStdString(networkId)).arg(chainId);
+            text += "\n" + networkInfo;
+            richText += "<br>" + networkInfo;
+        }
         ui->aboutMessage->setTextFormat(Qt::RichText);
         ui->scrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-        text = version + "\n" + networkInfo + "\n" + QString::fromStdString(FormatParagraph(licenseInfo));
-        ui->aboutMessage->setText(version + "<br>" + networkInfo + "<br><br>" + licenseInfoHTML);
+        text += "\n\n" + QString::fromStdString(FormatParagraph(licenseInfo));
+        ui->aboutMessage->setText(richText + "<br><br>" + licenseInfoHTML);
         ui->aboutMessage->setWordWrap(true);
         ui->helpMessage->setVisible(false);
     } else {

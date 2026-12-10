@@ -27,6 +27,21 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Initialize regression evidence and exact source snapshot
+        run: |
+          set -euo pipefail
+          mkdir -p src/regression-evidence release-source-snapshot
+          git rev-parse HEAD > src/regression-evidence/source-commit.txt
+          python3 contrib/release/capture-release-source.py release-source-snapshot
+
+      - name: Preserve exact tracked source snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-source-snapshot
+          path: release-source-snapshot/
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Install Base Toolchain
         run: |
           sudo apt-get update
@@ -48,8 +63,9 @@ jobs:
 
       - name: Build In-Tree Dependencies
         run: |
+          set -euo pipefail
           cd depends
-          make -j"$(nproc)" HOST="x86_64-pc-linux-gnu" NO_QT=1 NO_UPNP=1 NO_NATPMP=1
+          make -j"$(nproc)" HOST="x86_64-pc-linux-gnu" NO_QT=1 NO_UPNP=1 NO_NATPMP=1 2>&1 | tee ../src/regression-evidence/dependency-build.log
 
       - name: Autogen & Configure
         run: |
@@ -167,8 +183,11 @@ jobs:
 
       - name: Build In-Tree Dependencies
         run: |
+          set -euo pipefail
+          mkdir -p target-build-evidence
+          git rev-parse HEAD > target-build-evidence/source-commit.txt
           cd depends
-          make -j"$(nproc)" HOST="${{ matrix.target.host }}"
+          make -j"$(nproc)" HOST="${{ matrix.target.host }}" 2>&1 | tee ../target-build-evidence/dependency-build.log
 
       - name: Verify Target Qt5 Dependencies
         run: |
@@ -217,7 +236,14 @@ jobs:
       - name: Compile Binaries
         id: compile_dist
         run: |
-          make V=1 -j"$(nproc)"
+          set -euo pipefail
+          make V=1 -j"$(nproc)" 2>&1 | tee target-build-evidence/compile.log
+
+      - name: Preserve exact compiled target executables
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          python3 contrib/release/capture-target-binaries.py "${{ matrix.target.host }}" target-build-evidence
 
       - name: WRC20 real regtest RPC acceptance
         if: matrix.target.host == 'x86_64-pc-linux-gnu'
@@ -249,6 +275,11 @@ jobs:
         if: matrix.target.host == 'x86_64-pc-linux-gnu'
         run: bash contrib/release/check-linux-runtime.sh linux-runtime-evidence
 
+      - name: Verify HTTPS release checker against controlled TLS endpoints
+        if: matrix.target.host == 'x86_64-pc-linux-gnu'
+        shell: bash
+        run: python3 contrib/release/test-release-https.py linux-runtime-evidence
+
       - name: Preserve Linux runtime evidence
         if: ${{ always() && (matrix.target.host == 'x86_64-pc-linux-gnu' || matrix.target.host == 'aarch64-linux-gnu') }}
         uses: actions/upload-artifact@v4
@@ -261,7 +292,11 @@ jobs:
       - name: Preserve candidate relinking inputs
         if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
         shell: bash
-        run: python3 contrib/release/capture-relink-materials.py --host "${{ matrix.target.host }}" --output relink-materials
+        run: |
+          set -euo pipefail
+          python3 contrib/release/capture-relink-materials.py --host "${{ matrix.target.host }}" --output relink-materials
+          cp target-build-evidence/compile.log relink-materials/compile.log
+          python3 contrib/release/capture-target-metadata.py "${{ matrix.target.host }}" relink-materials
 
       - name: Upload candidate relinking inputs
         if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
@@ -270,6 +305,15 @@ jobs:
           name: relink-materials-${{ matrix.target.host }}
           path: relink-materials/
           if-no-files-found: error
+          retention-days: 30
+
+      - name: Preserve target build and exact executable evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: target-build-evidence-${{ matrix.target.host }}
+          path: target-build-evidence/
+          if-no-files-found: warn
           retention-days: 30
 
       - name: Package Release Binaries
@@ -547,8 +591,11 @@ jobs:
 
       - name: Build In-Tree Dependencies
         run: |
+          set -euo pipefail
+          mkdir -p target-build-evidence
+          git rev-parse HEAD > target-build-evidence/source-commit.txt
           cd depends
-          make -j"$(sysctl -n hw.ncpu)" HOST="${{ matrix.target.host }}"
+          make -j"$(sysctl -n hw.ncpu)" HOST="${{ matrix.target.host }}" 2>&1 | tee ../target-build-evidence/dependency-build.log
 
       - name: Verify Target Qt5 Dependencies
         run: |
@@ -586,12 +633,23 @@ jobs:
       - name: Compile Binaries
         id: compile_dist
         run: |
-          make V=1 -j"$(sysctl -n hw.ncpu)"
+          set -euo pipefail
+          make V=1 -j"$(sysctl -n hw.ncpu)" 2>&1 | tee target-build-evidence/compile.log
+
+      - name: Preserve exact compiled target executables
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          python3 contrib/release/capture-target-binaries.py "${{ matrix.target.host }}" target-build-evidence
 
       - name: Preserve candidate relinking inputs
         if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
         shell: bash
-        run: python3 contrib/release/capture-relink-materials.py --host "${{ matrix.target.host }}" --output relink-materials
+        run: |
+          set -euo pipefail
+          python3 contrib/release/capture-relink-materials.py --host "${{ matrix.target.host }}" --output relink-materials
+          cp target-build-evidence/compile.log relink-materials/compile.log
+          python3 contrib/release/capture-target-metadata.py "${{ matrix.target.host }}" relink-materials
 
       - name: Upload candidate relinking inputs
         if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
@@ -600,6 +658,15 @@ jobs:
           name: relink-materials-${{ matrix.target.host }}
           path: relink-materials/
           if-no-files-found: error
+          retention-days: 30
+
+      - name: Preserve target build and exact executable evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: target-build-evidence-${{ matrix.target.host }}
+          path: target-build-evidence/
+          if-no-files-found: warn
           retention-days: 30
 
       - name: Package Release Binaries (tar.gz)
@@ -729,14 +796,14 @@ jobs:
       contents: read
     uses: ./.github/workflows/core-signature-compatibility.yml
 
-  prepare-draft-release:
-    name: Prepare draft DigiWage release
+  stage-release-assets:
+    name: Stage verified distribution assets (no release write)
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v3.')
     needs: [run-tests, build-linux-windows, build-macos, release-signature-compatibility]
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     permissions:
-      contents: write
+      contents: read
     concurrency:
       group: digiwage-draft-${{ github.ref }}
       cancel-in-progress: false
@@ -840,49 +907,16 @@ jobs:
               'GITHUB_REPOSITORY', 'GITHUB_SHA', 'GITHUB_REF',
               'GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT', 'GITHUB_WORKFLOW_REF')}
           provenance['packages'] = records
-          provenance['validation_scope'] = 'inventory and archive structure; runtime and production acceptance pending'
+          provenance['validation_scope'] = 'same-run distribution inventory; native platform, corresponding source, security, licensing and historical mainnet acceptance pending'
           (out / 'BUILD_PROVENANCE.json').write_text(json.dumps(provenance, indent=2) + '\n')
           PY
           cd release-assets
           sha256sum -c SHA256SUMS.txt
 
-      - name: Create draft only (never publish or overwrite)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          TAG_SHA=$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha)
-          test "$TAG_SHA" = "$GITHUB_SHA"
-          # Fail closed on an existing draft or published release.
-          gh release list --limit 1000 --json tagName > existing-releases.json
-          jq -e --arg tag "$GITHUB_REF_NAME" 'all(.[]; .tagName != $tag)' existing-releases.json
-          cat > release-notes.md <<'NOTES'
-          Draft only. Not approved for public distribution.
-
-          The release CI requires every discovered Core unit suite and the mandatory suite inventory.
-          The package inventory and SHA-256 checksums have been generated.
-          Runtime acceptance, consensus regression review and final publication approval remain required.
-          Developer ID and Authenticode signatures are not required for v3.0.0; platform security warnings may occur.
-          For v3.0.0, the approved mainnet activation height is 3,580,000; the internal compatibility version remains 25.1.0 (250100).
-          BUILD_PROVENANCE.json is an informational build record, not a signed attestation.
-          NOTES
-          FLAGS=()
-          if [[ "$GITHUB_REF_NAME" == *-* ]]; then FLAGS+=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" release-assets/* \
-            --verify-tag --draft "${FLAGS[@]}" \
-            --title "DigiWage Core $GITHUB_REF_NAME" \
-            --notes-file release-notes.md
-          gh release view "$GITHUB_REF_NAME" --json isDraft,isPrerelease,assets,url > release-result.json
-          EXPECTED_PRERELEASE=false
-          if [[ "$GITHUB_REF_NAME" == *-* ]]; then EXPECTED_PRERELEASE=true; fi
-          jq -e --argjson pre "$EXPECTED_PRERELEASE" '.isDraft and (.isPrerelease == $pre) and (.assets | length == 9)' release-result.json
-          python3 - <<'PY'
-          import json
-          import pathlib
-          local = {p.name: p.stat().st_size for p in pathlib.Path('release-assets').iterdir()}
-          remote = json.loads(pathlib.Path('release-result.json').read_text())
-          assert {a['name']: a['size'] for a in remote['assets']} == local, 'Uploaded inventory mismatch'
-          print(remote['url'])
-          PY
+      - name: Preserve staged v3.0.1 distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: staged-release-assets
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 30

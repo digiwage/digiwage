@@ -14,6 +14,17 @@
 #include <QNetworkRequest>
 #include <QRegularExpression>
 #include <QTimer>
+#include <QSslConfiguration>
+#include <QSslSocket>
+#include <QDebug>
+
+#if !QT_CONFIG(http) || !QT_CONFIG(ssl)
+#error DigiWage release checking requires Qt HTTP and TLS support
+#endif
+
+namespace {
+constexpr qint64 MAX_RELEASE_RESPONSE = 2 * 1024 * 1024;
+}
 
 DigiWageVersionChecker::DigiWageVersionChecker(QObject *parent) : QObject(parent)
 {
@@ -24,13 +35,32 @@ DigiWageVersionChecker::~DigiWageVersionChecker() = default;
 
 void DigiWageVersionChecker::checkAsync()
 {
+    if (!QSslSocket::supportsSsl()) {
+        qWarning("DigiWage release check unavailable: TLS backend failed to initialize");
+        return;
+    }
     if (!m_manager) {
         m_manager = new QNetworkAccessManager(this);
     }
     QNetworkRequest request{QUrl(DIGIWAGE_RELEASES_API)};
+    QSslConfiguration tls = QSslConfiguration::defaultConfiguration();
+    tls.setProtocol(QSsl::TlsV1_2OrLater);
+    tls.setPeerVerifyMode(QSslSocket::VerifyPeer);
+    request.setSslConfiguration(tls);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+    request.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);
     request.setRawHeader("Accept", "application/vnd.github+json");
     request.setHeader(QNetworkRequest::UserAgentHeader, "DigiWage-Qt");
     QNetworkReply* reply = m_manager->get(request);
+    // Bound the unread response while it is arriving, not merely after completion.
+    reply->setReadBufferSize(MAX_RELEASE_RESPONSE + 1);
+    connect(reply, &QNetworkReply::readyRead, reply, [reply] {
+        if (reply->bytesAvailable() > MAX_RELEASE_RESPONSE) reply->abort();
+    });
+    connect(reply, &QNetworkReply::metaDataChanged, reply, [reply] {
+        if (reply->header(QNetworkRequest::ContentLengthHeader).toLongLong() > MAX_RELEASE_RESPONSE)
+            reply->abort();
+    });
     // Give up after 30 s (QNetworkRequest::setTransferTimeout needs Qt 5.15).
     QTimer::singleShot(30000, reply, &QNetworkReply::abort);
     connect(reply, &QNetworkReply::finished, this, [this, reply] { onFinished(reply); });
@@ -40,8 +70,9 @@ void DigiWageVersionChecker::onFinished(QNetworkReply* reply)
 {
     reply->deleteLater();
     if (reply->error() != QNetworkReply::NoError) return;
-    // Cap the response size; the releases list is small.
-    const QByteArray body = reply->read(2 * 1024 * 1024);
+    if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200) return;
+    if (reply->bytesAvailable() > MAX_RELEASE_RESPONSE) return;
+    const QByteArray body = reply->readAll();
     const Version latest = parseReleases(body);
     if (latest > currentVersion) {
         Q_EMIT newVersionAvailable(QString("%1.%2.%3").arg(latest._major).arg(latest._minor).arg(latest._revision));
