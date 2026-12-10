@@ -22,10 +22,10 @@ static const std::string strSecret1 = "3zVqtFy5Mb43mKeRc2EkcqyHUTdAdMreo2k84YiNY
 static const std::string strSecret2 = "412VNyEeRBBHNVzMpRV79sy561UQwF18U9SX2HYs89kZQyocEqo";
 static const std::string strSecret1C = "ECnJmF4WDsJTCdJBbaThXD9RiCWdVV49pAhLAeyc57cN6wXaWa2F";
 static const std::string strSecret2C = "EF7aFyDE9hvPFtxAtK54ABxV375zeQoZxpFdWg3eEZdG4UmVgKzr";
-static const std::string addr1 = "QeQm1wAnWYQ6YPQxLGKtiTVGDuMU7giAH8";
-static const std::string addr2 = "QetZmtkmbZMVfhM77Yy5kFk85ubkxJmvaN";
-static const std::string addr1C = "QYrLvRbEkkBkEp3v7yrCthrmj3zgE81J4z";
-static const std::string addr2C = "QLjSN1pxpkTLY7MvYJZkP2cJYy9RdgV2P7";
+static const std::string addr1 = "DNwsStpidVRZeFWXeWzy8wsEbn94BJpPeW";
+static const std::string addr2 = "DPRgCrQhiWNxmZSgRoeAAk86TnPM6gzT6o";
+static const std::string addr1C = "DHPTMPFAshDDLg9VSEXHKCEk6vnGLpBLbF";
+static const std::string addr2C = "D5GYnyUtwhUodyTVrZEpoWzGvqw1kG1SPd";
 
 static const std::string strAddressBad = "QHV9Lc3sNHZxwj4Zk6fB38tEmBryq2cBiF";
 

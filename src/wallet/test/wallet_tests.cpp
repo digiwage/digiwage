@@ -978,8 +978,9 @@ BOOST_FIXTURE_TEST_CASE(wallet_sync_tx_invalid_state_test, TestingSetup)
     }
 
     // Add tx to wallet
-    const auto& op_dest = wallet.GetNewDestination(OutputType::BECH32M, "");
-    BOOST_ASSERT(op_dest);
+    // This test exercises database failure, not post-fork address generation.
+    const auto& op_dest = wallet.GetNewDestination(OutputType::LEGACY, "");
+    BOOST_REQUIRE(static_cast<bool>(op_dest));
 
     CMutableTransaction mtx;
     mtx.vout.push_back({COIN, GetScriptForDestination(*op_dest)});

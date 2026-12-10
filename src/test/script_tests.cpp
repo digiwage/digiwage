@@ -1495,8 +1495,49 @@ BOOST_AUTO_TEST_CASE(script_HasValidOps)
     BOOST_CHECK(script.HasValidOps());
     script = ScriptFromHex("ff88ac"); // Script with OP_INVALIDOPCODE explicit
     BOOST_CHECK(!script.HasValidOps());
-    script = ScriptFromHex("88acc0"); // Script with undefined opcode
+    // HasValidOps is a structural range check, not a context-specific interpreter.
+    script = ScriptFromHex("88acc0"); // OP_SUCCESSx, below DigiWage MAX_OPCODE
+    BOOST_CHECK(script.HasValidOps());
+    script = ScriptFromHex("88acd2"); // Above MAX_OPCODE
     BOOST_CHECK(!script.HasValidOps());
+    script = ScriptFromHex("02ff"); // Truncated push
+    BOOST_CHECK(!script.HasValidOps());
+}
+
+// Context-specific execution check; the original HasValidOps assertion is
+// deliberately retained until the raw-transaction decoder contract is resolved.
+BOOST_AUTO_TEST_CASE(r10f_opcode_context)
+{
+    const CScript script = ScriptFromHex("c0");
+    std::vector<std::vector<unsigned char>> stack;
+    ScriptError err;
+    BOOST_CHECK(IsOpSuccess(static_cast<opcodetype>(0xc0)));
+    BOOST_CHECK(!EvalScript(stack, script, SCRIPT_VERIFY_NONE, BaseSignatureChecker(), SigVersion::BASE, &err));
+    BOOST_CHECK_EQUAL(err, SCRIPT_ERR_BAD_OPCODE);
+    BOOST_TEST_MESSAGE("R10F_HAS_VALID_OPS_C0=" << script.HasValidOps());
+}
+
+// Exercise the actual legacy/witness ambiguity heuristic with both serializations
+// fully consuming the same bytes. This is decoding, not consensus acceptance.
+BOOST_AUTO_TEST_CASE(r10h_ambiguous_raw_transaction)
+{
+    for (const auto& item : std::vector<std::pair<std::string, bool>>{
+        {"0200000000010100000000000000302f00000000000000000000000000000000000000000000000000000001c0ffffffff010100000000000000015101010100000000", true},
+        {"0200000000010100000000000000302f00000000000000000000000000000000000000000000000000000001ffffffffff010100000000000000015101010100000000", false},
+    }) {
+        CMutableTransaction legacy, witness, automatic;
+        BOOST_REQUIRE(DecodeHexTx(legacy, item.first, true, false));
+        BOOST_REQUIRE(DecodeHexTx(witness, item.first, false, true));
+        BOOST_REQUIRE(legacy.vin.empty());
+        BOOST_REQUIRE_EQUAL(legacy.vout.size(), 1U);
+        BOOST_CHECK(legacy.vout[0].scriptPubKey.HasValidOps());
+        BOOST_REQUIRE_EQUAL(witness.vin.size(), 1U);
+        BOOST_REQUIRE(witness.HasWitness());
+        BOOST_CHECK_EQUAL(witness.vin[0].scriptSig.HasValidOps(), item.second);
+        BOOST_REQUIRE(DecodeHexTx(automatic, item.first, true, true));
+        BOOST_CHECK(CTransaction(automatic).GetHash() == CTransaction(item.second ? witness : legacy).GetHash());
+        BOOST_CHECK_EQUAL(automatic.HasWitness(), item.second);
+    }
 }
 
 static CMutableTransaction TxFromHex(const std::string& str)

@@ -3,6 +3,7 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
+#include <key_io.h>
 #include <pubkey.h>
 #include <script/descriptor.h>
 #include <script/sign.h>
@@ -18,11 +19,12 @@
 
 namespace {
 
-void CheckUnparsable(const std::string& prv, const std::string& pub, const std::string& expected_error)
+void CheckUnparsable(const std::string& prv, const std::string& pub, const std::string& expected_error, const std::optional<std::string>& expected_private_error = std::nullopt)
 {
     FlatSigningProvider keys_priv, keys_pub;
     std::string error;
     auto parse_priv = Parse(prv, keys_priv, error);
+    if (expected_private_error) BOOST_CHECK_EQUAL(error, *expected_private_error);
     auto parse_pub = Parse(pub, keys_pub, error);
     BOOST_CHECK_MESSAGE(!parse_priv, prv);
     BOOST_CHECK_MESSAGE(!parse_pub, pub);
@@ -78,14 +80,18 @@ std::string UseHInsteadOfApostrophe(const std::string& desc)
     return ret;
 }
 
-// Count the number of times the string "xpub" appears in a descriptor string
+// Count complete, network-valid extended public-key tokens, not a Bitcoin prefix.
 static size_t CountXpubs(const std::string& desc)
 {
+    const std::string alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
     size_t count = 0;
-    size_t p = desc.find("xpub", 0);
-    while (p != std::string::npos) {
-        count++;
-        p = desc.find("xpub", p + 1);
+    size_t pos = 0;
+    while ((pos = desc.find_first_of(alphabet, pos)) != std::string::npos) {
+        const size_t end = desc.find_first_not_of(alphabet, pos);
+        const std::string token = desc.substr(pos, end == std::string::npos ? end : end - pos);
+        if (token.size() >= 100 && DecodeExtPubKey(token).pubkey.IsValid()) ++count;
+        if (end == std::string::npos) break;
+        pos = end;
     }
     return count;
 }
@@ -534,7 +540,7 @@ BOOST_AUTO_TEST_CASE(descriptor_test)
     // Miniscript tests
 
     // Invalid checksum
-    CheckUnparsable("wsh(and_v(vc:andor(pk(EJ4khx8Z9HeTkpMJ8CKzk1yLzsizFiCbTNXZedTKRSERV2BTsvyy),pk_k(EBXgtvgBtwXFgJrjtu3FwHgergNfNL5EQriZQEpX45skvqCGouoL),and_v(v:older(1),pk_k(EJBSSvsShDgv2JvCLEPyrevLvxgSWJzRznnnpQFE64utR7Lc6Yo6))),after(10)))#abcdef12", "wsh(and_v(vc:andor(pk(03cdabb7f2dce7bfbd8a0b9570c6fd1e712e5d64045e9d6b517b3d5072251dc204),pk_k(032707170c71d8f75e4ca4e3fce870b9409dcaf12b051d3bcadff74747fa7619c0),and_v(v:older(1),pk_k(02aa27e5eb2c185e87cd1dbc3e0efc9cb1175235e0259df1713424941c3cb40402))),after(10)))#abcdef12", "Provided checksum 'abcdef12' does not match computed checksum 'hlqap6je'");
+    CheckUnparsable("wsh(and_v(vc:andor(pk(EJ4khx8Z9HeTkpMJ8CKzk1yLzsizFiCbTNXZedTKRSERV2BTsvyy),pk_k(EBXgtvgBtwXFgJrjtu3FwHgergNfNL5EQriZQEpX45skvqCGouoL),and_v(v:older(1),pk_k(EJBSSvsShDgv2JvCLEPyrevLvxgSWJzRznnnpQFE64utR7Lc6Yo6))),after(10)))#abcdef12", "wsh(and_v(vc:andor(pk(03cdabb7f2dce7bfbd8a0b9570c6fd1e712e5d64045e9d6b517b3d5072251dc204),pk_k(032707170c71d8f75e4ca4e3fce870b9409dcaf12b051d3bcadff74747fa7619c0),and_v(v:older(1),pk_k(02aa27e5eb2c185e87cd1dbc3e0efc9cb1175235e0259df1713424941c3cb40402))),after(10)))#abcdef12", "Provided checksum 'abcdef12' does not match computed checksum 'tyzp6a7p'", "Provided checksum 'abcdef12' does not match computed checksum 'hlqap6je'");
     // Only p2wsh context is valid
     CheckUnparsable("sh(and_v(vc:andor(pk(EJ4khx8Z9HeTkpMJ8CKzk1yLzsizFiCbTNXZedTKRSERV2BTsvyy),pk_k(EBXgtvgBtwXFgJrjtu3FwHgergNfNL5EQriZQEpX45skvqCGouoL),and_v(v:older(1),pk_k(EJBSSvsShDgv2JvCLEPyrevLvxgSWJzRznnnpQFE64utR7Lc6Yo6))),after(10)))", "sh(and_v(vc:andor(pk(03cdabb7f2dce7bfbd8a0b9570c6fd1e712e5d64045e9d6b517b3d5072251dc204),pk_k(032707170c71d8f75e4ca4e3fce870b9409dcaf12b051d3bcadff74747fa7619c0),and_v(v:older(1),pk_k(02aa27e5eb2c185e87cd1dbc3e0efc9cb1175235e0259df1713424941c3cb40402))),after(10)))", "Miniscript expressions can only be used in wsh");
     CheckUnparsable("tr(and_v(vc:andor(pk(EJ4khx8Z9HeTkpMJ8CKzk1yLzsizFiCbTNXZedTKRSERV2BTsvyy),pk_k(EBXgtvgBtwXFgJrjtu3FwHgergNfNL5EQriZQEpX45skvqCGouoL),and_v(v:older(1),pk_k(EJBSSvsShDgv2JvCLEPyrevLvxgSWJzRznnnpQFE64utR7Lc6Yo6))),after(10)))", "tr(and_v(vc:andor(pk(03cdabb7f2dce7bfbd8a0b9570c6fd1e712e5d64045e9d6b517b3d5072251dc204),pk_k(032707170c71d8f75e4ca4e3fce870b9409dcaf12b051d3bcadff74747fa7619c0),and_v(v:older(1),pk_k(02aa27e5eb2c185e87cd1dbc3e0efc9cb1175235e0259df1713424941c3cb40402))),after(10)))", "tr(): key 'and_v(vc:andor(pk(03cdabb7f2dce7bfbd8a0b9570c6fd1e712e5d64045e9d6b517b3d5072251dc204),pk_k(032707170c71d8f75e4ca4e3fce870b9409dcaf12b051d3bcadff74747fa7619c0),and_v(v:older(1),pk_k(02aa27e5eb2c185e87cd1dbc3e0efc9cb1175235e0259df1713424941c3cb40402))),after(10))' is not valid");

@@ -4,6 +4,13 @@
 //
 #include <chainparams.h>
 #include <consensus/validation.h>
+#include <node/miner.h>
+#include <pow.h>
+#include <version.h>
+#include <streams.h>
+#include <util/strencodings.h>
+#include <cstdlib>
+#include <cstdio>
 #include <random.h>
 #include <rpc/blockchain.h>
 #include <sync.h>
@@ -134,6 +141,71 @@ BOOST_FIXTURE_TEST_CASE(chainstate_update_tip, TestChain100Setup)
     // validation chain.
     BOOST_CHECK(block_added);
     BOOST_CHECK_EQUAL(curr_tip, ::g_best_block);
+}
+
+// R10F diagnostic only: export the deterministic unit-test UTXO set without
+// modifying the pinned AssumeUTXO hashes or activating an unverified snapshot.
+BOOST_FIXTURE_TEST_CASE(r10f_snapshot_and_mining_reference, TestChain100Setup)
+{
+    const char* output = std::getenv("DIGIWAGE_R10F_REFERENCE_DIR");
+    // The complete suite can run without exporting private reference files.
+    const bool export_reference = output != nullptr;
+    const fs::path root = export_reference ? fs::u8path(output) : fs::path{};
+    ChainstateManager& chainman = *Assert(m_node.chainman);
+    BOOST_REQUIRE_EQUAL(WITH_LOCK(cs_main, return chainman.ActiveHeight()), 2000);
+    for (const int height : {2010, 2100}) {
+        const int current = WITH_LOCK(cs_main, return chainman.ActiveHeight());
+        mineBlocks(height - current);
+        BOOST_REQUIRE_EQUAL(WITH_LOCK(cs_main, return chainman.ActiveHeight()), height);
+        BOOST_REQUIRE_EQUAL(m_coinbase_txns.size(), static_cast<size_t>(height));
+        if (!export_reference) continue;
+        const fs::path path = root / fs::u8path("snapshot-" + std::to_string(height) + ".dat");
+        AutoFile outfile{fsbridge::fopen(path, "wb")};
+        BOOST_REQUIRE(!outfile.IsNull());
+        const UniValue result = CreateUTXOSnapshot(m_node, chainman.ActiveChainstate(), outfile, path, path);
+        BOOST_TEST_MESSAGE("R10F_SNAPSHOT " << height << " " << result.write());
+        outfile.fclose();
+        const fs::path tx_path = root / fs::u8path("coinbases-" + std::to_string(height) + ".tsv");
+        AutoFile txfile{fsbridge::fopen(tx_path, "wb")};
+        BOOST_REQUIRE(!txfile.IsNull());
+        for (size_t i = 0; i < m_coinbase_txns.size(); ++i) {
+            const auto& tx = m_coinbase_txns[i];
+            CDataStream raw(SER_NETWORK, PROTOCOL_VERSION | SERIALIZE_TRANSACTION_NO_WITNESS);
+            raw << *tx;
+            const std::string hex = HexStr(Span<const std::byte>{raw.data(), raw.size()});
+            BOOST_REQUIRE(std::fprintf(txfile.Get(), "%zu\t%s\t%s\n", i + 1, tx->GetHash().GetHex().c_str(), hex.c_str()) > 0);
+        }
+        BOOST_REQUIRE_EQUAL(txfile.fclose(), 0);
+    }
+    // Verify a mature, accepted coinbase can fund a real transaction and be
+    // selected by the existing assembler. This is not the old miner suite.
+    const auto& first = m_coinbase_txns.front();
+    const CScript dest = CScript() << ToByteVector(coinbaseKey.GetPubKey()) << OP_CHECKSIG;
+    const CAmount fee = 1000000;
+    BOOST_REQUIRE(first->vout[0].nValue > fee);
+    auto spend = CreateValidMempoolTransaction(first, 0, 1, coinbaseKey, dest,
+                                               first->vout[0].nValue - fee, false);
+    {
+        LOCK(cs_main);
+        const auto result = chainman.ProcessTransaction(MakeTransactionRef(spend));
+        BOOST_REQUIRE(result.m_result_type == MempoolAcceptResult::ResultType::VALID);
+    }
+    auto tmpl = node::BlockAssembler{chainman.ActiveChainstate(), m_node.mempool.get()}.CreateNewBlock(dest);
+    BOOST_REQUIRE(tmpl);
+    CBlock& block = tmpl->block;
+    BOOST_REQUIRE_EQUAL(block.vtx.size(), 2U);
+    BOOST_CHECK_EQUAL(block.vtx[1]->GetHash(), spend.GetHash());
+    BOOST_REQUIRE(GetWitnessCommitmentIndex(block) != NO_WITNESS_COMMITMENT);
+    node::RegenerateCommitments(block, chainman);
+    unsigned int attempts = 0;
+    while (!CheckProofOfWork(block.GetHash(), block.nBits, chainman.GetConsensus()) && attempts < 1000000) {
+        ++block.nNonce;
+        ++attempts;
+    }
+    BOOST_REQUIRE(CheckProofOfWork(block.GetHash(), block.nBits, chainman.GetConsensus()));
+    BOOST_REQUIRE(chainman.ProcessNewBlock(std::make_shared<const CBlock>(block), true, true, nullptr));
+    BOOST_CHECK_EQUAL(WITH_LOCK(cs_main, return chainman.ActiveHeight()), 2101);
+    BOOST_TEST_MESSAGE("R10F_DYNAMIC_MINING_REFERENCE_PASS");
 }
 
 BOOST_AUTO_TEST_SUITE_END()

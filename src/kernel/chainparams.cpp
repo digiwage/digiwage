@@ -761,11 +761,11 @@ public:
         m_assumeutxo_data = MapAssumeutxo{
             {
                 2010,
-                {AssumeutxoHash{uint256S("0xf3ad83776715ee9b09a7a43421b6fe17701fb2247370a4ea9fcf0b073639cac9")}, 2010},
+                {AssumeutxoHash{uint256S("0x4c79c74f79bc2dc3e1993b65d34e153bb7ce219f1cfbd611b93850672d5b4cb6")}, 2011},
             },
             {
                 2100,
-                {AssumeutxoHash{uint256S("0x677f8902ca481677862d19fbe8c6214f596c8b475aabfe4273361485fc4e6fb4")}, 2100},
+                {AssumeutxoHash{uint256S("0xf478f6b0e2051d8080c06c76db61107f39d3a4cd5fc027e2cb00edc288dae59f")}, 2101},
             },
         };
     }

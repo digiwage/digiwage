@@ -6,6 +6,8 @@
 #include <test/util/setup_common.h>
 
 #include <blockfilter.h>
+#include <consensus/merkle.h>
+#include <version.h>
 #include <core_io.h>
 #include <serialize.h>
 #include <streams.h>
@@ -153,7 +155,13 @@ BOOST_AUTO_TEST_CASE(blockfilters_json_test)
         BOOST_CHECK(ParseHashStr(test[pos++].get_str(), block_hash));
 
         CBlock block;
-        BOOST_REQUIRE(DecodeHexBlk(block, test[pos++].get_str()));
+        const auto raw_block = ParseHex(test[pos++].get_str());
+        CDataStream block_stream(raw_block, SER_NETWORK, PROTOCOL_VERSION);
+        BOOST_REQUIRE_NO_THROW(block_stream >> block);
+        BOOST_REQUIRE(block_stream.empty());
+        BOOST_REQUIRE(!block.vtx.empty());
+        BOOST_CHECK_EQUAL(BlockMerkleRoot(block), block.hashMerkleRoot);
+        BOOST_CHECK_EQUAL(block.GetHash(), block_hash);
 
         CBlockUndo block_undo;
         block_undo.vtxundo.emplace_back();
@@ -172,10 +180,15 @@ BOOST_AUTO_TEST_CASE(blockfilters_json_test)
         BOOST_CHECK(ParseHashStr(test[pos++].get_str(), filter_header_basic));
 
         BlockFilter computed_filter_basic(BlockFilterType::BASIC, block, block_undo);
-        BOOST_CHECK(computed_filter_basic.GetFilter().GetEncoded() == filter_basic);
+        BOOST_CHECK_MESSAGE(computed_filter_basic.GetFilter().GetEncoded() == filter_basic,
+            "fixture hash=" << block_hash.GetHex() << " actual hash=" << block.GetHash().GetHex()
+            << " expected filter=" << HexStr(filter_basic)
+            << " actual filter=" << HexStr(computed_filter_basic.GetFilter().GetEncoded()));
 
         uint256 computed_header_basic = computed_filter_basic.ComputeHeader(prev_filter_header_basic);
-        BOOST_CHECK(computed_header_basic == filter_header_basic);
+        BOOST_CHECK_MESSAGE(computed_header_basic == filter_header_basic,
+            "fixture hash=" << block_hash.GetHex() << " expected header=" << filter_header_basic.GetHex()
+            << " actual header=" << computed_header_basic.GetHex());
     }
 }
 
