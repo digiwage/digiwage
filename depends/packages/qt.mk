@@ -39,6 +39,7 @@ $(package)_patches += qtbase-debian-security-13-CVE-2026-16762.diff
 $(package)_patches += qtbase-debian-security-14-CVE-2026-105925.diff
 $(package)_patches += qtbase-debian-security-15-CVE-2026-103645.diff
 $(package)_patches += qtbase-debian-security-16-CVE-2026-116337.diff
+$(package)_patches += qtbase-digiwage-cxx-compatibility.patch
 $(package)_patches += qtsvg-reject_oversize_svgs.diff
 $(package)_patches += qtsvg-CVE-2026-8168.diff
 $(package)_qttranslations_file_name=qttranslations-$($(package)_suffix)
@@ -290,6 +291,7 @@ define $(package)_preprocess_cmds
   patch -d qtbase -p1 -f -F 0 -i $($(package)_patch_dir)/qtbase-debian-security-14-CVE-2026-105925.diff && \
   patch -d qtbase -p1 -f -F 0 -i $($(package)_patch_dir)/qtbase-debian-security-15-CVE-2026-103645.diff && \
   patch -d qtbase -p1 -f -F 0 -i $($(package)_patch_dir)/qtbase-debian-security-16-CVE-2026-116337.diff && \
+  patch -d qtbase -p1 -f -F 0 -i $($(package)_patch_dir)/qtbase-digiwage-cxx-compatibility.patch && \
   patch -d qtsvg -p1 -f -F 0 -i $($(package)_patch_dir)/qtsvg-reject_oversize_svgs.diff && \
   patch -d qtsvg -p1 -f -F 0 -i $($(package)_patch_dir)/qtsvg-CVE-2026-8168.diff && \
   mkdir -p qtbase/mkspecs/macx-clang-linux &&\

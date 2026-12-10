@@ -20,6 +20,15 @@ jobs:
           submodules: recursive
           persist-credentials: false
 
+      - name: Initialize regression evidence
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p src/regression-evidence
+          printf '%s\n' "$GITHUB_SHA" > src/regression-evidence/source-commit.txt
+          printf '%s\n' "$GITHUB_RUN_ID" > src/regression-evidence/run-id.txt
+
       - name: Install Base Toolchain
         run: |
           sudo apt-get update
@@ -40,9 +49,10 @@ jobs:
           fi
 
       - name: Build In-Tree Dependencies
+        shell: bash
         run: |
-          cd depends
-          make -j"$(nproc)" HOST="x86_64-pc-linux-gnu"
+          set -euo pipefail
+          (cd depends && make -j"$(nproc)" HOST="x86_64-pc-linux-gnu") 2>&1 | tee src/regression-evidence/dependency-build.log
 
       - name: Autogen & Configure
         run: |
