@@ -1,0 +1,9 @@
+# Hardened release redistribution — draft, not legal sign-off
+
+Release artifacts must retain their immutable source commit and exact dependency pins. Preserve the full corresponding source, including recursive submodules, patches, generated build controls, and all sources used for the final release. Regenerate the source bundle from the final commit; the earlier candidate archive is not the final source bundle.
+
+For each platform, retain verbose compiler/linker commands, application objects and archives, link metadata, dependency build settings and actual linked-library inventory. The relink capture is a candidate input archive, not a demonstrated complete relinking kit. Test relinking with a user-modified LGPL library using the retained materials and document installation/replacement steps, including macOS ad hoc signing as needed. Confirm the applicable terms for each statically linked library (especially Qt, GMP, QRencode and ZeroMQ), the Berkeley DB terms, and the compatibility of the chosen licence routes. Provide licence texts and corresponding source and installation information as required; review before uploading public assets. Qt licensing guidance: https://www.qt.io/development/open-source-lgpl-obligations
+
+Linux: Qt is static but XCB and related libraries may be dynamically linked. Use the native runtime evidence for exact dependencies, list the supported distribution packages, verify on clean supported x86_64 and ARM64 environments, and do not claim a self-contained executable. Do not substitute the offscreen version check for a real GUI runtime smoke test.
+
+Security disposition, upstream authenticity, final source identity, actual relinking proof, historical mainnet upgrade acceptance and public release approval remain mandatory separate gates. No existing v3.0.0 tag or draft may be silently moved or overwritten.

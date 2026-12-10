@@ -59,7 +59,7 @@ jobs:
       - name: Compile full distribution and tests
         id: compile_full
         run: |
-          make -j"$(nproc)"
+          make V=1 -j"$(nproc)"
           test -x src/test/test_digiwage
           test -x src/digiwaged
           test -x src/digiwage-cli
@@ -109,17 +109,49 @@ jobs:
           done
           exit "$FAIL"
 
-      - name: Verify source notices and runtime versions
+      - name: Verify source notices
         if: ${{ !cancelled() && steps.compile_full.outcome == 'success' }}
         run: |
           set -euo pipefail
+          mkdir -p src/regression-evidence
           python3 contrib/release/collect-licenses.py src/regression-evidence/LICENSES.txt
           python3 contrib/release/collect-third-party.py --sources depends/sources --host x86_64-pc-linux-gnu --output src/regression-evidence/THIRD_PARTY_NOTICES.txt --index src/regression-evidence/third-party-index.json
-          src/digiwaged --version > src/regression-evidence/daemon-version.txt
-          src/digiwage-cli --version > src/regression-evidence/cli-version.txt
-          QT_QPA_PLATFORM=offscreen src/qt/digiwage-qt --version > src/regression-evidence/qt-version.txt
-          ldd src/digiwaged > src/regression-evidence/daemon-linkage.txt
-          ldd src/qt/digiwage-qt > src/regression-evidence/qt-linkage.txt
+
+      - name: Verify Linux runtime closure and versions
+        if: ${{ !cancelled() && steps.compile_full.outcome == 'success' }}
+        run: bash contrib/release/check-linux-runtime.sh src/regression-evidence
+
+      - name: Preserve exact compiled Linux executables
+        if: ${{ !cancelled() && steps.compile_full.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          mkdir -p retained-linux-build
+          git rev-parse HEAD > retained-linux-build/source-commit.txt
+          tar -czf retained-linux-build/executables.tar.gz src/digiwaged src/digiwage-cli src/qt/digiwage-qt
+          (cd retained-linux-build && sha256sum executables.tar.gz source-commit.txt > SHA256SUMS.txt)
+
+      - name: Upload retained Linux executables for bounded runtime diagnosis
+        if: ${{ !cancelled() && steps.compile_full.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: hardened-linux-executables
+          path: retained-linux-build/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Preserve candidate relinking inputs
+        if: ${{ !cancelled() && steps.compile_full.outcome == 'success' }}
+        shell: bash
+        run: python3 contrib/release/capture-relink-materials.py --host "x86_64-pc-linux-gnu" --output relink-materials
+
+      - name: Upload candidate relinking inputs
+        if: ${{ !cancelled() && steps.compile_full.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: relink-materials-x86_64-pc-linux-gnu
+          path: relink-materials/
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Preserve consolidated regression evidence
         if: ${{ always() }}

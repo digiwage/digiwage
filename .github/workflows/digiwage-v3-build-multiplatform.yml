@@ -215,8 +215,9 @@ jobs:
                       --with-gui=qt5
 
       - name: Compile Binaries
+        id: compile_dist
         run: |
-          make -j"$(nproc)"
+          make V=1 -j"$(nproc)"
 
       - name: WRC20 real regtest RPC acceptance
         if: matrix.target.host == 'x86_64-pc-linux-gnu'
@@ -231,6 +232,45 @@ jobs:
           for suite in digiwage_segwit_activation digiwage_evm_constantinople_activation digiwage_evm_london_activation digiwage_evm_shanghai_activation; do
             python3 "test/functional/$suite.py" --legacy-wallet --configfile="$PWD/test/config.ini"
           done
+
+      - name: Record Linux ELF dynamic requirements
+        if: matrix.target.host == 'x86_64-pc-linux-gnu' || matrix.target.host == 'aarch64-linux-gnu'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p linux-runtime-evidence
+          git rev-parse HEAD > linux-runtime-evidence/source-commit.txt
+          for bin in src/digiwaged src/digiwage-cli src/qt/digiwage-qt; do
+            test -x "$bin"
+            readelf -d "$bin" > "linux-runtime-evidence/$(basename "$bin")-dynamic.txt"
+          done
+
+      - name: Verify native Linux runtime closure and versions
+        if: matrix.target.host == 'x86_64-pc-linux-gnu'
+        run: bash contrib/release/check-linux-runtime.sh linux-runtime-evidence
+
+      - name: Preserve Linux runtime evidence
+        if: ${{ always() && (matrix.target.host == 'x86_64-pc-linux-gnu' || matrix.target.host == 'aarch64-linux-gnu') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-runtime-evidence-${{ matrix.target.host }}
+          path: linux-runtime-evidence/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Preserve candidate relinking inputs
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
+        shell: bash
+        run: python3 contrib/release/capture-relink-materials.py --host "${{ matrix.target.host }}" --output relink-materials
+
+      - name: Upload candidate relinking inputs
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: relink-materials-${{ matrix.target.host }}
+          path: relink-materials/
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Package Release Binaries
         shell: bash
@@ -544,8 +584,23 @@ jobs:
                       --with-gui=qt5
 
       - name: Compile Binaries
+        id: compile_dist
         run: |
-          make -j"$(sysctl -n hw.ncpu)"
+          make V=1 -j"$(sysctl -n hw.ncpu)"
+
+      - name: Preserve candidate relinking inputs
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
+        shell: bash
+        run: python3 contrib/release/capture-relink-materials.py --host "${{ matrix.target.host }}" --output relink-materials
+
+      - name: Upload candidate relinking inputs
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: relink-materials-${{ matrix.target.host }}
+          path: relink-materials/
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Package Release Binaries (tar.gz)
         shell: bash
@@ -806,7 +861,7 @@ jobs:
           cat > release-notes.md <<'NOTES'
           Draft only. Not approved for public distribution.
 
-          The existing CI runs selected known-passing suites, not the full Core test suite.
+          The release CI requires every discovered Core unit suite and the mandatory suite inventory.
           The package inventory and SHA-256 checksums have been generated.
           Runtime acceptance, consensus regression review and final publication approval remain required.
           Developer ID and Authenticode signatures are not required for v3.0.0; platform security warnings may occur.

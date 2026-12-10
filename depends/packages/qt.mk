@@ -23,6 +23,22 @@ $(package)_patches += duplicate_lcqpafonts.patch
 $(package)_patches += fast_fixed_dtoa_no_optimize.patch
 $(package)_patches += guix_cross_lib_path.patch
 $(package)_patches += memory_resource.patch
+$(package)_patches += qtbase-debian-security-01-CVE-2026-9499.diff
+$(package)_patches += qtbase-debian-security-02-CVE-2026-19248.diff
+$(package)_patches += qtbase-debian-security-03-CVE-2026-78253.diff
+$(package)_patches += qtbase-debian-security-04-CVE-2026-101201.diff
+$(package)_patches += qtbase-debian-security-05-CVE-2026-105924.diff
+$(package)_patches += qtbase-debian-security-06-CVE-2026-105923.diff
+$(package)_patches += qtbase-debian-security-07-CVE-2026-105946.diff
+$(package)_patches += qtbase-debian-security-08-CVE-2026-107472.diff
+$(package)_patches += qtbase-debian-security-09-CVE-2026-107157.diff
+$(package)_patches += qtbase-debian-security-10-CVE-2026-107479.diff
+$(package)_patches += qtbase-debian-security-11-CVE-2026-15037.diff
+$(package)_patches += qtbase-debian-security-12-CVE-2026-82292.diff
+$(package)_patches += qtbase-debian-security-13-CVE-2026-16762.diff
+$(package)_patches += qtbase-debian-security-14-CVE-2026-105925.diff
+$(package)_patches += qtbase-debian-security-15-CVE-2026-103645.diff
+$(package)_patches += qtbase-debian-security-16-CVE-2026-116337.diff
 $(package)_patches += qtsvg-reject_oversize_svgs.diff
 $(package)_patches += qtsvg-CVE-2026-8168.diff
 $(package)_qttranslations_file_name=qttranslations-$($(package)_suffix)
@@ -258,6 +274,22 @@ define $(package)_preprocess_cmds
   patch -p1 -i $($(package)_patch_dir)/duplicate_lcqpafonts.patch && \
   patch -p1 -i $($(package)_patch_dir)/fast_fixed_dtoa_no_optimize.patch && \
   patch -p1 -i $($(package)_patch_dir)/guix_cross_lib_path.patch && \
+  patch -d qtbase -p1 -f -F 0 -i $($(package)_patch_dir)/qtbase-debian-security-01-CVE-2026-9499.diff && \
+  patch -d qtbase -p1 -f -F 0 -i $($(package)_patch_dir)/qtbase-debian-security-02-CVE-2026-19248.diff && \
+  patch -d qtbase -p1 -f -F 0 -i $($(package)_patch_dir)/qtbase-debian-security-03-CVE-2026-78253.diff && \
+  patch -d qtbase -p1 -f -F 0 -i $($(package)_patch_dir)/qtbase-debian-security-04-CVE-2026-101201.diff && \
+  patch -d qtbase -p1 -f -F 0 -i $($(package)_patch_dir)/qtbase-debian-security-05-CVE-2026-105924.diff && \
+  patch -d qtbase -p1 -f -F 0 -i $($(package)_patch_dir)/qtbase-debian-security-06-CVE-2026-105923.diff && \
+  patch -d qtbase -p1 -f -F 0 -i $($(package)_patch_dir)/qtbase-debian-security-07-CVE-2026-105946.diff && \
+  patch -d qtbase -p1 -f -F 0 -i $($(package)_patch_dir)/qtbase-debian-security-08-CVE-2026-107472.diff && \
+  patch -d qtbase -p1 -f -F 0 -i $($(package)_patch_dir)/qtbase-debian-security-09-CVE-2026-107157.diff && \
+  patch -d qtbase -p1 -f -F 0 -i $($(package)_patch_dir)/qtbase-debian-security-10-CVE-2026-107479.diff && \
+  patch -d qtbase -p1 -f -F 0 -i $($(package)_patch_dir)/qtbase-debian-security-11-CVE-2026-15037.diff && \
+  patch -d qtbase -p1 -f -F 0 -i $($(package)_patch_dir)/qtbase-debian-security-12-CVE-2026-82292.diff && \
+  patch -d qtbase -p1 -f -F 0 -i $($(package)_patch_dir)/qtbase-debian-security-13-CVE-2026-16762.diff && \
+  patch -d qtbase -p1 -f -F 0 -i $($(package)_patch_dir)/qtbase-debian-security-14-CVE-2026-105925.diff && \
+  patch -d qtbase -p1 -f -F 0 -i $($(package)_patch_dir)/qtbase-debian-security-15-CVE-2026-103645.diff && \
+  patch -d qtbase -p1 -f -F 0 -i $($(package)_patch_dir)/qtbase-debian-security-16-CVE-2026-116337.diff && \
   patch -d qtsvg -p1 -f -F 0 -i $($(package)_patch_dir)/qtsvg-reject_oversize_svgs.diff && \
   patch -d qtsvg -p1 -f -F 0 -i $($(package)_patch_dir)/qtsvg-CVE-2026-8168.diff && \
   mkdir -p qtbase/mkspecs/macx-clang-linux &&\
