@@ -37,10 +37,26 @@ int main(int argc,char **argv) {
  qInfo()<<"TLS_BACKEND"<<QSslSocket::sslLibraryVersionString(); return app.exec();
 }
 """)
- (p/'probe.pro').write_text('QT += core network\nQT -= gui\nCONFIG += console c++17\nCONFIG -= app_bundle\nDEFINES += HAVE_CONFIG_H\nINCLUDEPATH += '+str(p)+' '+str(root/'src')+'\nSOURCES += probe.cpp qt/digiwageversionchecker.cpp\nHEADERS += qt/digiwageversionchecker.h\nTARGET = probe\n')
- prefix=root/'depends/x86_64-pc-linux-gnu';qmake=next((x for x in [prefix/'native/bin/qmake',prefix/'bin/qmake'] if x.is_file()),None)
- assert qmake is not None,'Pinned Qt qmake missing'
- call([str(qmake),'probe.pro'],p,'https-qmake.log');call(['make','-j2'],p,'https-compile.log')
+ # Use the actual generated Makefile, retained MOC object, and exact static libraries.
+ # No qmake, new Qt build, or system Qt installation is needed.
+ import shlex
+ mf={}
+ for line in (root/'src/Makefile').read_text().splitlines():
+  match=__import__('re').fullmatch(r'([A-Za-z_][A-Za-z0-9_]*) = (.*)',line)
+  if match: mf[match[1]]=match[2]
+ oldroot=mf['abs_top_builddir']
+ def flags(name):
+  value=mf[name].replace(oldroot,str(root))
+  if '$' in value or '`' in value: raise RuntimeError('Unexpanded Makefile flags: '+name)
+  return shlex.split(value)
+ moc=root/'src/qt/libbitcoinqt_a-moc_digiwageversionchecker.o'
+ if not moc.is_file(): raise RuntimeError('Original compiled MOC object not retained')
+ prefix=root/'depends/x86_64-pc-linux-gnu/lib'
+ for name in ['libQt5Network.a','libQt5Core.a','libssl.a','libcrypto.a','libqtpcre2.a']:
+  if not (prefix/name).is_file(): raise RuntimeError('Missing original static library: '+name)
+ args=flags('CXX')+flags('CXXFLAGS')+flags('CPPFLAGS')+flags('QT_NETWORK_CFLAGS')+['-DHAVE_CONFIG_H','-fPIC','-I'+str(p),'-I'+str(root/'src'),str(p/'probe.cpp'),str(p/'qt/digiwageversionchecker.cpp'),str(moc)]+flags('LDFLAGS')+flags('QT_NETWORK_LIBS')+['-o',str(p/'probe')]
+ (out/'https-link-command.json').write_text(json.dumps(args,indent=2)+'\n')
+ call(args,p,'https-compile.log')
  def openssl(args):subprocess.run(['openssl',*args],cwd=p,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=30)
  for name in ['trusted','untrusted']:
   openssl(['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN='+name+' test CA','-keyout',name+'.key','-out',name+'.pem','-addext','basicConstraints=critical,CA:TRUE'])
@@ -61,7 +77,7 @@ int main(int argc,char **argv) {
   srv=http.server.ThreadingHTTPServer(('127.0.0.1',port),Handler);ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);ctx.minimum_version=ssl.TLSVersion.TLSv1_2;ctx.load_cert_chain(str(p/(cert+'.pem')),str(p/(cert+'.key')));srv.socket=ctx.wrap_socket(srv.socket,server_side=True)
   th=threading.Thread(target=srv.serve_forever,daemon=True);th.start()
   try:
-   env={**os.environ,'HOME':str(p),'NO_PROXY':'localhost,127.0.0.1','no_proxy':'localhost,127.0.0.1'}
+   env={k:v for k,v in os.environ.items() if 'proxy' not in k.lower()};env.update(HOME=str(p),NO_PROXY='localhost,127.0.0.1',no_proxy='localhost,127.0.0.1')
    result=subprocess.run([str(p/'probe'),str(p/'trusted.pem'),'yes' if expected else 'no'],cwd=p,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=20)
    (out/('https-'+name+'.log')).write_bytes(result.stdout)
   finally:srv.shutdown();srv.server_close();th.join()

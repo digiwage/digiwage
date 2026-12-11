@@ -11,11 +11,11 @@ for base in [root/'src',prefix]:
     for f in base.rglob('*'):
         if '.git' in f.parts: continue
         selected = f.suffix in ('.o','.obj','.lo','.a','.lib','.la','.prl','.pc','.h','.hpp','.rsp','.d','.pro','.pri','.prf','.cmake','.dll','.dylib','.so') or '.so.' in f.name or f.name in ('Makefile','config.site','qmake.conf','libtool')
-        if not selected: continue
+        if not selected and (prefix/'include') not in f.parents: continue
         if f.is_symlink() and (not f.is_file() or not f.resolve().is_relative_to(root)):
             external_aliases.append({'path':str(f.relative_to(root)),'target':os.readlink(f)}); continue
         if f.is_file(): files.append(f)
-for n in ('Makefile','config.status','libtool'):
+for n in ('Makefile','config.status','libtool','test/config.ini'):
     f=root/n
     if f.is_file() and not f.is_symlink(): files.append(f)
 files=sorted(set(files)); objects=[f for f in files if f.suffix in ('.o','.obj','.lo') and root/'src' in f.parents]
