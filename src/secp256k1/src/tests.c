@@ -19,6 +19,7 @@
 #include "testrand_impl.h"
 
 #ifdef ENABLE_OPENSSL_TESTS
+#include "openssl/asn1.h"
 #include "openssl/bn.h"
 #include "openssl/ec.h"
 #include "openssl/ecdsa.h"
@@ -4185,6 +4186,36 @@ void run_ecdsa_end_to_end(void) {
     }
 }
 
+#ifdef ENABLE_OPENSSL_TESTS
+/* Recent OpenSSL ECDSA decoders reject negative INTEGERs even when the
+ * ASN.1 sequence itself is canonical DER. Check the syntax independently
+ * using OpenSSL's generic ASN.1 decoder and a byte-exact round trip. This
+ * exception is only for a negative scalar, never a valid ECDSA signature. */
+static int openssl_canonical_negative_der(const unsigned char *sig, size_t siglen) {
+    const unsigned char *input = sig;
+    STACK_OF(ASN1_TYPE) *seq = d2i_ASN1_SEQUENCE_ANY(NULL, &input, siglen);
+    unsigned char encoded[2048], *out = encoded;
+    int result = 0, negative = 0, i, len;
+    if (seq == NULL) return 0;
+    if (input != sig + siglen || sk_ASN1_TYPE_num(seq) != 2) goto done;
+    for (i = 0; i < 2; i++) {
+        ASN1_TYPE *item = sk_ASN1_TYPE_value(seq, i);
+        BIGNUM *value;
+        if (ASN1_TYPE_get(item) != V_ASN1_INTEGER) goto done;
+        value = ASN1_INTEGER_to_BN(item->value.integer, NULL);
+        if (value == NULL) goto done;
+        negative |= BN_is_negative(value);
+        BN_free(value);
+    }
+    len = i2d_ASN1_SEQUENCE_ANY(seq, NULL);
+    if (!negative || len <= 0 || (size_t)len != siglen || (size_t)len > sizeof(encoded)) goto done;
+    result = i2d_ASN1_SEQUENCE_ANY(seq, &out) == len && memcmp(encoded, sig, siglen) == 0;
+done:
+    sk_ASN1_TYPE_pop_free(seq, ASN1_TYPE_free);
+    return result;
+}
+#endif
+
 int test_ecdsa_der_parse(const unsigned char *sig, size_t siglen, int certainly_der, int certainly_not_der) {
     static const unsigned char zeroes[32] = {0};
 #ifdef ENABLE_OPENSSL_TESTS
@@ -4287,7 +4318,8 @@ int test_ecdsa_der_parse(const unsigned char *sig, size_t siglen, int certainly_
     }
     ECDSA_SIG_free(sig_openssl);
 
-    ret |= (parsed_der && !parsed_openssl) << 4;
+    ret |= (parsed_der && !parsed_openssl &&
+            (valid_der || !openssl_canonical_negative_der(sig, siglen))) << 4;
     ret |= (valid_der && !valid_openssl) << 5;
     ret |= (roundtrips_openssl && !parsed_der) << 6;
     ret |= (roundtrips_der != roundtrips_openssl) << 7;
@@ -4486,6 +4518,24 @@ static void random_ber_signature(unsigned char *sig, size_t *len, int* certainly
 
 void run_ecdsa_der_parse(void) {
     int i,j;
+    /* Canonical signed ASN.1 INTEGERs are syntactically DER, but a negative
+     * ECDSA component must never be treated as a valid signature scalar. */
+    static const unsigned char negative[] = {0x30, 0x06, 0x02, 0x01, 0xff, 0x02, 0x01, 0x01};
+    static const unsigned char positive[] = {0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01};
+    static const unsigned char malformed[] = {0x30, 0x07, 0x02, 0x02, 0xff, 0xff, 0x02, 0x01, 0x01};
+    unsigned char compact[64], zero[32] = {0};
+    secp256k1_ecdsa_signature signature;
+    CHECK(test_ecdsa_der_parse(negative, sizeof(negative), 1, 0) == 0);
+    CHECK(test_ecdsa_der_parse(positive, sizeof(positive), 1, 0) == 0);
+    CHECK(test_ecdsa_der_parse(malformed, sizeof(malformed), 0, 1) == 0);
+    CHECK(secp256k1_ecdsa_signature_parse_der(ctx, &signature, negative, sizeof(negative)));
+    CHECK(secp256k1_ecdsa_signature_serialize_compact(ctx, compact, &signature));
+    CHECK(memcmp(compact, zero, 32) == 0);
+#ifdef ENABLE_OPENSSL_TESTS
+    CHECK(openssl_canonical_negative_der(negative, sizeof(negative)));
+    CHECK(!openssl_canonical_negative_der(positive, sizeof(positive)));
+    CHECK(!openssl_canonical_negative_der(malformed, sizeof(malformed)));
+#endif
     for (i = 0; i < 200 * count; i++) {
         unsigned char buffer[2048];
         size_t buflen = 0;

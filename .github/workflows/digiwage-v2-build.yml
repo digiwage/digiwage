@@ -316,7 +316,10 @@ jobs:
         if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         env:
           QT_QPA_PLATFORM: cocoa
-        run: make -k -j2 check 2>&1 | tee test/ci-macos/check.log
+        run: |
+          export QT_PLUGIN_PATH="$PWD/depends/v2-macos-qt/$HOST/plugins"
+          otool -l src/qt/test/test_digiwage-qt | grep -F "path $PWD/depends/v2-macos-qt/$HOST/lib (offset"
+          make -k -j2 check 2>&1 | tee test/ci-macos/check.log
 
       - name: Run every mandatory functional invocation
         if: ${{ !cancelled() && steps.compile.outcome == 'success' }}

@@ -48,7 +48,21 @@ def check_binary(binary, app, architecture, sign):
         line.strip().split(" (compatibility version", 1)[0]
         for line in output("otool", "-L", str(binary)).splitlines()[1:]
     ]
-    # A dylib's first entry is its own install name. It must also be relocatable.
+    # otool -L includes LC_ID_DYLIB as its first entry for dylibs. That
+    # identifier is not a load dependency; distinguish it using LC_ID_DYLIB,
+    # never by ignoring arbitrary bare names in the dependency list.
+    ids = re.findall(r"\bcmd LC_ID_DYLIB\s+cmdsize \d+\s+name (.+?) \(offset", commands)
+    if ids:
+        if len(ids) != 1 or not dependencies or dependencies[0] != ids[0]:
+            raise ValueError(f"Inconsistent dylib install identifier: {binary}")
+        install_id = dependencies.pop(0)
+        # Qt plugins are loaded by filename. A bare identifier matching the
+        # bundled plugin itself is not an external library dependency.
+        if not (app and inside(binary, app / "Contents/PlugIns") and install_id == binary.name):
+            if not app or not install_id.startswith(("@rpath/", "@loader_path/", "@executable_path/")):
+                raise ValueError(f"Unexpected dylib install identifier: {binary}: {install_id}")
+            # Preserve the existing relocatability check for other IDs.
+            dependencies.insert(0, install_id)
     executable_dir = app / "Contents/MacOS" if app else binary.parent
     folders = {"@executable_path": executable_dir, "@loader_path": binary.parent}
 

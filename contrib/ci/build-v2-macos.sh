@@ -129,6 +129,11 @@ build_qt() {
 
 configure_core() {
   bash autogen.sh
+  # The unbundled Qt test executable needs its own build-time framework
+  # search path. Do not add this absolute path to the distributed wallet.
+  local qt_test_libs
+  qt_test_libs=$(PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig:$qt_prefix/lib/pkgconfig" pkg-config --libs Qt5Test)
+  QT_TEST_LIBS="$qt_test_libs -Wl,-rpath,$qt_prefix/lib" \
   PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig:$qt_prefix/lib/pkgconfig" \
     CONFIG_SITE="$prefix/share/config.site" PYTHON="$(command -v python3)" \
     CPPFLAGS="-isysroot $SDKROOT ${CPPFLAGS:-}" LDFLAGS="-isysroot $SDKROOT ${LDFLAGS:-}" \
