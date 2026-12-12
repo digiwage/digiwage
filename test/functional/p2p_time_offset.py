@@ -9,7 +9,8 @@ from test_framework.test_framework import DigiwageTestFramework
 from test_framework.util import (
     assert_equal,
     connect_nodes_bi,
-    set_node_times
+    set_node_times,
+    wait_until
 )
 
 class TimeOffsetTest(DigiwageTestFramework):
@@ -37,78 +38,50 @@ class TimeOffsetTest(DigiwageTestFramework):
         assert_equal([x['timeoffset'] for x in ni], [0] * self.num_nodes)
         self.log.info("Nodes have nTimeOffset 0")
 
-        # Set node times.
-        # nodes [1, 5]: set times to +10, +15, ..., +30 secs
-        for i in range(1, 6):
-            self.nodes[i].setmocktime(self.mocktime + 5 * (i + 1))
-        # nodes [6, 7]: set time to -5, -10 secs
-        for i in range(6, 8):
-            self.nodes[i].setmocktime(self.mocktime - 5 * (i - 5))
+        # Regtest uses a 5-second slot. Peers at an absolute offset of
+        # 10 seconds or more are rejected; the median is capped at 5.
+        offsets = {1: 4, 2: 6, 3: 8, 4: 9, 5: 10, 6: -2, 7: -4}
+        for i, offset in offsets.items():
+            self.nodes[i].setmocktime(self.mocktime + offset)
 
-        # connect nodes 1 and 2
-        self.log.info("Connecting with node-1 (+10 s) and node-2 (+15 s)...")
+        self.connected_nodes = []
+
+        def connect_and_check(i, expected_count, expected_offset):
+            self.log.info("Connecting to node %d (offset %+d)", i, offsets[i])
+            connect_nodes_bi(self.nodes, 0, i)
+            self.connected_nodes.append(self.nodes[i])
+            wait_until(lambda: self.nodes[0].getnetworkinfo()['connections'] == expected_count
+                       and all(node.getnetworkinfo()['connections'] == 2
+                               for node in self.connected_nodes), timeout=15)
+            ni = self.nodes[0].getnetworkinfo()
+            assert_equal(ni['connections'], expected_count)
+            assert_equal(ni['timeoffset'], expected_offset)
+            self.check_connected_nodes()
+
+        # Four samples plus the initial zero give a median of +4.
+        # Establish both initial peers before checking the median.
         connect_nodes_bi(self.nodes, 0, 1)
-        connect_nodes_bi(self.nodes, 0, 2)
-        self.log.info("--> samples = [+0, +10, (+10), +15, +15]")
-        ni = self.nodes[0].getnetworkinfo()
-        assert_equal(ni['connections'], 4)
-        assert_equal(ni['timeoffset'], 10)
-        self.connected_nodes = [self.nodes[1], self.nodes[2]]
-        self.check_connected_nodes()
-        self.log.info("Node-0 nTimeOffset: +%d seconds" % ni['timeoffset'])
+        self.connected_nodes.append(self.nodes[1])
+        connect_and_check(2, 4, 4)
+        connect_and_check(3, 6, 5)  # median +6, capped at +5
+        connect_and_check(6, 8, 4)
+        connect_and_check(4, 10, 5)  # median +6, capped at +5
 
-        # connect node 3
-        self.log.info("Connecting with node-3 (+20 s). This will print the warning...")
-        connect_nodes_bi(self.nodes, 0, 3)
-        self.log.info("--> samples = [+0, +10, +10, (+15), +15, +20, +20]")
-        ni = self.nodes[0].getnetworkinfo()
-        assert_equal(ni['connections'], 6)
-        assert_equal(ni['timeoffset'], 15)
-        self.connected_nodes.append(self.nodes[3])
-        self.check_connected_nodes()
-        self.log.info("Node-0 nTimeOffset: +%d seconds" % ni['timeoffset'])
-
-        # connect node 6
-        self.log.info("Connecting with node-6 (-5 s)...")
-        connect_nodes_bi(self.nodes, 0, 6)
-        self.log.info("--> samples = [-5, -5, +0, +10, (+10), +15, +15, +20, +20]")
-        ni = self.nodes[0].getnetworkinfo()
-        assert_equal(ni['connections'], 8)
-        assert_equal(ni['timeoffset'], 10)
-        self.connected_nodes.append(self.nodes[6])
-        self.check_connected_nodes()
-        self.log.info("Node-0 nTimeOffset: +%d seconds" % ni['timeoffset'])
-
-        # connect node 4
-        self.log.info("Connecting with node-4 (+25 s). This will print the warning...")
-        connect_nodes_bi(self.nodes, 0, 4)
-        self.log.info("--> samples = [-5, -5, +0, +10, +10, (+15), +15, +20, +20, +25, +25]")
-        ni = self.nodes[0].getnetworkinfo()
-        assert_equal(ni['connections'], 10)
-        assert_equal(ni['timeoffset'], 15)
-        self.connected_nodes.append(self.nodes[4])
-        self.check_connected_nodes()
-        self.log.info("Node-0 nTimeOffset: +%d seconds" % ni['timeoffset'])
-
-        # try to connect node 5 and check that it can't
-        self.log.info("Trying to connect with node-5 (+30 s)...")
+        # At the strict rejection boundary, wait for explicit evidence of
+        # rejection (not just a temporarily unchanged connection count).
+        from pathlib import Path
+        log = Path(self.nodes[0].datadir) / 'regtest' / 'debug.log'
+        start = log.stat().st_size
         connect_nodes_bi(self.nodes, 0, 5)
-        ni = self.nodes[0].getnetworkinfo()
-        assert_equal(ni['connections'], 10)
-        assert_equal(ni['timeoffset'], 15)
-        self.log.info("Not connected.")
-        self.log.info("Node-0 nTimeOffset: +%d seconds" % ni['timeoffset'])
-
-        # connect node 7
-        self.log.info("Connecting with node-7 (-10 s)...")
-        connect_nodes_bi(self.nodes, 0, 7)
-        self.log.info("--> samples = [-10, -10, -5, -5, +0, +10, (+10), +15, +15, +20, +20, +25, +25]")
-        ni = self.nodes[0].getnetworkinfo()
-        assert_equal(ni['connections'], 12)
-        assert_equal(ni['timeoffset'], 10)
-        self.connected_nodes.append(self.nodes[6])
-        self.check_connected_nodes()
-        self.log.info("Node-0 nTimeOffset: +%d seconds" % ni['timeoffset'])
+        def rejected():
+            with log.open('rb') as f:
+                f.seek(start)
+                return b'timeOffset (10 seconds) too large. Disconnecting node' in f.read()
+        wait_until(rejected, timeout=15)
+        wait_until(lambda: self.nodes[0].getnetworkinfo()['connections'] == 10
+                   and self.nodes[5].getnetworkinfo()['connections'] == 0, timeout=15)
+        assert_equal(self.nodes[0].getnetworkinfo()['timeoffset'], 5)
+        connect_and_check(7, 12, 4)
 
 
 

@@ -138,10 +138,10 @@
     "args":
     ["-create",
      "in=4d49a71ec9da436f71ec4ee231d04f292a29cd316f598bb7068feccabdc59485:0",
-     "set=privatekeys:[\"891ns7GR4owBiozmFa8jDSaJWNZ2q4XoSYdUS2kSNuKJ9BaxLkC\"]",
-     "set=prevtxs:[{\"txid\":\"4d49a71ec9da436f71ec4ee231d04f292a29cd316f598bb7068feccabdc59485\",\"vout\":0,\"scriptPubKey\":\"4d49a71ec9da436f71ec4ee231d04f292a29cd316f598bb7068feccabdc59485\"}]",
-     "sign=ALL",
-     "outaddr=0.001:D72dLgywmL73JyTwQBfuU29CADz9yCJ99v"],
+     "set=privatekeys:[\"41vEAb4VFUkL8uX1kGnptzq3sLohsSt6evvERc9B7JVbShZvqwA\"]",
+     "set=prevtxs:[{\"txid\":\"4d49a71ec9da436f71ec4ee231d04f292a29cd316f598bb7068feccabdc59485\",\"vout\":0,\"scriptPubKey\":\"76a914ce1c388c454d63b21ebb202010bda79a3b165b4b88ac\"}]",
+     "outaddr=0.001:D72dLgywmL73JyTwQBfuU29CADz9yCJ99v",
+     "sign=ALL"],
     "output_cmp": "txcreatesign.hex",
     "description": "Creates a new transaction with a single input and a single output, and then signs the transaction"
   }

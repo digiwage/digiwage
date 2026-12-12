@@ -78,7 +78,14 @@ jobs:
 
       - name: Compile Core and tests
         id: compile
-        run: make -j2
+        run: |
+          if [[ "$TARGET" == linux-x86_64 ]]; then
+            # Preserve line information in the build-tree executable for diagnostics.
+            # The package step still strips the distributed binaries.
+            make -j2 DEBUG_CXXFLAGS=-g1
+          else
+            make -j2
+          fi
 
       - name: Package and inspect binaries
         id: package
@@ -141,11 +148,39 @@ jobs:
         run: xvfb-run -a make -k -j2 check
 
       - name: Run Linux functional tests
+        id: functional
         if: ${{ !cancelled() && steps.compile.outcome == 'success' && matrix.target != 'windows-x86_64' }}
         run: |
           mkdir -p test/ci-functional
           /usr/bin/python3 test/functional/test_runner.py --jobs=4 --combinedlogslen=100 \
             --tmpdirprefix="$PWD/test/ci-functional"
+
+      - name: Diagnose retained fake-stake test failure
+        if: ${{ !cancelled() && steps.functional.outcome == 'failure' && matrix.target == 'linux-x86_64' }}
+        timeout-minutes: 10
+        run: |
+          mkdir -p test/ci-diagnostics
+          # Diagnose only with the isolated regtest cache from this job.
+          if [[ ! -d test/cache/pow/node0/regtest || -e test/cache/pow/node0/.incomplete ]]; then
+            echo 'Diagnostic skipped: no complete regtest cache' > test/ci-diagnostics/status.log
+            exit 0
+          fi
+          if ! command -v gdb >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends gdb
+          fi
+          export V2_GDB_DAEMON="$PWD/src/digiwaged"
+          export V2_GDB_LOG_DIR="$PWD/test/ci-diagnostics"
+          export BITCOIND="$PWD/contrib/ci/v2-gdb-node.sh"
+          export BITCOINCLI="$PWD/src/digiwage-cli"
+          readelf -SW "$V2_GDB_DAEMON" > "$V2_GDB_LOG_DIR/elf-sections.log"
+          diagnostic_exit=0
+          timeout --kill-after=15s 300s /usr/bin/python3 test/functional/mining_pos_fakestake.py \
+            --srcdir="$PWD/src" --cachedir="$PWD/test/cache" --portseed=4242 \
+            --tmpdir="$RUNNER_TEMP/v2-fakestake-diagnostic" \
+            > "$V2_GDB_LOG_DIR/test.log" 2>&1 || diagnostic_exit=$?
+          printf 'DIAGNOSTIC_EXIT=%s\n' "$diagnostic_exit" > "$V2_GDB_LOG_DIR/status.log"
+          # The original mandatory functional step remains failed regardless of this result.
 
       - name: Upload verified Linux wallet
         if: matrix.target != 'windows-x86_64'
@@ -165,6 +200,7 @@ jobs:
             **/config.log
             src/**/*.log
             test/ci-functional/**/test_framework.log
+            test/ci-diagnostics/*.log
           if-no-files-found: ignore
           retention-days: 7
 

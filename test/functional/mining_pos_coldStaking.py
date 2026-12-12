@@ -9,11 +9,11 @@ from time import sleep
 
 from test_framework.messages import CTransaction, CTxIn, CTxOut, COIN, COutPoint
 from test_framework.mininode import network_thread_start
-from test_framework.digiwage_node import DigiwageTestNode
+from test_framework.pivx_node import DigiwageTestNode
 from test_framework.script import CScript, OP_CHECKSIG
 from test_framework.test_framework import DigiwageTestFramework
 from test_framework.util import connect_nodes_bi, p2p_port, bytes_to_hex_str, set_node_times, \
-    assert_equal, assert_greater_than, sync_blocks, sync_mempools, assert_raises_rpc_error
+    assert_equal, assert_greater_than, sync_blocks, sync_mempools, assert_raises_rpc_error, REGTEST_POW_REWARD
 
 # filter utxos based on first 5 bytes of scriptPubKey
 def getDelegatedUtxos(utxos):
@@ -25,7 +25,7 @@ class DIGIWAGE_ColdStakingTest(DigiwageTestFramework):
     def set_test_params(self):
         self.num_nodes = 3
         self.extra_args = [[]] * self.num_nodes
-        self.extra_args[0].append('-sporkkey=932HEevBSujW2ud7RfB1YF91AFygbBRQj3de3LyaCRqNzKKgWXi')
+        self.extra_args[0].append('-sporkkey=9JaEeWWSGK9K7UGkgJ91AowCVAuRnpAR2ACVzYUk9ftUwJuf5zW')
 
     def setup_chain(self):
         # Start with PoW cache: 200 blocks
@@ -83,7 +83,7 @@ class DIGIWAGE_ColdStakingTest(DigiwageTestFramework):
         self.description = "Performs tests on the Cold Staking P2CS implementation"
         self.init_test()
         NUM_OF_INPUTS = 20
-        INPUT_VALUE = 249
+        INPUT_VALUE = REGTEST_POW_REWARD - 1
 
         # nodes[0] - coin-owner
         # nodes[1] - cold-staker
@@ -101,8 +101,8 @@ class DIGIWAGE_ColdStakingTest(DigiwageTestFramework):
         #  - node[2] stakes a block - node[1] locks the change
         print("*** 2 ***")
         self.log.info("Emptying node1 balance")
-        assert_equal(self.nodes[1].getbalance(), 50 * 250)
-        txid = self.nodes[1].sendtoaddress(self.nodes[2].getnewaddress(), (50 * 250 - 0.01))
+        assert_equal(self.nodes[1].getbalance(), 50 * REGTEST_POW_REWARD)
+        txid = self.nodes[1].sendtoaddress(self.nodes[2].getnewaddress(), (50 * REGTEST_POW_REWARD - 0.01))
         assert (txid is not None)
         sync_mempools(self.nodes)
         self.mocktime = self.generate_pos(2, self.mocktime)
@@ -144,11 +144,11 @@ class DIGIWAGE_ColdStakingTest(DigiwageTestFramework):
         print("*** 5 ***")
         self.log.info("First check warning when using external addresses...")
         assert_raises_rpc_error(-5, "Only the owner of the key to owneraddress will be allowed to spend these coins",
-                                self.nodes[0].delegatestake, staker_address, INPUT_VALUE, "yCgCXC8N5VThhfiaVuKaNLkNnrWduzVnoT")
+                                self.nodes[0].delegatestake, staker_address, INPUT_VALUE, "tK7opeGik7JYAJ5vwFmGK3WbYTihqjCX3s")
         self.log.info("Good. Warning triggered.")
 
         self.log.info("Now force the use of external address creating (but not sending) the delegation...")
-        res = self.nodes[0].rawdelegatestake(staker_address, INPUT_VALUE, "yCgCXC8N5VThhfiaVuKaNLkNnrWduzVnoT", True)
+        res = self.nodes[0].rawdelegatestake(staker_address, INPUT_VALUE, "tK7opeGik7JYAJ5vwFmGK3WbYTihqjCX3s", True)
         assert(res is not None and res != "")
         self.log.info("Good. Warning NOT triggered.")
 
@@ -241,7 +241,7 @@ class DIGIWAGE_ColdStakingTest(DigiwageTestFramework):
 
         # check balances after staked block.
         self.expected_balance -= INPUT_VALUE
-        self.expected_immature_balance += (INPUT_VALUE + 250)
+        self.expected_immature_balance += (INPUT_VALUE + REGTEST_POW_REWARD)
         self.checkBalances()
         self.log.info("Balances check out after staked block")
 
@@ -270,7 +270,7 @@ class DIGIWAGE_ColdStakingTest(DigiwageTestFramework):
 
         # check balances after staked block.
         self.expected_balance -= INPUT_VALUE
-        self.expected_immature_balance += (INPUT_VALUE + 250)
+        self.expected_immature_balance += (INPUT_VALUE + REGTEST_POW_REWARD)
         self.checkBalances()
         self.log.info("Balances check out after staked block")
 

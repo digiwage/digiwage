@@ -3414,14 +3414,18 @@ int64_t CWallet::GetOldestKeyPoolTime()
 
     CWalletDB walletdb(strWalletFile);
 
-    // load oldest key from keypool, get time and return
-    int64_t oldestKey = GetOldestKeyInPool(setExternalKeyPool, walletdb);
-    if (!setInternalKeyPool.empty()) {
+    // An exhausted keypool is valid, including when an encrypted wallet is locked.
+    // Keep the existing maximum-of-pool-oldest-times rule for populated pools.
+    if (setExternalKeyPool.empty() && setInternalKeyPool.empty() && set_pre_split_keypool.empty())
+        return GetTime();
+
+    int64_t oldestKey = 0;
+    if (!setExternalKeyPool.empty())
+        oldestKey = GetOldestKeyInPool(setExternalKeyPool, walletdb);
+    if (!setInternalKeyPool.empty())
         oldestKey = std::max(GetOldestKeyInPool(setInternalKeyPool, walletdb), oldestKey);
-        if (!set_pre_split_keypool.empty()) {
-            oldestKey = std::max(GetOldestKeyInPool(set_pre_split_keypool, walletdb), oldestKey);
-        }
-    }
+    if (!set_pre_split_keypool.empty())
+        oldestKey = std::max(GetOldestKeyInPool(set_pre_split_keypool, walletdb), oldestKey);
     return oldestKey;
 }
 

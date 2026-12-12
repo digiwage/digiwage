@@ -20,7 +20,7 @@ class SignRawTransactionsTest(DigiwageTestFramework):
 
         1) The transaction has a complete set of signatures
         2) No script verification error occurred"""
-        privKeys = ['cUeKHd5orzT3mz8P9pxyREHfsWtVfgsfDjiZZBcjUBAaGk1BTj7N']
+        privKeys = ['dfHMruy1GDn9a8EXaS87nd3ZrzViM33UXGhc2pPVQ1CGXPYRmioo']
 
         inputs = [
             # Valid pay-to-pubkey script
@@ -28,7 +28,7 @@ class SignRawTransactionsTest(DigiwageTestFramework):
              'scriptPubKey': '76a91460baa0f494b38ce3c940dea67f3804dc52d1fb9488ac'}
         ]
 
-        outputs = {'xwMWGTnBNUmGxMm8vfAdbL45bWXyVTYctd': 0.1}
+        outputs = {'t7JGTACirKCm9A66ddAompne3TSezaB94G': 0.1}
 
         rawTx = self.nodes[0].createrawtransaction(inputs, outputs)
         rawTxSigned = self.nodes[0].signrawtransaction(rawTx, inputs, privKeys)
@@ -49,7 +49,7 @@ class SignRawTransactionsTest(DigiwageTestFramework):
         4) Two script verification errors occurred
         5) Script verification errors have certain properties ("txid", "vout", "scriptSig", "sequence", "error")
         6) The verification errors refer to the invalid (vin 1) and missing input (vin 2)"""
-        privKeys = ['cUeKHd5orzT3mz8P9pxyREHfsWtVfgsfDjiZZBcjUBAaGk1BTj7N']
+        privKeys = ['dfHMruy1GDn9a8EXaS87nd3ZrzViM33UXGhc2pPVQ1CGXPYRmioo']
 
         inputs = [
             # Valid pay-to-pubkey script
@@ -69,7 +69,7 @@ class SignRawTransactionsTest(DigiwageTestFramework):
              'scriptPubKey': 'badbadbadbad'}
         ]
 
-        outputs = {'xwMWGTnBNUmGxMm8vfAdbL45bWXyVTYctd': 0.1}
+        outputs = {'t7JGTACirKCm9A66ddAompne3TSezaB94G': 0.1}
 
         rawTx = self.nodes[0].createrawtransaction(inputs, outputs)
         rawTxSigned = self.nodes[0].signrawtransaction(rawTx, scripts, privKeys)

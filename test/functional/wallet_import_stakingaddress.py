@@ -23,7 +23,7 @@ class ImportStakingTest(DigiwageTestFramework):
     def set_test_params(self):
         self.num_nodes = 2
         self.extra_args = [[]] * self.num_nodes
-        self.extra_args[0].append('-sporkkey=932HEevBSujW2ud7RfB1YF91AFygbBRQj3de3LyaCRqNzKKgWXi')
+        self.extra_args[0].append('-sporkkey=9JaEeWWSGK9K7UGkgJ91AowCVAuRnpAR2ACVzYUk9ftUwJuf5zW')
 
     def log_title(self):
         title = "*** Starting %s ***" % self.__class__.__name__

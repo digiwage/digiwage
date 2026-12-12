@@ -10,7 +10,10 @@ from test_framework.util import *
 class KeyPoolTest(DigiwageTestFramework):
     def set_test_params(self):
         self.num_nodes = 1
-        self.extra_args = [['-keypool=1']]
+        self.setup_clean_chain = True
+        # Public BIP39 test vector, never a production wallet seed.
+        mnemonic = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
+        self.extra_args = [['-keypool=1', '-usehd=1', '-mnemonic=' + mnemonic]]
 
     def run_test(self):
         nodes = self.nodes

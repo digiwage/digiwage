@@ -93,6 +93,8 @@ BASE_SCRIPTS= [
 
     # vv Tests less than 60s vv
     'wallet_accounts.py',                       # ~ 55 sec
+    'wallet_keypool_empty.py',
+    'wallet_dump_exclusive.py',
     'mempool_resurrect.py',                     # ~ 51 sec
     'rpc_budget.py',                            # ~ 50 sec
     'mempool_spend_coinbase.py',                # ~ 50 sec
