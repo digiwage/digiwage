@@ -149,8 +149,20 @@ configure_core() {
   grep -Eq '^am__append_[0-9]+ = qt/test/test_digiwage-qt' src/Makefile
 }
 
+retain_candidate() {
+  local stage="$RUNNER_TEMP/v2-macos-candidate" sha
+  sha=$(git rev-parse HEAD)
+  [[ $sha == "${GITHUB_SHA:-$sha}" ]]
+  mkdir -p "$stage"
+  printf 'commit=%s\narchitecture=%s\nversion=%s\nstatus=unverified\n' \
+    "$sha" "$arch" "$version" > "$stage/CANDIDATE_BUILD.txt"
+  tar -czf "$stage/$asset-unverified.tar.gz" -C "$PWD" \
+    src/digiwaged src/digiwage-cli src/digiwage-tx src/qt/digiwage-qt share/qt/Info.plist \
+    -C "$stage" CANDIDATE_BUILD.txt
+}
+
 package_core() {
-  local parent="$RUNNER_TEMP/v2-macos-package" root app binary mountpoint archive sha
+  local parent="$RUNNER_TEMP/v2-macos-package" root app binary archive sha
   sha=$(git rev-parse HEAD)
   [[ $sha == "${GITHUB_SHA:-$sha}" ]]
   root="$parent/$asset"
@@ -162,12 +174,12 @@ package_core() {
   /usr/libexec/PlistBuddy -c "Set :LSArchitecturePriority:0 $arch" "$app/Contents/Info.plist"
   "$qt_prefix/bin/macdeployqt" "$app" -always-overwrite -no-strip -verbose=2
   mkdir -p "$app/Contents/Resources/translations"
-  cp "$qt_prefix/translations"/qt_*.qm "$app/Contents/Resources/translations/"
+  cp "$qt_prefix/translations"/*.qm "$app/Contents/Resources/translations/"
+  printf 'Translations = Resources/translations\n' >> "$app/Contents/Resources/qt.conf"
   for binary in digiwaged digiwage-cli digiwage-tx; do
     install -m 0755 "src/$binary" "$root/bin/$binary"
     codesign --force --sign - "$root/bin/$binary"
   done
-  python3 contrib/ci/verify-v2-macos.py "$root" "$arch" "$version" --sign > "$root/BINARY_FORMAT.txt"
   install -m 0644 COPYING README.md "$root/"
   install -m 0644 src/leveldb/LICENSE "$root/licenses/LevelDB.txt"
   install -m 0644 src/secp256k1/COPYING "$root/licenses/secp256k1.txt"
@@ -177,23 +189,25 @@ package_core() {
   printf 'commit=%s\narchitecture=%s\nversion=%s\nminimum_macos=%s\nsigning=ad-hoc\nnotarized=false\n' \
     "$sha" "$arch" "$version" "$MACOSX_DEPLOYMENT_TARGET" > "$root/MACOS_BUILD.txt"
 
+  python3 contrib/ci/verify-v2-macos.py "$root" "$arch" "$version" --commit "$sha" --sign | tee "$root/BINARY_FORMAT.txt"
+
   COPYFILE_DISABLE=1 tar -C "$parent" -czf "dist/$asset.tar.gz" "$asset"
   local extract
   extract=$(mktemp -d "$RUNNER_TEMP/v2-macos-tar.XXXXXXXX")
   tar -xzf "dist/$asset.tar.gz" -C "$extract"
-  cmp "$root/SOURCE_COMMIT.txt" "$extract/$asset/SOURCE_COMMIT.txt"
-  python3 contrib/ci/verify-v2-macos.py "$extract/$asset" "$arch" "$version"
+  python3 contrib/ci/verify-v2-macos.py "$extract/$asset" "$arch" "$version" --commit "$sha"
 
   archive="$PWD/dist/$asset.dmg"
   hdiutil create -fs HFS+ -format UDZO -volname "DigiWage $version $arch" -srcfolder "$root" "$archive"
   hdiutil verify "$archive"
-  mountpoint=$(mktemp -d "$RUNNER_TEMP/v2-macos-dmg.XXXXXXXX")
-  hdiutil attach -readonly -nobrowse -mountpoint "$mountpoint" "$archive"
-  trap 'hdiutil detach "$mountpoint"' EXIT
-  cmp "$root/SOURCE_COMMIT.txt" "$mountpoint/SOURCE_COMMIT.txt"
-  python3 contrib/ci/verify-v2-macos.py "$mountpoint" "$arch" "$version"
-  hdiutil detach "$mountpoint"
-  trap - EXIT
+  (
+    mountpoint=$(mktemp -d "$RUNNER_TEMP/v2-macos-dmg.XXXXXXXX")
+    hdiutil attach -readonly -nobrowse -mountpoint "$mountpoint" "$archive"
+    trap 'hdiutil detach "$mountpoint"' EXIT
+    python3 contrib/ci/verify-v2-macos.py "$mountpoint" "$arch" "$version" --commit "$sha"
+    hdiutil detach "$mountpoint"
+    trap - EXIT
+  )
   install -m 0644 "$root/MACOS_BUILD.txt" dist/
   (cd dist && shasum -a 256 "$asset.dmg" "$asset.tar.gz" MACOS_BUILD.txt > SHA256SUMS.txt && shasum -a 256 -c SHA256SUMS.txt)
 }
@@ -230,8 +244,9 @@ case "${1:-}" in
   toolchain) toolchain ;;
   depends) build_depends; build_qt ;;
   configure) configure_core ;;
+  candidate) retain_candidate ;;
   package) package_core ;;
   source) package_sources ;;
   functional) functional_tests ;;
-  *) echo 'Usage: build-v2-macos.sh toolchain|depends|configure|package|source|functional' >&2; exit 2 ;;
+  *) echo 'Usage: build-v2-macos.sh toolchain|depends|configure|candidate|package|source|functional' >&2; exit 2 ;;
 esac

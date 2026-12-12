@@ -304,6 +304,18 @@ jobs:
           bash contrib/ci/build-v2-macos.sh configure
           make -j3 V=1 2>&1 | tee test/ci-macos/build.log
 
+      - name: Archive compiled macOS candidate for diagnostics
+        run: bash contrib/ci/build-v2-macos.sh candidate
+
+      - name: Retain unverified macOS candidate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: digiwage-v2-unverified-candidate-${{ matrix.target }}
+          path: ${{ runner.temp }}/v2-macos-candidate/*-unverified.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
       - name: Package and inspect both macOS distributions
         id: package
         run: bash contrib/ci/build-v2-macos.sh package 2>&1 | tee test/ci-macos/package.log
