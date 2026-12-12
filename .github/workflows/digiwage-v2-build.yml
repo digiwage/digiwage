@@ -269,9 +269,16 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Select Python 3.11 for the legacy functional harness
+        uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548 # v6.1.0
+        with:
+          python-version: '3.11'
+
       - name: Verify the native macOS toolchain
         id: toolchain
-        run: bash contrib/ci/build-v2-macos.sh toolchain
+        run: |
+          mkdir -p test/ci-macos
+          bash contrib/ci/build-v2-macos.sh toolchain 2>&1 | tee test/ci-macos/toolchain.log
 
       - name: Restore native macOS dependencies
         id: depends-cache
@@ -292,8 +299,10 @@ jobs:
       - name: Configure and compile native Core and Qt
         id: compile
         run: |
+          test "$SDKROOT" = "$(xcrun --sdk macosx --show-sdk-path)"
+          test "$MACOSX_DEPLOYMENT_TARGET" = 13.0
           bash contrib/ci/build-v2-macos.sh configure
-          make -j3 2>&1 | tee test/ci-macos/build.log
+          make -j3 V=1 2>&1 | tee test/ci-macos/build.log
 
       - name: Package and inspect both macOS distributions
         id: package

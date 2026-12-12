@@ -9,7 +9,9 @@ Native V2 build and release
 The V2 GitHub Actions build uses native Intel and Apple Silicon macOS 15
 runners. It targets macOS 13 or later and uses the SDK supplied by the
 selected Apple toolchain. Use a current full Xcode installation for the
-source Qt build and packaging. Homebrew supplies build tools only.
+source Qt build and packaging. GitHub Actions provisions Python 3.11 separately
+from Homebrew and uses existing GNU build tools where possible. Homebrew
+is used only for missing build tools.
 
 From the repository root, select the target for your Mac and use the same
 entry points as the workflow:
@@ -23,8 +25,12 @@ esac
 export RUNNER_TEMP="$(mktemp -d)"
 export GITHUB_OUTPUT="$RUNNER_TEMP/build-output"
 export GITHUB_PATH="$RUNNER_TEMP/build-path"
+export GITHUB_ENV="$RUNNER_TEMP/build-env"
+# Install/select native Python 3.11 on PATH before running this script.
 bash contrib/ci/build-v2-macos.sh toolchain
-export PATH="$(brew --prefix python@3.11)/libexec/bin:$PATH"
+while IFS= read -r tool_path; do export PATH="$tool_path:$PATH"; done < <(test ! -f "$GITHUB_PATH" || cat "$GITHUB_PATH")
+export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
+export MACOSX_DEPLOYMENT_TARGET=13.0
 for step in depends configure; do
   bash contrib/ci/build-v2-macos.sh "$step" || exit
 done

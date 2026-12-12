@@ -21,15 +21,33 @@ asset="digiwage-$version-$arch-apple-darwin"
 jobs=${V2_BUILD_JOBS:-3}
 
 toolchain() {
-  HOMEBREW_NO_AUTO_UPDATE=1 brew install autoconf automake libtool pkgconf python@3.11
+  # Use the runner's existing tools first. Do not upgrade its Homebrew
+  # installation or install Python through Brew (global link conflicts).
+  local entry formula tool tool_bin probe
+  for entry in autoconf:autoreconf automake:automake libtool:glibtoolize pkgconf:pkg-config; do
+    formula=${entry%%:*}
+    tool=${entry#*:}
+    if ! command -v "$tool" >/dev/null 2>&1; then
+      tool_bin="$(brew --prefix "$formula")/bin"
+      if [[ ! -x "$tool_bin/$tool" ]]; then
+        HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_UPGRADE=1 brew install "$formula"
+      fi
+      test -x "$tool_bin/$tool"
+      export PATH="$tool_bin:$PATH"
+      printf '%s\n' "$tool_bin" >> "$GITHUB_PATH"
+    fi
+    command -v "$tool" >/dev/null
+  done
   hash -r
-  local python_bin
-  python_bin="$(brew --prefix python@3.11)/libexec/bin"
-  "$python_bin/python3" -c 'import asyncore'
-  printf '%s\n' "$python_bin" >> "$GITHUB_PATH"
-  local probe
+  python3 -c 'import asyncore, platform, sys; assert sys.version_info[:2] == (3, 11); assert platform.machine() == sys.argv[1]' "$arch"
+  test -d "$SDKROOT"
+  # GITHUB_ENV is consumed by subsequent workflow steps, including make.
+  printf 'SDKROOT=%s\nMACOSX_DEPLOYMENT_TARGET=%s\n' "$SDKROOT" "$MACOSX_DEPLOYMENT_TARGET" >> "$GITHUB_ENV"
   probe=$(mktemp "$RUNNER_TEMP/v2-macos-probe.XXXXXXXX")
-  printf 'int main() { return 0; }\n' | xcrun clang -arch "$arch" -x c - -o "$probe"
+  printf '#include <arpa/inet.h>\nint main() { return 0; }\n' | xcrun clang -arch "$arch" -isysroot "$SDKROOT" -x c - -o "$probe"
+  [[ $(lipo -archs "$probe") == "$arch" ]]
+  "$probe"
+  printf '#include <string>\n#include <iosfwd>\nint main() { std::string s; return s.size(); }\n' | xcrun clang++ -arch "$arch" -isysroot "$SDKROOT" -stdlib=libc++ -x c++ - -o "$probe"
   [[ $(lipo -archs "$probe") == "$arch" ]]
   "$probe"
   rm -f "$probe"
@@ -41,7 +59,10 @@ toolchain() {
     xcrun --sdk macosx --show-sdk-build-version
     printf '%s\n' "$SDKROOT" "$sdk" "$MACOSX_DEPLOYMENT_TARGET" "$qt_prefix"
     find "$SDKROOT" -maxdepth 1 -name 'SDKSettings.*' -exec shasum -a 256 {} +
-    brew list --versions autoconf automake libtool pkgconf python@3.11
+    for tool in autoreconf automake glibtoolize pkg-config python3; do
+      command -v "$tool"
+      "$tool" --version
+    done
   } | tee "$RUNNER_TEMP/v2-macos-toolchain.txt"
   printf 'fingerprint=%s\n' "$(shasum -a 256 "$RUNNER_TEMP/v2-macos-toolchain.txt" | awk '{print $1}')" >> "$GITHUB_OUTPUT"
 }
@@ -110,6 +131,7 @@ configure_core() {
   bash autogen.sh
   PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig:$qt_prefix/lib/pkgconfig" \
     CONFIG_SITE="$prefix/share/config.site" PYTHON="$(command -v python3)" \
+    CPPFLAGS="-isysroot $SDKROOT ${CPPFLAGS:-}" LDFLAGS="-isysroot $SDKROOT ${LDFLAGS:-}" \
     ./configure --build="$HOST" --host="$HOST" --with-gui=yes \
       --with-qtcharts --without-qtdbus --with-qt-bindir="$qt_prefix/bin" \
       --with-qt-plugindir="$qt_prefix/plugins" --with-qt-translationdir="$qt_prefix/translations" \
