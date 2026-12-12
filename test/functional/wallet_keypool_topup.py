@@ -9,7 +9,7 @@ Two nodes. Node1 is under test. Node0 is providing transactions and generating b
 - Start node1, shutdown and backup wallet.
 - Generate 110 keys (enough to drain the keypool). Store key 90 (in the initial keypool) and key 110 (beyond the initial keypool). Send funds to key 90 and key 110.
 - Stop node1, restore the old wallet file while retaining the synchronized chain, and restart node1.
-- connect node1 to node0. Verify that they sync and node1 receives its funds."""
+- Verify that node1 recovers all payments on startup before reconnecting."""
 import shutil
 
 from test_framework.test_framework import DigiwageTestFramework
@@ -58,11 +58,11 @@ class KeypoolRestoreTest(DigiwageTestFramework):
 
         # One payment to the later child precedes the keypool anchor and one
         # follows it. Both must be found, without a manual keypoolrefill.
-        self.nodes[0].sendtoaddress(addr_extpool, 2)
+        first_payment = self.nodes[0].sendtoaddress(addr_extpool, 2)
         self.nodes[0].generate(1)
-        self.nodes[0].sendtoaddress(addr_oldpool, 10)
+        anchor_payment = self.nodes[0].sendtoaddress(addr_oldpool, 10)
         self.nodes[0].generate(1)
-        self.nodes[0].sendtoaddress(addr_extpool, 3)
+        last_payment = self.nodes[0].sendtoaddress(addr_extpool, 3)
         self.nodes[0].generate(1)
         sync_blocks(self.nodes)
 
@@ -74,15 +74,24 @@ class KeypoolRestoreTest(DigiwageTestFramework):
 
         self.log.info("Verify keypool is restored and balance is correct")
 
+        original_tip = self.nodes[0].getbestblockhash()
         self.start_node(1, self.extra_args[1])
-        connect_nodes_bi(self.nodes, 0, 1)
-        self.sync_all()
+        assert_equal(self.nodes[1].getbestblockhash(), original_tip)
+        assert_equal(self.nodes[1].getconnectioncount(), 0)
 
-        assert_equal(self.nodes[1].getwalletinfo()["hdchainid"], chain_id)
+        wallet = self.nodes[1].getwalletinfo()
+        assert_equal(wallet["hdchainid"], chain_id)
+        assert_equal(wallet["keypoolsize"], 100)
+        assert_equal(wallet["keypoolsize_hd_internal"], 100)
         assert_equal(self.nodes[1].validateaddress(addr_oldpool)["ismine"], True)
         assert_equal(self.nodes[1].validateaddress(addr_extpool)["ismine"], True)
         assert_equal(self.nodes[1].getbalance(), 15)
-        assert_equal(self.nodes[1].listtransactions()[0]['category'], "receive")
+        for payment, amount, confirmations in (
+            (first_payment, 2, 3), (anchor_payment, 10, 2), (last_payment, 3, 1)
+        ):
+            tx = self.nodes[1].gettransaction(payment)
+            assert_equal(tx["amount"], amount)
+            assert_equal(tx["confirmations"], confirmations)
 
         # Restored reserve keys must not be handed out again. The existing
         # V2 validateaddress RPC exposes the actual HD path and chain ID.

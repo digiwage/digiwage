@@ -67,6 +67,8 @@ BASE_SCRIPTS= [
     'wallet_abandonconflict.py',                # ~ 208 sec
     'rpc_rawtransaction.py',                    # ~ 190 sec
     'wallet_zapwallettxes.py',                  # ~ 172 sec
+    'wallet_hd_mnemonic.py',
+    'wallet_encrypted_hd_recovery.py',
     'wallet_keypool_topup.py',                  # ~ 167 sec
     'wallet_txn_doublespend.py --mineblock',    # ~ 157 sec
     'wallet_txn_clone.py --mineblock',          # ~ 157 sec
@@ -173,6 +175,7 @@ def main():
     parser.add_argument('--coverage', action='store_true', help='generate a basic coverage report for the RPC interface')
     parser.add_argument('--exclude', '-x', help='specify a comma-separated-list of scripts to exclude.')
     parser.add_argument('--extended', action='store_true', help='run the extended test suite in addition to the basic tests')
+    parser.add_argument('--fail-on-skipped', action='store_true', help='fail if a requested functional test cannot run or is skipped')
     parser.add_argument('--force', '-f', action='store_true', help='run tests even on platforms where they are disabled by default (e.g. windows).')
     parser.add_argument('--help', '-h', '-?', action='store_true', help='print help text and exit')
     parser.add_argument('--jobs', '-j', type=int, default=4, help='how many test scripts to run in parallel. Default=4.')
@@ -210,12 +213,12 @@ def main():
         # https://github.com/bitcoin/bitcoin/commit/d52802551752140cf41f0d9a225a43e84404d3e9
         # https://github.com/bitcoin/bitcoin/pull/5677#issuecomment-136646964
         print("Tests currently disabled on Windows by default. Use --force option to enable")
-        sys.exit(0)
+        sys.exit(args.fail_on_skipped)
 
     if not (enable_wallet and enable_utils and enable_bitcoind):
         print("No functional tests to run. Wallet, utils, and digiwaged must all be enabled")
         print("Rerun `configure` with -enable-wallet, -with-utils and -with-daemon and rerun make")
-        sys.exit(0)
+        sys.exit(args.fail_on_skipped)
 
     # Build list of tests
     if tests:
@@ -228,6 +231,8 @@ def main():
                 test_list.append(t)
             else:
                 print("{}WARNING!{} Test '{}' not found in full test list.".format(BOLD[1], BOLD[0], t))
+                if args.fail_on_skipped:
+                    sys.exit(1)
     else:
         # No individual tests have been specified.
         # Run all base tests, and optionally run extended tests.
@@ -249,7 +254,7 @@ def main():
     if not test_list:
         print("No valid test scripts specified. Check that your test is in one "
               "of the test lists in test_runner.py, or run test_runner.py with no arguments to run all tests")
-        sys.exit(0)
+        sys.exit(args.fail_on_skipped)
 
     if args.help:
         # Print help for test_runner.py, then print help of the first script (with args removed) and exit.
@@ -270,9 +275,9 @@ def main():
               tmpdir,
               args.jobs, args.coverage,
               passon_args, args.combinedlogslen,
-              args.keepcache)
+              args.keepcache, args.fail_on_skipped)
 
-def run_tests(test_list, src_dir, build_dir, exeext, tmpdir, jobs=1, enable_coverage=False, args=[], combined_logs_len=0, keep_cache=False):
+def run_tests(test_list, src_dir, build_dir, exeext, tmpdir, jobs=1, enable_coverage=False, args=[], combined_logs_len=0, keep_cache=False, fail_on_skipped=False):
     # Warn if digiwaged is already running (unix only)
     try:
         if subprocess.check_output(["pidof", "digiwaged"]) is not None:
@@ -358,7 +363,9 @@ def run_tests(test_list, src_dir, build_dir, exeext, tmpdir, jobs=1, enable_cove
                 combined_logs, _ = subprocess.Popen([os.path.join(tests_dir, 'combine_logs.py'), '-c', testdir], universal_newlines=True, stdout=subprocess.PIPE).communicate()
                 print("\n".join(deque(combined_logs.splitlines(), combined_logs_len)))
 
-    print_results(test_results, max_len_name, (int(time.time() - time0)))
+    all_passed = all(result.was_successful and (not fail_on_skipped or result.status == "Passed")
+                     for result in test_results)
+    print_results(test_results, max_len_name, int(time.time() - time0), all_passed)
 
     if coverage:
         coverage.report_rpc_coverage()
@@ -370,19 +377,15 @@ def run_tests(test_list, src_dir, build_dir, exeext, tmpdir, jobs=1, enable_cove
     if not os.listdir(tmpdir):
         os.rmdir(tmpdir)
 
-    all_passed = all(map(lambda test_result: test_result.was_successful, test_results))
-
     sys.exit(not all_passed)
 
-def print_results(test_results, max_len_name, runtime):
+def print_results(test_results, max_len_name, runtime, all_passed):
     results = "\n" + BOLD[1] + "%s | %s | %s\n\n" % ("TEST".ljust(max_len_name), "STATUS   ", "DURATION") + BOLD[0]
 
     test_results.sort(key=lambda result: result.name.lower())
-    all_passed = True
     time_sum = 0
 
     for test_result in test_results:
-        all_passed = all_passed and test_result.was_successful
         time_sum += test_result.time
         test_result.padding = max_len_name
         results += str(test_result)

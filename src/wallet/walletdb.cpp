@@ -153,6 +153,24 @@ bool CWalletDB::ReadBestBlock(CBlockLocator& locator)
     return Read(std::string("bestblock_nomerkle"), locator);
 }
 
+bool CWalletDB::ReadHDRecovery(CBlockLocator& locator)
+{
+    const std::string key = "hdrecovery";
+    return !Exists(key) || (Read(key, locator) && !locator.IsNull());
+}
+
+bool CWalletDB::WriteHDRecovery(const CBlockLocator& locator)
+{
+    ++nWalletDBUpdated;
+    return Write(std::string("hdrecovery"), locator);
+}
+
+bool CWalletDB::EraseHDRecovery()
+{
+    ++nWalletDBUpdated;
+    return Erase(std::string("hdrecovery"));
+}
+
 bool CWalletDB::WriteOrderPosNext(int64_t nOrderPosNext)
 {
     nWalletDBUpdated++;
@@ -1197,12 +1215,18 @@ bool CWalletDB::WriteCryptedHDChain(const CHDChain& chain)
 
 bool CWalletDB::WriteHDPubKey(const CHDPubKey& hdPubKey, const CKeyMetadata& keyMeta)
 {
-    nWalletDBUpdated++;
-
-    if (!Write(std::make_pair(std::string("keymeta"), hdPubKey.extPubKey.pubkey), keyMeta, false))
+    const CPubKey& pubkey = hdPubKey.extPubKey.pubkey;
+    if (!TxnBegin())
         return false;
-
-    return Write(std::make_pair(std::string("hdpubkey"), hdPubKey.extPubKey.pubkey), hdPubKey, false);
+    if (!Write(std::make_pair(std::string("keymeta"), pubkey), keyMeta, false) ||
+        !Write(std::make_pair(std::string("hdpubkey"), pubkey), hdPubKey, false)) {
+        TxnAbort();
+        return false;
+    }
+    if (!TxnCommit())
+        return false;
+    ++nWalletDBUpdated;
+    return true;
 }
 
 bool CWalletDB::WriteZerocoinSpendSerialEntry(const CZerocoinSpend& zerocoinSpend)

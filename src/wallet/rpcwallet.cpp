@@ -21,6 +21,7 @@
 #include "wallet.h"
 #include "walletdb.h"
 
+#include <chrono>
 #include <stdint.h>
 
 #include "spork.h"
@@ -32,7 +33,9 @@
 
 
 int64_t nWalletUnlockTime;
-static RecursiveMutex cs_nWalletUnlockTime;
+// The unlock timer and its deadline are guarded by the wallet mutex.
+static uint64_t walletUnlockGeneration = 0;
+static std::chrono::steady_clock::time_point walletUnlockDeadline;
 
 std::string HelpRequiringPassphrase()
 {
@@ -2495,12 +2498,15 @@ UniValue keypoolrefill(const UniValue& params, bool fHelp)
 }
 
 
-static void LockWallet(CWallet* pWallet)
+static void LockWallet(CWallet* wallet, uint64_t generation)
 {
-    LOCK(cs_nWalletUnlockTime);
+    LOCK(wallet->cs_wallet);
+    if (generation != walletUnlockGeneration)
+        return;
+    ++walletUnlockGeneration;
     nWalletUnlockTime = 0;
-    pWallet->fWalletUnlockStaking = false;
-    pWallet->Lock();
+    wallet->fWalletUnlockStaking = false;
+    wallet->Lock();
 }
 
 UniValue walletpassphrase(const UniValue& params, bool fHelp)
@@ -2566,14 +2572,71 @@ UniValue walletpassphrase(const UniValue& params, bool fHelp)
     if (!pwalletMain->Unlock(strWalletPass, stakingOnly))
         throw JSONRPCError(RPC_WALLET_PASSPHRASE_INCORRECT, "Error: The wallet passphrase entered was incorrect.");
 
-    pwalletMain->TopUpKeyPool();
-
+    const uint64_t generation = ++walletUnlockGeneration;
+    nWalletUnlockTime = 0;
     if (nSleepTime > 0) {
-        nWalletUnlockTime = GetTime () + nSleepTime;
-        RPCRunLater ("lockwallet", boost::bind (LockWallet, pwalletMain), nSleepTime);
+        walletUnlockDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(nSleepTime);
+        nWalletUnlockTime = GetTime() + nSleepTime;
+        try {
+            RPCRunLater("lockwallet", boost::bind(LockWallet, pwalletMain, generation), nSleepTime);
+        } catch (...) {
+            LockWallet(pwalletMain, generation);
+            throw;
+        }
     }
 
+    if (!pwalletMain->HasPendingHDRecovery() || stakingOnly)
+        pwalletMain->TopUpKeyPool();
+
     return NullUniValue;
+}
+
+UniValue recoverhdwallet(const UniValue& params, bool fHelp)
+{
+    if (fHelp || params.size() > 2)
+        throw std::runtime_error(
+            "recoverhdwallet ( from_genesis max_keys )\n"
+            "Replays deferred HD discovery in a fully unlocked encrypted wallet.\n"
+            "The wallet's existing unlock deadline is used unchanged.\n"
+            "from_genesis (boolean, optional, default=false) also rescans wallets restored by older software.\n"
+            "max_keys (numeric, optional, default=10000) limits new keys derived in this call.\n"
+            "Returns whether recovery completed and the number of matching transactions scanned.\n");
+
+    const bool fromGenesis = params.size() > 0 && params[0].get_bool();
+    const int64_t maxKeys = params.size() > 1 ? params[1].get_int64() : CWallet::MAX_HD_RECOVERY_KEYS;
+    if (maxKeys < 1 || maxKeys > CWallet::MAX_HD_RECOVERY_KEYS)
+        throw JSONRPCError(RPC_INVALID_PARAMETER, "max_keys must be between 1 and 10000");
+
+    LOCK2(cs_main, pwalletMain->cs_wallet);
+    if (!pwalletMain->IsCrypted() || !pwalletMain->IsHDEnabled())
+        throw JSONRPCError(RPC_WALLET_WRONG_ENC_STATE, "HD recovery requires an encrypted HD wallet");
+    const auto expired = [] {
+        return nWalletUnlockTime != 0 && std::chrono::steady_clock::now() >= walletUnlockDeadline;
+    };
+    const auto relockIfExpired = [&] {
+        if (expired()) {
+            LockWallet(pwalletMain, walletUnlockGeneration);
+            return true;
+        }
+        return false;
+    };
+    relockIfExpired();
+    EnsureWalletIsUnlocked();
+
+    int recovered;
+    try {
+        recovered = pwalletMain->RecoverHDTransactions(fromGenesis, maxKeys, expired);
+    } catch (...) {
+        relockIfExpired();
+        throw;
+    }
+    relockIfExpired();
+
+    UniValue result(UniValue::VOBJ);
+    result.push_back(Pair("complete", recovered >= 0));
+    if (recovered >= 0)
+        result.push_back(Pair("transactions", recovered));
+    return result;
 }
 
 
@@ -2646,11 +2709,7 @@ UniValue walletlock(const UniValue& params, bool fHelp)
     if (!pwalletMain->IsCrypted())
         throw JSONRPCError(RPC_WALLET_WRONG_ENC_STATE, "Error: running with an unencrypted wallet, but walletlock was called.");
 
-    {
-        LOCK(cs_nWalletUnlockTime);
-        pwalletMain->Lock();
-        nWalletUnlockTime = 0;
-    }
+    LockWallet(pwalletMain, walletUnlockGeneration);
 
     return NullUniValue;
 }
@@ -2923,6 +2982,7 @@ UniValue getwalletinfo(const UniValue& params, bool fHelp)
             "  \"keypoolsize_hd_internal\": xxxx, (numeric) how many new keys are pre-generated for internal use (used for change outputs, only appears if the wallet is using this feature, otherwise external keys are used)\n"
             "  \"unlocked_until\": ttt,                   (numeric) the timestamp in seconds since epoch (midnight Jan 1 1970 GMT) that the wallet is unlocked for transfers, or 0 if the wallet is locked\n"
             "  \"hdchainid\": \"<hash>\",      (string) the ID of the HD chain\n"
+            "  \"hd_recovery_pending\": true|false, (boolean) whether HD discovery awaits recovery (encrypted HD wallets)\n"
             "  \"hdaccountcount\": xxx,      (numeric) how many accounts of the HD chain are in this wallet\n"
             "    [\n"
             "      {\n"
@@ -2962,6 +3022,8 @@ UniValue getwalletinfo(const UniValue& params, bool fHelp)
     if (pwalletMain->IsCrypted())
         obj.push_back(Pair("unlocked_until", nWalletUnlockTime));
     if (fHDEnabled) {
+        if (pwalletMain->IsCrypted())
+            obj.push_back(Pair("hd_recovery_pending", pwalletMain->HasPendingHDRecovery()));
         obj.push_back(Pair("hdchainid", hdChainCurrent.GetID().GetHex()));
         obj.push_back(Pair("hdaccountcount", (int64_t)hdChainCurrent.CountAccounts()));
         UniValue accounts(UniValue::VARR);

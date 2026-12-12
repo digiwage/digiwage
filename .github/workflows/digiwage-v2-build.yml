@@ -152,7 +152,7 @@ jobs:
         if: ${{ !cancelled() && steps.compile.outcome == 'success' && matrix.target != 'windows-x86_64' }}
         run: |
           mkdir -p test/ci-functional
-          /usr/bin/python3 test/functional/test_runner.py --jobs=4 --combinedlogslen=100 \
+          /usr/bin/python3 test/functional/test_runner.py --jobs=4 --fail-on-skipped --combinedlogslen=100 \
             --tmpdirprefix="$PWD/test/ci-functional"
 
       - name: Diagnose retained fake-stake test failure

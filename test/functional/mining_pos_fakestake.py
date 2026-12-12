@@ -11,40 +11,14 @@ Spend txes sent from nodes[1] are received by nodes[0]
 Start with the PoW chache: 200 blocks.
 For each test, nodes[1] sends 3 blocks.
 
-At the beginning nodes[0] mines 50 blocks (201-250) to reach PoS activation.
-
-** Test_1:
-(Nodes[1] spams a PoS block on main chain.)
-(Stake inputs spent on the same block being staked.)
---> starts at height 250
-  - nodes[1] saves his mature utxos 'utxos_to_spend' at block 250
-  - nodes[0] mines 5 blocks (251-255) to be used as buffer for adding the fork chain later
-  - nodes[1] spams 3 blocks with height 256 --> [REJECTED]
---> ends at height 255
-
-** Test_2
-(Nodes[1] spams a PoS block on main chain.)
-(Stake inputs spent earlier on main chain.)
---> starts at height 255
-  - nodes[1] spends utxos_to_spend at block 256
-  - nodes[0] mines 5 more blocks (256-260) to include the spends
-  - nodes[1] spams 3 blocks with height 261 --> [REJECTED]
---> ends at height 260
-
-** Test_3:
-(Nodes[1] spams PoS blocks on a forked chain.)
-(Stake inputs spent later on main chain.)
---> starts at height 260
-  - nodes[1] spams fork block with height 251 --> [ACCEPTED]
-  - nodes[1] spams fork block with height 252
-    (using the same coinstake input as previous block) --> [REJECTED]
-  - nodes[1] spams fork block with height 252
-    (using a different coinstake input) --> [ACCEPTED]
---> ends at height 260
+The shared chain reaches height 330, after modifier V2 activation.
+1. Reject blocks that spend their stake input again in the same block.
+2. Reject blocks that stake an input already spent on the active chain.
+3. Accept a higher-work fork that spends an input unspent at the fork point.
+   Reject a child reusing that stake input, then accept a child with a fresh input.
 """
 
 from io import BytesIO
-from time import sleep
 
 from test_framework.authproxy import JSONRPCException
 from test_framework.messages import COutPoint
@@ -52,12 +26,15 @@ from test_framework.test_framework import DigiwageTestFramework
 from test_framework.util import (
     sync_blocks,
     assert_equal,
+    assert_greater_than,
     bytes_to_hex_str,
     set_node_times
 )
 
 
 class FakeStakeTest(DigiwageTestFramework):
+    FORK_HEIGHT = 330
+
     def set_test_params(self):
         self.num_nodes = 2
         # nodes[0] moves the chain and checks the spam blocks, nodes[1] sends them
@@ -88,10 +65,9 @@ class FakeStakeTest(DigiwageTestFramework):
         self.log_title()
         set_node_times(self.nodes, self.mocktime)
 
-        # nodes[0] mines 50 blocks (201-250) to reach PoS activation
-        self.log.info("Mining 50 blocks to reach PoS phase...")
-        for i in range(50):
-            self.mocktime = self.generate_pow(0, self.mocktime)
+        self.log.info("Extending the shared chain through height %d", self.FORK_HEIGHT)
+        for _ in range(self.FORK_HEIGHT - 200):
+            self.mocktime = self.generate_pos(0, self.mocktime)
         sync_blocks(self.nodes)
 
         # Check Tests 1-3
@@ -105,20 +81,17 @@ class FakeStakeTest(DigiwageTestFramework):
         print()   # add blank line without log indent
         self.log.info("** Fake Stake - Test_1")
 
-        # nodes[1] saves his mature utxos 'utxos_to_spend' at block 250
-        assert_equal(self.nodes[1].getblockcount(), 250)
+        assert_equal(self.nodes[1].getblockcount(), self.FORK_HEIGHT)
         self.utxos_to_spend = self.nodes[1].listunspent()
         assert_equal(len(self.utxos_to_spend), 50)
         self.log.info("50 'utxos_to_spend' collected.")
 
-        # nodes[0] mines 5 blocks (251-255) to be used as buffer for adding the fork chain later
         self.log.info("Mining 5 blocks as fork depth...")
         for i in range(5):
-            self.mocktime = self.generate_pow(0, self.mocktime)
+            self.mocktime = self.generate_pos(0, self.mocktime)
         sync_blocks(self.nodes)
 
-        # nodes[1] spams 3 blocks with height 256 --> [REJECTED]
-        assert_equal(self.nodes[1].getblockcount(), 255)
+        assert_equal(self.nodes[1].getblockcount(), self.FORK_HEIGHT + 5)
         self.fake_stake(list(self.utxos_to_spend), fDoubleSpend=True)
         self.log.info("--> Test_1 passed")
 
@@ -127,22 +100,20 @@ class FakeStakeTest(DigiwageTestFramework):
         print()   # add blank line without log indent
         self.log.info("** Fake Stake - Test_2")
 
-        # nodes[1] spends utxos_to_spend at block 256
-        assert_equal(self.nodes[1].getblockcount(), 255)
+        assert_equal(self.nodes[1].getblockcount(), self.FORK_HEIGHT + 5)
         txid = self.spend_utxos(1, self.utxos_to_spend, self.recipient_0)[0]
-        self.log.info("'utxos_to_spend' spent on txid=(%s...) on block 256" % txid[:16])
+        self.log.info("Broadcast spend of stake inputs: %s", txid)
+        self.original_spend = txid
         self.sync_all()
 
-        # nodes[0] mines 5 more blocks (256-260) to include the spends
         self.log.info("Mining 5 blocks to include the spends...")
         for i in range(5):
-            self.mocktime = self.generate_pow(0, self.mocktime)
+            self.mocktime = self.generate_pos(0, self.mocktime)
         sync_blocks(self.nodes)
         self.check_tx_in_chain(0, txid)
         assert_equal(self.nodes[1].getbalance(), 0)
 
-        # nodes[1] spams 3 blocks with height 261 --> [REJECTED]
-        assert_equal(self.nodes[1].getblockcount(), 260)
+        assert_equal(self.nodes[1].getblockcount(), self.FORK_HEIGHT + 10)
         self.fake_stake(list(self.utxos_to_spend))
         self.log.info("--> Test_2 passed")
 
@@ -151,13 +122,17 @@ class FakeStakeTest(DigiwageTestFramework):
         print()  # add blank line without log indent
         self.log.info("** Fake Stake - Test_3")
 
-        # nodes[1] spams fork block with height 251 --> [ACCEPTED]
-        # nodes[1] spams fork block with height 252
-        #  (using the same coinstake input as previous block) --> [REJECTED]
-        # nodes[1] spams fork block with height 252
-        #  (using a different coinstake input) --> [ACCEPTED]
-        assert_equal(self.nodes[1].getblockcount(), 260)
-        self.fake_stake(list(self.utxos_to_spend), nHeight=251)
+        node = self.nodes[1]
+        assert_equal(node.getblockcount(), self.FORK_HEIGHT + 10)
+        original_tip = node.getbestblockhash()
+        original_work = int(node.getblockheader(original_tip)["chainwork"], 16)
+        self.fake_stake(list(self.utxos_to_spend), nHeight=self.FORK_HEIGHT + 1)
+        assert_equal(node.getblockcount(), self.FORK_HEIGHT + 2)
+        assert_equal(node.getblockheader(original_tip)["confirmations"], -1)
+        assert_greater_than(int(node.getblockheader(node.getbestblockhash())["chainwork"], 16),
+                            original_work)
+        # The transaction spending the fork's inputs was confirmed on the old branch.
+        assert_equal(node.gettransaction(self.original_spend)["confirmations"] < 0, True)
         self.log.info("--> Test_3 passed")
 
 
@@ -172,25 +147,18 @@ class FakeStakeTest(DigiwageTestFramework):
                   fDoubleSpend:       (bool) if true, stake input is double spent in block.vtx
         :return:
         """
-        def get_prev_modifier(prevBlockHash):
-            prevBlock = self.nodes[1].getblock(prevBlockHash)
-            if prevBlock['height'] > 250:
-                return prevBlock['stakeModifier']
-            return "0"
-
-        # Get block number, block time and prevBlock hash and modifier
-        currHeight = self.nodes[1].getblockcount()
+        node = self.nodes[1]
+        currHeight = node.getblockcount()
         isMainChain = (nHeight == -1)
-        chainName = "main" if isMainChain else "forked"
         nTime = self.mocktime
         if isMainChain:
             nHeight = currHeight + 1
         prevBlockHash = self.nodes[1].getblockhash(nHeight - 1)
-        prevModifier = get_prev_modifier(prevBlockHash)
+        prevModifier = node.getblock(prevBlockHash)["stakeModifier"]
         nTime += (nHeight - currHeight) * 60
 
         # New block hash, coinstake input and list of txes
-        bHash = None
+        first_fork_hash = None
         stakedUtxo = None
 
         # For each test, send three blocks.
@@ -205,8 +173,8 @@ class FakeStakeTest(DigiwageTestFramework):
             if not isMainChain and i == 1:
                 nHeight += 1
                 nTime += 60
-                prevBlockHash = bHash
-                prevModifier = get_prev_modifier(prevBlockHash)
+                prevBlockHash = first_fork_hash
+                prevModifier = node.getblock(prevBlockHash)["stakeModifier"]
 
             stakeInputs = self.get_prevouts(1, staking_utxo_list, False, nHeight - 1)
             # Update stake inputs for second block sent on forked chain (must stake the same input)
@@ -228,17 +196,30 @@ class FakeStakeTest(DigiwageTestFramework):
 
             # Try submitblock and check result
             self.log.info("Trying to send block [%s...] with height=%d" % (block.hash[:16], nHeight))
-            var = self.nodes[1].submitblock(bytes_to_hex_str(block.serialize()))
-            sleep(1)
-            if (not fMustBeAccepted and var not in [None, "rejected"]):
-                raise AssertionError("Error, block submitted (%s) in %s chain" % (var, chainName))
-            elif (fMustBeAccepted and var != "inconclusive"):
-                raise AssertionError("Error, block not submitted (%s) in %s chain" % (var, chainName))
-            self.log.info("Done. Updating context...")
-
-            # Sync and check block hash
-            bHash = block.hash
-            self.checkBlockHash(bHash, fMustBeAccepted)
+            tip_before = node.getbestblockhash()
+            result = node.submitblock(bytes_to_hex_str(block.serialize()))
+            if fMustBeAccepted:
+                assert_equal(result, None)
+                sync_blocks(self.nodes)
+                for peer in self.nodes:
+                    assert_equal(peer.getbestblockhash(), block.hash)
+                    assert_equal(peer.getblockhash(nHeight), block.hash)
+                    assert_equal(peer.getblockheader(block.hash)["previousblockhash"], prevBlockHash)
+                if i == 0:
+                    first_fork_hash = block.hash
+            else:
+                # submitblock can return null if the invalid block was rejected
+                # before the block-checked callback. Check chain state separately.
+                assert result in (None, "rejected"), result
+                sync_blocks(self.nodes)
+                for peer in self.nodes:
+                    assert_equal(peer.getbestblockhash(), tip_before)
+                try:
+                    node.getblock(block.hash)
+                except JSONRPCException as error:
+                    assert error.error["message"] in ("Can't read block from disk", "Block not found")
+                else:
+                    raise AssertionError("Invalid block was stored: " + block.hash)
 
             # Update curr block data
             stakedUtxo = [x for x in staking_utxo_list if COutPoint(
@@ -249,37 +230,6 @@ class FakeStakeTest(DigiwageTestFramework):
                 staking_utxo_list.remove(stakedUtxo)
 
         self.log.info("All blocks sent")
-
-
-    def checkBlockHash(self, bHash, fMustBeAccepted):
-
-        def strBlockCheck(bHash, fAccepted=True, fError=False):
-            return "%s Block [%s...] IS %sstored on disk" % (
-                "Error!" if fError else "Good.", bHash[:16], "" if fAccepted else "NOT ")
-        try:
-            block_ret = self.nodes[1].getblock(bHash)
-            if not fMustBeAccepted:
-                if block_ret is not [None, None]:
-                    self.log.warning(str(block_ret))
-                    raise AssertionError(strBlockCheck(bHash, True, True))
-                else:
-                    self.log.info(strBlockCheck(bHash, False, False))
-            if fMustBeAccepted:
-                if None in block_ret:
-                    self.log.warning(str(block_ret))
-                    raise AssertionError(strBlockCheck(bHash, False, True))
-                else:
-                    self.log.info(strBlockCheck(bHash, True, False))
-
-        except JSONRPCException as e:
-            exc_msg = str(e)
-            if exc_msg in ["Can't read block from disk (-32603)", "Block not found (-5)"]:
-                if fMustBeAccepted:
-                    raise AssertionError(strBlockCheck(bHash, False, True))
-                else:
-                    self.log.info(strBlockCheck(bHash, False, False))
-            else:
-                raise
 
 
 if __name__ == '__main__':
