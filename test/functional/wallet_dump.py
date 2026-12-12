@@ -10,68 +10,33 @@ from test_framework.test_framework import DigiwageTestFramework
 from test_framework.util import (assert_equal, assert_raises_rpc_error)
 
 
-def read_dump(file_name, addrs, hd_master_addr_old):
-    """
-    Read the given dump, count the addrs that match, count change and reserve.
-    Also check that the old hd_master is inactive
-    """
+def read_dump(file_name):
+    """Read address, key type, and HD path without retaining private keys."""
+    records = {}
+    master_pubkey = None
     with open(file_name, encoding='utf8') as inputfile:
-        found_addr = 0
-        found_addr_chg = 0
-        found_addr_rsv = 0
-        hd_master_addr_ret = None
         for line in inputfile:
-            # only read non comment lines
-            if line[0] != "#" and len(line) > 10:
-                # split out some data
-                key_date_label, comment = line.split("#")
-                key_date_label = key_date_label.split(" ")
-
-                date = key_date_label[1]
-                keytype = key_date_label[2]
-
-                imported_key = date == '1970-01-01T00:00:01Z'
-                if imported_key:
-                    # Imported keys have multiple addresses, no label (keypath) and timestamp
-                    # Skip them
-                    continue
-
-                addr_keypath = comment.split(" addr=")[1]
-                addr = addr_keypath.split(" ")[0]
-                keypath = None
-
-                if keytype == "hdseed=1":
-                    # ensure we have generated a new hd master key
-                    assert hd_master_addr_old != addr
-                    hd_master_addr_ret = addr
-                elif keytype == "script=1":
-                    # scripts don't have keypaths
-                    keypath = None
-                else:
-                    keypath = addr_keypath.rstrip().split("hdkeypath=")[1]
-
-                # count key types
-                for addrObj in addrs:
-                    if addrObj['address'] == addr.split(",")[0] and addrObj['hdkeypath'] == keypath and keytype == "label=":
-                        if addr.startswith('x') or addr.startswith('y'):
-                            # P2PKH address
-                            found_addr += 1
-                        # else: todo: add staking/anonymous addresses here
-                        break
-                    elif keytype == "change=1":
-                        found_addr_chg += 1
-                        break
-                    elif keytype == "reserve=1":
-                        found_addr_rsv += 1
-                        break
-
-        return found_addr, found_addr_chg, found_addr_rsv, hd_master_addr_ret
+            if line.startswith("# extended public masterkey: "):
+                master_pubkey = line.split(": ", 1)[1].strip()
+            if line.startswith("#") or not line.strip():
+                continue
+            key_fields, comment = line.split(" # ", 1)
+            keytype = key_fields.split()[2]
+            metadata = dict(field.split("=", 1) for field in comment.split())
+            addr = metadata['addr']
+            assert addr not in records
+            records[addr] = (keytype, metadata['hdkeypath'])
+    assert master_pubkey
+    return records, master_pubkey
 
 
 class WalletDumpTest(DigiwageTestFramework):
     def set_test_params(self):
         self.num_nodes = 1
-        self.extra_args = [["-keypool=90"]]
+        self.setup_clean_chain = True
+        # Public BIP39 test vector, never a production wallet seed.
+        mnemonic = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
+        self.extra_args = [["-keypool=90", "-usehd=1", "-mnemonic=" + mnemonic]]
 
     def setup_network(self, split=False):
         # Use 1 minute timeout because the initial getnewaddress RPC can take
@@ -86,11 +51,12 @@ class WalletDumpTest(DigiwageTestFramework):
 
         # generate 20 addresses to compare against the dump
         test_addr_count = 20
-        addrs = []
+        addrs = {}
         for i in range(0,test_addr_count):
             addr = self.nodes[0].getnewaddress()
-            vaddr = self.nodes[0].getaddressinfo(addr)  # required to get hd keypath
-            addrs.append(vaddr)
+            vaddr = self.nodes[0].validateaddress(addr)  # V2 exposes HD path here
+            assert_equal(vaddr["ismine"], True)
+            addrs[addr] = vaddr["hdkeypath"]
         # Should be a no-op:
         self.nodes[0].keypoolrefill()
 
@@ -99,11 +65,12 @@ class WalletDumpTest(DigiwageTestFramework):
         result = self.nodes[0].dumpwallet(dumpUnencrypted)
         assert_equal(result['filename'], os.path.abspath(dumpUnencrypted))
 
-        found_addr, found_addr_chg, found_addr_rsv, hd_master_addr_unenc = \
-            read_dump(dumpUnencrypted, addrs, None)
-        assert_equal(found_addr, test_addr_count)  # all keys must be in the dump
-        assert_equal(found_addr_chg, 0)  # 0 blocks where mined
-        assert_equal(found_addr_rsv, 90 * 3)  # 90 keys external plus 100% internal keys plus 100% staking keys
+        records_before, master_before = read_dump(dumpUnencrypted)
+        for addr, path in addrs.items():
+            assert_equal(records_before[addr], ("label=", path))
+        reserve_before = {addr for addr, record in records_before.items() if record[0] == "reserve=1"}
+        assert_equal(len(reserve_before), 90 * 2)  # external and internal pools
+        assert_equal(len(records_before), test_addr_count + 90 * 2)
 
         #encrypt wallet, restart, unlock and dump
         self.nodes[0].node_encrypt_wallet('test')
@@ -114,11 +81,17 @@ class WalletDumpTest(DigiwageTestFramework):
         dumpEncrypted = os.path.join(tmpdir, "node0", "wallet.encrypted.dump")
         self.nodes[0].dumpwallet(dumpEncrypted)
 
-        found_addr, found_addr_chg, found_addr_rsv, hd_master_addr_enc = \
-            read_dump(dumpEncrypted, addrs, hd_master_addr_unenc)
-        assert_equal(found_addr, test_addr_count)
-        assert_equal(found_addr_chg, 90 * 3 + 1)  # old reserve keys are marked as change now. todo: The +1 needs to be removed once this is updated (master seed taken as an internal key)
-        assert_equal(found_addr_rsv, 90 * 3) # 90 external + 90 internal + 90 staking
+        records_after, master_after = read_dump(dumpEncrypted)
+        # V2 encrypts the existing HD chain and replaces its reserve pools.
+        assert_equal(master_after, master_before)
+        for addr, path in addrs.items():
+            assert_equal(records_after[addr], ("label=", path))
+        for addr in reserve_before:
+            assert_equal(records_after[addr], ("change=1", records_before[addr][1]))
+        reserve_after = {addr for addr, record in records_after.items() if record[0] == "reserve=1"}
+        assert_equal(len(reserve_after), 90 * 2)
+        assert_equal(len(reserve_before & reserve_after), 0)
+        assert_equal(len(records_after), test_addr_count + 90 * 4)
 
         # Overwriting should fail
         assert_raises_rpc_error(-8, "already exists", self.nodes[0].dumpwallet, dumpUnencrypted)

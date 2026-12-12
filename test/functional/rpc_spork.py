@@ -16,7 +16,7 @@ class DIGIWAGE_RPCSporkTest(DigiwageTestFramework):
         self.setup_clean_chain = True
         self.num_nodes = 2
         self.extra_args = [[]] * self.num_nodes
-        self.extra_args[0].append('-sporkkey=932HEevBSujW2ud7RfB1YF91AFygbBRQj3de3LyaCRqNzKKgWXi')
+        self.extra_args[0].append('-sporkkey=9JaEeWWSGK9K7UGkgJ91AowCVAuRnpAR2ACVzYUk9ftUwJuf5zW')
 
     def setup_chain(self):
         # Start with clean chain

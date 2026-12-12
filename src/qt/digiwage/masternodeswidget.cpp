@@ -385,7 +385,8 @@ void MasterNodesWidget::onDeleteMNClicked()
 
     std::string strConfFile = "masternode.conf";
     std::string strDataDir = GetDataDir().string();
-    if (strConfFile != boost::filesystem::basename(strConfFile) + boost::filesystem::extension(strConfFile)) {
+    const boost::filesystem::path configPath(strConfFile);
+    if (strConfFile != configPath.stem().string() + configPath.extension().string()) {
         throw std::runtime_error(strprintf(_("masternode.conf %s resides outside data directory %s"), strConfFile, strDataDir));
     }
 
@@ -441,20 +442,20 @@ void MasterNodesWidget::onDeleteMNClicked()
 
         if (lineNumToRemove != -1) {
             boost::filesystem::path pathConfigFile("masternode_temp.conf");
-            if (!pathConfigFile.is_complete()) pathConfigFile = GetDataDir() / pathConfigFile;
+            if (!pathConfigFile.is_absolute()) pathConfigFile = GetDataDir() / pathConfigFile;
             FILE* configFile = fopen(pathConfigFile.string().c_str(), "w");
             fwrite(lineCopy.c_str(), std::strlen(lineCopy.c_str()), 1, configFile);
             fclose(configFile);
 
             boost::filesystem::path pathOldConfFile("old_masternode.conf");
-            if (!pathOldConfFile.is_complete()) pathOldConfFile = GetDataDir() / pathOldConfFile;
+            if (!pathOldConfFile.is_absolute()) pathOldConfFile = GetDataDir() / pathOldConfFile;
             if (boost::filesystem::exists(pathOldConfFile)) {
                 boost::filesystem::remove(pathOldConfFile);
             }
             rename(pathMasternodeConfigFile, pathOldConfFile);
 
             boost::filesystem::path pathNewConfFile("masternode.conf");
-            if (!pathNewConfFile.is_complete()) pathNewConfFile = GetDataDir() / pathNewConfFile;
+            if (!pathNewConfFile.is_absolute()) pathNewConfFile = GetDataDir() / pathNewConfFile;
             rename(pathConfigFile, pathNewConfFile);
 
             // Unlock collateral

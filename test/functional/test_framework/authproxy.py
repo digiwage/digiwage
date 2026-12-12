@@ -57,10 +57,20 @@ class JSONRPCException(Exception):
         self.error = rpc_error
 
 
-def EncodeDecimal(o):
-    if isinstance(o, decimal.Decimal):
-        return str(o)
-    raise TypeError(repr(o) + " is not JSON serializable")
+def encode_rpc_json(value, ensure_ascii=True):
+    """Serialize RPC values, preserving Decimal as an exact JSON number."""
+    if isinstance(value, decimal.Decimal):
+        if not value.is_finite():
+            raise ValueError("Non-finite Decimal is not valid JSON")
+        return str(value)
+    if isinstance(value, (list, tuple)):
+        return '[' + ', '.join(encode_rpc_json(v, ensure_ascii) for v in value) + ']'
+    if isinstance(value, dict):
+        if not all(isinstance(k, str) for k in value):
+            raise TypeError("RPC object keys must be strings")
+        return '{' + ', '.join(json.dumps(k, ensure_ascii=ensure_ascii) + ': ' +
+                              encode_rpc_json(v, ensure_ascii) for k, v in value.items()) + '}'
+    return json.dumps(value, ensure_ascii=ensure_ascii, allow_nan=False)
 
 class AuthServiceProxy():
     __id_count = 0
@@ -123,14 +133,14 @@ class AuthServiceProxy():
         AuthServiceProxy.__id_count += 1
 
         log.debug("-%s-> %s %s" % (AuthServiceProxy.__id_count, self._service_name,
-                                   json.dumps(args, default=EncodeDecimal, ensure_ascii=self.ensure_ascii)))
+                                   encode_rpc_json(args, ensure_ascii=self.ensure_ascii)))
         return {'version': '1.1',
                 'method': self._service_name,
                 'params': args,
                 'id': AuthServiceProxy.__id_count}
 
     def __call__(self, *args, **argsn):
-        postdata = json.dumps(self.get_request(*args), default=EncodeDecimal, ensure_ascii=self.ensure_ascii)
+        postdata = encode_rpc_json(self.get_request(*args), ensure_ascii=self.ensure_ascii)
         response = self._request('POST', self.__url.path, postdata.encode('utf-8'))
         if response['error'] is not None:
             raise JSONRPCException(response['error'])
@@ -141,7 +151,7 @@ class AuthServiceProxy():
             return response['result']
 
     def batch(self, rpc_call_list):
-        postdata = json.dumps(list(rpc_call_list), default=EncodeDecimal, ensure_ascii=self.ensure_ascii)
+        postdata = encode_rpc_json(list(rpc_call_list), ensure_ascii=self.ensure_ascii)
         log.debug("--> " + postdata)
         return self._request('POST', self.__url.path, postdata.encode('utf-8'))
 
@@ -169,7 +179,7 @@ class AuthServiceProxy():
         response = json.loads(responsedata, parse_float=decimal.Decimal)
         elapsed = time.time() - req_start_time
         if "error" in response and response["error"] is None:
-            log.debug("<-%s- [%.6f] %s" % (response["id"], elapsed, json.dumps(response["result"], default=EncodeDecimal, ensure_ascii=self.ensure_ascii)))
+            log.debug("<-%s- [%.6f] %s" % (response["id"], elapsed, encode_rpc_json(response["result"], ensure_ascii=self.ensure_ascii)))
         else:
             log.debug("<-- [%.6f] %s" % (elapsed, responsedata))
         return response

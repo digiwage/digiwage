@@ -116,6 +116,11 @@ def bctest(testDir, testObj, buildenv):
         logging.error("OSError, Failed to execute " + execprog)
         raise
 
+    if proc.returncode != testObj.get("return_code", 0):
+        logging.error("Unexpected exit status %s for %s: %s",
+                      proc.returncode, testObj["description"], outs[1].rstrip())
+        raise Exception("Unexpected return code")
+
     if outputData:
         data_mismatch, formatting_mismatch = False, False
         # Parse command output and expected output
@@ -144,14 +149,6 @@ def bctest(testDir, testObj, buildenv):
             formatting_mismatch = True
 
         assert not data_mismatch and not formatting_mismatch
-
-    # Compare the return code to the expected return code
-    wantRC = 0
-    if "return_code" in testObj:
-        wantRC = testObj['return_code']
-    if proc.returncode != wantRC:
-        logging.error("Return code mismatch for " + outputFn)
-        raise Exception
 
     if "error_txt" in testObj:
         want_error = testObj["error_txt"]

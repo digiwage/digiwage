@@ -23,6 +23,7 @@
 #endif
 
 #include <stdint.h>
+#include <memory>
 
 #include <boost/assign/list_of.hpp>
 
@@ -639,7 +640,7 @@ UniValue getblocktemplate(const UniValue& params, bool fHelp)
     return result;
 }
 
-class submitblock_StateCatcher : public CValidationInterface
+class submitblock_StateCatcher
 {
 public:
     uint256 hash;
@@ -648,8 +649,7 @@ public:
 
     submitblock_StateCatcher(const uint256& hashIn) : hash(hashIn), found(false), state(){};
 
-protected:
-    virtual void BlockChecked(const CBlock& block, const CValidationState& stateIn)
+    void BlockChecked(const CBlock& block, const CValidationState& stateIn)
     {
         if (block.GetHash() != hash)
             return;
@@ -704,19 +704,27 @@ UniValue submitblock(const UniValue& params, bool fHelp)
     }
 
     CValidationState state;
-    submitblock_StateCatcher sc(block.GetHash());
-    RegisterValidationInterface(&sc);
+    // submitblock only needs BlockChecked. A scoped slot with shared ownership
+    // cannot leave callbacks referring to a destroyed stack receiver.
+    const auto sc = std::make_shared<submitblock_StateCatcher>(block.GetHash());
+    boost::signals2::scoped_connection connection(GetMainSignals().BlockChecked.connect(
+        [sc](const CBlock& checked, const CValidationState& checkedState) {
+            sc->BlockChecked(checked, checkedState);
+        }));
     bool fAccepted = ProcessNewBlock(state, NULL, &block);
-    UnregisterValidationInterface(&sc);
+    // BlockChecked is emitted from ConnectTip under cs_main. Serialize the
+    // disconnection and result read with concurrent chain validation.
+    LOCK(cs_main);
+    connection.disconnect();
     if (fBlockPresent) {
-        if (fAccepted && !sc.found)
+        if (fAccepted && !sc->found)
             return "duplicate-inconclusive";
         return "duplicate";
     }
     if (fAccepted) {
-        if (!sc.found)
+        if (!sc->found)
             return "inconclusive";
-        state = sc.state;
+        state = sc->state;
     }
     return BIP22ValidationResult(state);
 }

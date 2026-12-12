@@ -114,6 +114,9 @@ public:
 
     bool WriteBestBlock(const CBlockLocator& locator);
     bool ReadBestBlock(CBlockLocator& locator);
+    bool ReadHDRecovery(CBlockLocator& locator);
+    bool WriteHDRecovery(const CBlockLocator& locator);
+    bool EraseHDRecovery();
 
     bool WriteOrderPosNext(int64_t nOrderPosNext);
 

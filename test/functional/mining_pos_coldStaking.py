@@ -9,11 +9,12 @@ from time import sleep
 
 from test_framework.messages import CTransaction, CTxIn, CTxOut, COIN, COutPoint
 from test_framework.mininode import network_thread_start
-from test_framework.digiwage_node import DigiwageTestNode
+from test_framework.pivx_node import DigiwageTestNode
 from test_framework.script import CScript, OP_CHECKSIG
 from test_framework.test_framework import DigiwageTestFramework
 from test_framework.util import connect_nodes_bi, p2p_port, bytes_to_hex_str, set_node_times, \
-    assert_equal, assert_greater_than, sync_blocks, sync_mempools, assert_raises_rpc_error
+    assert_equal, assert_greater_than, sync_blocks, sync_chain, sync_mempools, assert_raises_rpc_error, \
+    REGTEST_POW_REWARD, REGTEST_STAKE_MODIFIER_V2_HEIGHT
 
 # filter utxos based on first 5 bytes of scriptPubKey
 def getDelegatedUtxos(utxos):
@@ -25,7 +26,7 @@ class DIGIWAGE_ColdStakingTest(DigiwageTestFramework):
     def set_test_params(self):
         self.num_nodes = 3
         self.extra_args = [[]] * self.num_nodes
-        self.extra_args[0].append('-sporkkey=932HEevBSujW2ud7RfB1YF91AFygbBRQj3de3LyaCRqNzKKgWXi')
+        self.extra_args[0].append('-sporkkey=9JaEeWWSGK9K7UGkgJ91AowCVAuRnpAR2ACVzYUk9ftUwJuf5zW')
 
     def setup_chain(self):
         # Start with PoW cache: 200 blocks
@@ -83,26 +84,29 @@ class DIGIWAGE_ColdStakingTest(DigiwageTestFramework):
         self.description = "Performs tests on the Cold Staking P2CS implementation"
         self.init_test()
         NUM_OF_INPUTS = 20
-        INPUT_VALUE = 249
+        INPUT_VALUE = REGTEST_POW_REWARD - 1
 
         # nodes[0] - coin-owner
         # nodes[1] - cold-staker
 
-        # 1) nodes[0] and nodes[2] mine 25 blocks each
+        # 1) nodes[0] and nodes[2] advance the chain past modifier V2 activation.
         # --------------------------------------------
         print("*** 1 ***")
-        self.log.info("Mining 50 Blocks...")
+        target_height = REGTEST_STAKE_MODIFIER_V2_HEIGHT + 10
+        blocks_per_miner = (target_height - self.nodes[0].getblockcount()) // 2
+        self.log.info("Mining through height %d for modifier V2", target_height)
         for peer in [0, 2]:
-            for j in range(25):
-                self.mocktime = self.generate_pow(peer, self.mocktime)
+            for _ in range(blocks_per_miner):
+                self.mocktime = self.generate_pos(peer, self.mocktime)
             sync_blocks(self.nodes)
+        assert_equal(self.nodes[0].getblockcount(), target_height)
 
         # 2) node[1] sends his entire balance (50 mature rewards) to node[2]
         #  - node[2] stakes a block - node[1] locks the change
         print("*** 2 ***")
         self.log.info("Emptying node1 balance")
-        assert_equal(self.nodes[1].getbalance(), 50 * 250)
-        txid = self.nodes[1].sendtoaddress(self.nodes[2].getnewaddress(), (50 * 250 - 0.01))
+        assert_equal(self.nodes[1].getbalance(), 50 * REGTEST_POW_REWARD)
+        txid = self.nodes[1].sendtoaddress(self.nodes[2].getnewaddress(), (50 * REGTEST_POW_REWARD - 0.01))
         assert (txid is not None)
         sync_mempools(self.nodes)
         self.mocktime = self.generate_pos(2, self.mocktime)
@@ -144,11 +148,11 @@ class DIGIWAGE_ColdStakingTest(DigiwageTestFramework):
         print("*** 5 ***")
         self.log.info("First check warning when using external addresses...")
         assert_raises_rpc_error(-5, "Only the owner of the key to owneraddress will be allowed to spend these coins",
-                                self.nodes[0].delegatestake, staker_address, INPUT_VALUE, "yCgCXC8N5VThhfiaVuKaNLkNnrWduzVnoT")
+                                self.nodes[0].delegatestake, staker_address, INPUT_VALUE, "tK7opeGik7JYAJ5vwFmGK3WbYTihqjCX3s")
         self.log.info("Good. Warning triggered.")
 
         self.log.info("Now force the use of external address creating (but not sending) the delegation...")
-        res = self.nodes[0].rawdelegatestake(staker_address, INPUT_VALUE, "yCgCXC8N5VThhfiaVuKaNLkNnrWduzVnoT", True)
+        res = self.nodes[0].rawdelegatestake(staker_address, INPUT_VALUE, "tK7opeGik7JYAJ5vwFmGK3WbYTihqjCX3s", True)
         assert(res is not None and res != "")
         self.log.info("Good. Warning NOT triggered.")
 
@@ -197,6 +201,21 @@ class DIGIWAGE_ColdStakingTest(DigiwageTestFramework):
         self.log.info("Balances check out after spend")
         assert_equal(NUM_OF_INPUTS-1, len(self.nodes[0].listcoldutxos()))
 
+        # Regtest requires 50 confirmations for stake inputs. Mature all
+        # surviving delegations using the other wallets before testing the
+        # whitelist; otherwise zero stakeable coins proves only immaturity.
+        STAKE_MIN_DEPTH = 50
+        delegated_utxos = getDelegatedUtxos(self.nodes[0].listunspent())
+        assert_equal(len(delegated_utxos), NUM_OF_INPUTS - 1)
+        missing_depth = max(0, STAKE_MIN_DEPTH - min(u["confirmations"] for u in delegated_utxos))
+        for i in range(missing_depth):
+            self.mocktime = self.generate_pos(2 if i % 2 == 0 else 0, self.mocktime)
+            sync_chain(self.nodes, wait=0.1)
+        delegated_utxos = getDelegatedUtxos(self.nodes[0].listunspent())
+        assert_equal(len(delegated_utxos), NUM_OF_INPUTS - 1)
+        assert min(u["confirmations"] for u in delegated_utxos) >= STAKE_MIN_DEPTH
+        self.checkBalances()
+
         # 7) check that the staker CANNOT use the coins to stake yet.
         # He needs to whitelist the owner first.
         # -----------------------------------------------------------
@@ -241,7 +260,7 @@ class DIGIWAGE_ColdStakingTest(DigiwageTestFramework):
 
         # check balances after staked block.
         self.expected_balance -= INPUT_VALUE
-        self.expected_immature_balance += (INPUT_VALUE + 250)
+        self.expected_immature_balance += (INPUT_VALUE + REGTEST_POW_REWARD)
         self.checkBalances()
         self.log.info("Balances check out after staked block")
 
@@ -258,19 +277,19 @@ class DIGIWAGE_ColdStakingTest(DigiwageTestFramework):
         # Try to submit the block
         ret = self.nodes[1].submitblock(bytes_to_hex_str(new_block.serialize()))
         self.log.info("Block %s submitted." % new_block.hash)
-        assert(ret is None)
+        assert_equal(ret, None)
 
         # Verify that nodes[0] accepts it
         sync_blocks(self.nodes)
         assert_equal(self.nodes[0].getblockcount(), self.nodes[1].getblockcount())
         assert_equal(new_block.hash, self.nodes[0].getbestblockhash())
         self.log.info("Great. Cold-staked block was accepted!")
-        self.mocktime += 60
+        self.mocktime = new_block.nTime + 60
         set_node_times(self.nodes, self.mocktime)
 
         # check balances after staked block.
         self.expected_balance -= INPUT_VALUE
-        self.expected_immature_balance += (INPUT_VALUE + 250)
+        self.expected_immature_balance += (INPUT_VALUE + REGTEST_POW_REWARD)
         self.checkBalances()
         self.log.info("Balances check out after staked block")
 

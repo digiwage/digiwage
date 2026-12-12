@@ -7,11 +7,14 @@
 import time
 
 from test_framework.test_framework import DigiwageTestFramework
+from test_framework.address import b58decode, TESTNET_WIF_PREFIX
+from test_framework.script import hash256
 from test_framework.util import (
     assert_equal,
     assert_raises_rpc_error,
     assert_greater_than,
     assert_greater_than_or_equal,
+    wait_until,
 )
 
 class WalletEncryptionTest(DigiwageTestFramework):
@@ -26,8 +29,12 @@ class WalletEncryptionTest(DigiwageTestFramework):
         # Make sure the wallet isn't encrypted first
         address = self.nodes[0].getnewaddress()
         privkey = self.nodes[0].dumpprivkey(address)
-        assert_equal(privkey[:1], "c")
         assert_equal(len(privkey), 52)
+        decoded = b58decode(privkey)
+        assert_equal(len(decoded), 38)
+        assert_equal(decoded[0], TESTNET_WIF_PREFIX)
+        assert_equal(decoded[-5], 1)  # compressed key marker
+        assert_equal(decoded[-4:], hash256(decoded[:-4])[:4])
 
         # Encrypt the wallet
         self.nodes[0].node_encrypt_wallet(passphrase)
@@ -40,8 +47,8 @@ class WalletEncryptionTest(DigiwageTestFramework):
         self.nodes[0].walletpassphrase(passphrase, 2)
         assert_equal(privkey, self.nodes[0].dumpprivkey(address))
 
-        # Check that the timeout is right
-        time.sleep(2)
+        # Wait for the asynchronous RPC timer to relock, with a bounded grace period.
+        wait_until(lambda: self.nodes[0].getwalletinfo()['unlocked_until'] == 0, timeout=7)
         assert_raises_rpc_error(-13, "Please enter the wallet passphrase with walletpassphrase first", self.nodes[0].dumpprivkey, address)
 
         # Test wrong passphrase

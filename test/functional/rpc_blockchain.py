@@ -65,11 +65,17 @@ class BlockchainTest(DigiwageTestFramework):
         node = self.nodes[0]
         res = node.gettxoutsetinfo()
 
-        assert_equal(res['total_amount'], Decimal('50000.00000000'))
+        # Block 1 uses GetBlockValue(0); blocks 2..200 use 120 WAGE.
+        assert_equal(res['total_amount'], Decimal(27179800 + 199 * 120))
         assert_equal(res['transactions'], 200)
         assert_equal(res['height'], 200)
         assert_equal(res['txouts'], 200)
-        assert_equal(res['bytes_serialized'], 14073),
+        # CCoins serialization: 32-byte txid, one-byte version and header,
+        # 33-byte compressed P2PK script, one-byte compressed 120 WAGE amount,
+        # and one-byte height (two bytes from height 128 onwards). The first
+        # block's 27,179,800 WAGE amount takes four bytes rather than one.
+        expected_size = 200 * (32 + 1 + 1 + 33 + 1 + 1) + (200 - 127) + 3
+        assert_equal(res['bytes_serialized'], expected_size)
         assert_equal(len(res['bestblock']), 64)
         assert_equal(len(res['hash_serialized']), 64)
 

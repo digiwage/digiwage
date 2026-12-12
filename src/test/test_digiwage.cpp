@@ -31,6 +31,9 @@ FastRandomContext insecure_rand_ctx(insecure_rand_seed);
 
 BasicTestingSetup::BasicTestingSetup()
 {
+        // Match application startup; initialize Winsock once per test process.
+        static const bool networkingInitialized = SetupNetworking();
+        BOOST_REQUIRE_MESSAGE(networkingInitialized, "Unable to initialize test networking");
         RandomInit();
         ECC_Start();
         SetupEnvironment();

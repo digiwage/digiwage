@@ -10,9 +10,12 @@ This file is modified from python-bitcoinlib.
 import ctypes
 import ctypes.util
 import hashlib
+import os
 import sys
 
-ssl = ctypes.cdll.LoadLibrary(ctypes.util.find_library ('ssl') or 'libeay32')
+ssl = ctypes.cdll.LoadLibrary(
+    os.environ.get("V2_TEST_LIBCRYPTO") or ctypes.util.find_library("ssl") or "libeay32"
+)
 
 ssl.BN_new.restype = ctypes.c_void_p
 ssl.BN_new.argtypes = []

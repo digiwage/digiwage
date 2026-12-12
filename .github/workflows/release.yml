@@ -48,7 +48,21 @@ jobs:
               .status == "completed" and .conclusion == "success"
             ' <<< "$run" >/dev/null
 
-          tag="digiwage-v2.0.1-${GITHUB_SHA:0:12}"
+          attempt=$(jq -er '.run_attempt' <<< "$run")
+          [[ $attempt =~ ^[1-9][0-9]*$ ]]
+          jobs=$(gh api --paginate --slurp "$repo/actions/runs/$BUILD_RUN_ID/attempts/$attempt/jobs?per_page=100")
+          for job in 'Build linux-x86_64' 'Build linux-arm64' 'Build windows-x86_64' \
+            'Verify Windows x86_64 wallet' 'Build macos-x86_64' 'Build macos-arm64'; do
+            jq -e --arg job "$job" '
+              [.[].jobs[] | select(.name == $job)] |
+              length == 1 and all(.[]; .status == "completed" and .conclusion == "success")
+            ' <<< "$jobs" >/dev/null
+          done
+
+          configure=$(gh api "$repo/contents/configure.ac?ref=$GITHUB_SHA" --jq .content | base64 --decode)
+          version=$(awk -F'[, )]+' '/^define\(_CLIENT_VERSION_(MAJOR|MINOR|REVISION),/ {print $2}' <<< "$configure" | paste -sd . -)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="digiwage-v$version-${GITHUB_SHA:0:12}"
           existing_refs=$(gh api "$repo/git/matching-refs/tags/$tag")
           jq -e 'length == 0' <<< "$existing_refs" >/dev/null
           existing_releases=$(gh api --paginate --slurp "$repo/releases?per_page=100")
@@ -57,13 +71,9 @@ jobs:
           mkdir "$RUNNER_TEMP/v2-release"
           cd "$RUNNER_TEMP/v2-release"
           assets=()
-          for target in linux-x86_64 linux-arm64 windows-x86_64 source; do
-            extension=tar.gz
-            if [[ $target == windows-* ]]; then extension=zip; fi
-            stem="$tag-$target"
-            asset="$stem.$extension"
-            artifact_name="digiwage-v2-$target"
-            if [[ $target == source ]]; then artifact_name=digiwage-v2-corresponding-source; fi
+          download_artifact() {
+            local artifact_name=$1 result metadata artifact_id digest
+            shift
             result=$(gh api "$repo/actions/runs/$BUILD_RUN_ID/artifacts?name=$artifact_name")
             metadata=$(jq -er --arg name "$artifact_name" '
               select(.total_count == 1) | .artifacts[0] |
@@ -75,34 +85,66 @@ jobs:
               -H "Authorization: Bearer $GH_TOKEN" \
               "$GITHUB_API_URL/$repo/actions/artifacts/$artifact_id/zip" -o artifact.zip
             printf '%s  artifact.zip\n' "${digest#sha256:}" | sha256sum --check --strict
+            local inventory expected
+            inventory=$(unzip -Z1 artifact.zip | LC_ALL=C sort)
+            expected=$(printf '%s\n' SHA256SUMS.txt "$@" | LC_ALL=C sort)
+            [[ $inventory == "$expected" ]]
+            local name
+            for name in "$@"; do unzip -p artifact.zip "$name" > "$name"; done
+            local checksums actual
+            checksums=$(unzip -p artifact.zip SHA256SUMS.txt | LC_ALL=C sort)
+            actual=$(sha256sum "$@" | LC_ALL=C sort)
+            [[ $checksums == "$actual" ]]
+          }
 
-            unzip -p artifact.zip "$asset" > "$asset"
-            manifest=$(unzip -p artifact.zip SHA256SUMS.txt)
-            actual=$(sha256sum "$asset")
-            [[ $manifest == "$actual" ]]
+          for target in linux-x86_64 linux-arm64 windows-x86_64 source; do
+            extension=tar.gz
+            if [[ $target == windows-* ]]; then extension=zip; fi
+            stem="$tag-$target"
+            asset="$stem.$extension"
+            artifact_name="digiwage-v2-$target"
+            if [[ $target == source ]]; then artifact_name=digiwage-v2-corresponding-source; fi
+            download_artifact "$artifact_name" "$asset"
             if [[ $extension == zip ]]; then
               commit=$(unzip -p "$asset" "$stem/SOURCE_COMMIT.txt")
             else
               commit=$(tar -xOzf "$asset" "$stem/SOURCE_COMMIT.txt")
             fi
             [[ $commit == "$GITHUB_SHA" ]]
-            printf '%s\n' "$actual" >> SHA256SUMS.txt
             assets+=("$asset")
           done
+          for architecture in x86_64 arm64; do
+            stem="digiwage-$version-$architecture-apple-darwin"
+            download_artifact "digiwage-v2-macos-$architecture" "$stem.dmg" "$stem.tar.gz" MACOS_BUILD.txt
+            [[ $(tar -xOzf "$stem.tar.gz" "$stem/SOURCE_COMMIT.txt") == "$GITHUB_SHA" ]]
+            [[ $(tar -xOzf "$stem.tar.gz" "$stem/MACOS_BUILD.txt") == "$(cat MACOS_BUILD.txt)" ]]
+            grep -Fx "commit=$GITHUB_SHA" MACOS_BUILD.txt
+            grep -Fx "architecture=$architecture" MACOS_BUILD.txt
+            grep -Fx "version=$version" MACOS_BUILD.txt
+            grep -Fx "minimum_macos=13.0" MACOS_BUILD.txt
+            grep -Fx "signing=ad-hoc" MACOS_BUILD.txt
+            grep -Fx "notarized=false" MACOS_BUILD.txt
+            dependencies="$stem-dependencies"
+            download_artifact "digiwage-v2-macos-$architecture-dependencies" "$dependencies.tar.gz"
+            [[ $(tar -xOzf "$dependencies.tar.gz" "$dependencies/SOURCE_COMMIT.txt") == "$GITHUB_SHA" ]]
+            assets+=("$stem.dmg" "$stem.tar.gz" "$dependencies.tar.gz")
+          done
+          sha256sum "${assets[@]}" > SHA256SUMS.txt
           sha256sum --check --strict SHA256SUMS.txt
 
           build_url=$(jq -r .html_url <<< "$run")
           gh release create "$tag" "${assets[@]}" SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --draft --prerelease --latest=false \
-            --title "DigiWage Core V2.0.1 (${GITHUB_SHA:0:12})" --notes-file - <<NOTES
-          DigiWage Core V2.0.1
+            --title "DigiWage Core V$version (${GITHUB_SHA:0:12})" --notes-file - <<NOTES
+          DigiWage Core V$version
 
           Source commit: $GITHUB_SHA
           Verified build: $build_url
 
-          Targets: Linux x86_64, Linux ARM64 and Windows x86_64.
+          Targets: Linux x86_64, Linux ARM64, Windows x86_64, macOS Intel and macOS Apple Silicon.
+          macOS app bundles use ad-hoc signing and have not been notarized.
           Packages contain licensing notices and build provenance.
-          The corresponding-source archive includes Core, the V2 build recipes and verified dependency sources.
+          The corresponding-source archive includes Core and the V2 build recipes. macOS dependency archives accompany it.
           Verify the downloaded archives against SHA256SUMS.txt.
           NOTES

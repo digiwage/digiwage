@@ -78,7 +78,7 @@ UniValue getinfo(const UniValue& params, bool fHelp)
             "     \"total\" : n,        (numeric) The total supply of all zWAGE denominations\n"
             "  }\n"
             "  \"burned\" : \"supply\"         (numeric) The total amount of WAGE burned (In fees and unspendable outputs)\n"
-            "  \"keypoololdest\": xxxxxx,      (numeric) the timestamp (seconds since GMT epoch) of the oldest pre-generated key in the key pool\n"
+            "  \"keypoololdest\": xxxxxx,      (numeric) the timestamp (seconds since GMT epoch) of the oldest pre-generated key in the key pool (current time if all pools are empty)\n"
             "  \"keypoolsize\": xxxx,          (numeric) how many new keys are pre-generated\n"
             "  \"unlocked_until\": ttt,        (numeric) the timestamp in seconds since epoch (midnight Jan 1 1970 GMT) that the wallet is unlocked for transfers, or 0 if the wallet is locked\n"
             "  \"paytxfee\": x.xxxx,           (numeric) the transaction fee set in WAGE/kb\n"

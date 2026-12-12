@@ -6,27 +6,38 @@
 
 from test_framework.test_framework import DigiwageTestFramework
 from test_framework.util import *
+from test_framework.messages import CTransaction, FromHex, ToHex
 
 class TxnMallTest(DigiwageTestFramework):
     def set_test_params(self):
         self.num_nodes = 4
+        self.setup_clean_chain = True
 
     def add_options(self, parser):
         parser.add_option("--mineblock", dest="mine_block", default=False, action="store_true",
                           help="Test double-spend of 1-confirmed transaction")
 
     def setup_network(self):
-        # Start with split network:
-        super(TxnMallTest, self).setup_network()
-        disconnect_nodes(self.nodes[1], 2)
-        disconnect_nodes(self.nodes[2], 1)
+        super().setup_network()
+        # Stay below the PoS transition. Give the initial distribution to node 3,
+        # and node 0 sixty mature ordinary rewards plus ten immature rewards.
+        self.nodes[3].generate(1)
+        self.sync_all()
+        self.nodes[0].generate(70)
+        self.sync_all()
+        assert_equal(self.nodes[0].getblockcount(), 71)
+        # Label the reserved mining key after mining, as in the legacy test.
+        for node in self.nodes:
+            node.getnewaddress("")
+        self.split_network()
 
     def run_test(self):
-        # All nodes should start with 1,250 BTC:
-        starting_balance = 6250
-        for i in range(4):
-            assert_equal(self.nodes[i].getbalance(), starting_balance)
-            self.nodes[i].getnewaddress("")  # bug workaround, coins generated assigned to first getnewaddress!
+        starting_balance = 60 * REGTEST_POW_REWARD
+        assert_equal(self.nodes[0].getbalance(), starting_balance)
+        assert_equal(self.nodes[0].getbalance(""), starting_balance)
+        assert_equal(self.nodes[1].getbalance(), 0)
+        assert_equal(self.nodes[2].getbalance(), 0)
+        assert_equal(self.nodes[3].getbalance(), REGTEST_FIRST_COINBASE)
 
         # Assign coins to foo and bar accounts:
         self.nodes[0].settxfee(.001)
@@ -50,24 +61,10 @@ class TxnMallTest(DigiwageTestFramework):
         txid2 = self.nodes[0].sendfrom("bar", node1_address, (20 * 5), 0)
 
         # Construct a clone of tx1, to be malleated
-        rawtx1 = self.nodes[0].getrawtransaction(txid1,1)
-        clone_inputs = [{"txid":rawtx1["vin"][0]["txid"],"vout":rawtx1["vin"][0]["vout"]}]
-        clone_outputs = {rawtx1["vout"][0]["scriptPubKey"]["addresses"][0]:float(rawtx1["vout"][0]["value"]),
-                         rawtx1["vout"][1]["scriptPubKey"]["addresses"][0]:float(rawtx1["vout"][1]["value"])}
-        clone_locktime = rawtx1["locktime"]
-        clone_raw = self.nodes[0].createrawtransaction(clone_inputs, clone_outputs, clone_locktime)
-
-        # createrawtransaction randomizes the order of its outputs, so swap them if necessary.
-        # output 0 is at version+#inputs+input+sigstub+sequence+#outputs
-        # 40 BTC serialized is 00286bee00000000
-        pos0 = 2*(4+1+36+1+4+1)
-        hex40 = "00286bee00000000"
-        output_len = 16 + 2 + 2 * int("0x" + clone_raw[pos0 + 16 : pos0 + 16 + 2], 0)
-        if (rawtx1["vout"][0]["value"] == 40 and clone_raw[pos0 : pos0 + 16] != hex40 or
-            rawtx1["vout"][0]["value"] != 40 and clone_raw[pos0 : pos0 + 16] == hex40):
-            output0 = clone_raw[pos0 : pos0 + output_len]
-            output1 = clone_raw[pos0 + output_len : pos0 + 2 * output_len]
-            clone_raw = clone_raw[:pos0] + output1 + output0 + clone_raw[pos0 + 2 * output_len:]
+        original = FromHex(CTransaction(), self.nodes[0].getrawtransaction(txid1))
+        for txin in original.vin:
+            txin.scriptSig = b""
+        clone_raw = ToHex(original)
 
         # Use a different signature hash type to sign.  This creates an equivalent but malleated clone.
         # Don't send the clone anywhere yet
@@ -82,10 +79,10 @@ class TxnMallTest(DigiwageTestFramework):
         tx1 = self.nodes[0].gettransaction(txid1)
         tx2 = self.nodes[0].gettransaction(txid2)
 
-        # Node0's balance should be starting balance, plus 50BTC for another
-        # matured block, minus tx1 and tx2 amounts, and minus transaction fees:
+        # Node0's balance includes any newly matured PoW reward, less the
+        # two payments and transaction fees.
         expected = starting_balance + fund_foo_tx["fee"] + fund_bar_tx["fee"]
-        if self.options.mine_block: expected += 250
+        if self.options.mine_block: expected += REGTEST_POW_REWARD
         expected += tx1["amount"] + tx1["fee"]
         expected += tx2["amount"] + tx2["fee"]
         assert_equal(self.nodes[0].getbalance(), expected)
@@ -130,11 +127,11 @@ class TxnMallTest(DigiwageTestFramework):
         assert_equal(tx1_clone["confirmations"], 2)
         assert_equal(tx2["confirmations"], 1)
 
-        # Check node0's total balance; should be same as before the clone, + 100 BTC for 2 matured,
-        # less possible orphaned matured subsidy
-        expected += 500
+        # Two rewards mature on the winning chain; the orphaned branch
+        # contributes no additional matured reward.
+        expected += 2 * REGTEST_POW_REWARD
         if (self.options.mine_block):
-            expected -= 250
+            expected -= REGTEST_POW_REWARD
         assert_equal(self.nodes[0].getbalance(), expected)
         assert_equal(self.nodes[0].getbalance("*", 0), expected)
 
@@ -149,7 +146,7 @@ class TxnMallTest(DigiwageTestFramework):
                                                                 + fund_foo_tx["fee"]
                                                                 -   (29 * 5)
                                                                 + fund_bar_tx["fee"]
-                                                                +  500)
+                                                                + 2 * REGTEST_POW_REWARD)
 
         # Node1's "from0" account balance
         assert_equal(self.nodes[1].getbalance("from0", 0), -(tx1["amount"] + tx2["amount"]))

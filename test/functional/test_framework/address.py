@@ -69,8 +69,8 @@ def b58encode(v):
 
     return (__b58chars[0] * nPad) + result
 
-WIF_PREFIX = 212            #d4
-TESTNET_WIF_PREFIX = 239    #ef
+WIF_PREFIX = 89
+TESTNET_WIF_PREFIX = 247
 
 def wif_to_privkey(secretString):
     wif_compressed = 52 == len(secretString)
@@ -96,10 +96,10 @@ def wif_to_privkey(secretString):
 
 PK_ADD_VERSION = 30
 COLD_ADD_VERSION = 63
-TNET_PK_ADD_VERSION = 139
+TNET_PK_ADD_VERSION = 127
 TNET_COLD_ADD_VERSION = 73
-SCRIPT_VERSION = 13
-TNET_SCRIPT_VERSION = 19
+SCRIPT_VERSION = 90
+TNET_SCRIPT_VERSION = 125
 
 def byte_to_base58(b, version):
     data = bytes([version]) + b
@@ -111,7 +111,7 @@ def keyhash_to_p2pkh(hash, main=False, isCold=False):
     if isCold:
         version = COLD_ADD_VERSION if main else TNET_COLD_ADD_VERSION
     else:
-        version = PK_ADD_VERSION if main else COLD_ADD_VERSION
+        version = PK_ADD_VERSION if main else TNET_PK_ADD_VERSION
     return byte_to_base58(hash, version)
 
 def scripthash_to_p2sh(hash, main = False):

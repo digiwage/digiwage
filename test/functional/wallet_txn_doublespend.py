@@ -11,23 +11,33 @@ import time
 class TxnMallTest(DigiwageTestFramework):
     def set_test_params(self):
         self.num_nodes = 4
+        self.setup_clean_chain = True
 
     def add_options(self, parser):
         parser.add_option("--mineblock", dest="mine_block", default=False, action="store_true",
                           help="Test double-spend of 1-confirmed transaction")
 
     def setup_network(self):
-        # Start with split network:
         super().setup_network()
-        disconnect_nodes(self.nodes[1], 2)
-        disconnect_nodes(self.nodes[2], 1)
+        # Stay below the PoS transition. Give the initial distribution to node 3,
+        # and node 0 sixty mature ordinary rewards plus ten immature rewards.
+        self.nodes[3].generate(1)
+        self.sync_all()
+        self.nodes[0].generate(70)
+        self.sync_all()
+        assert_equal(self.nodes[0].getblockcount(), 71)
+        # Label the reserved mining key after mining, as in the legacy test.
+        for node in self.nodes:
+            node.getnewaddress("")
+        self.split_network()
 
     def run_test(self):
-        # All nodes should start with 6,250 PIV:
-        starting_balance = 6250
-        for i in range(4):
-            assert_equal(self.nodes[i].getbalance(), starting_balance)
-            self.nodes[i].getnewaddress("")  # bug workaround, coins generated assigned to first getnewaddress!
+        starting_balance = 60 * REGTEST_POW_REWARD
+        assert_equal(self.nodes[0].getbalance(), starting_balance)
+        assert_equal(self.nodes[0].getbalance(""), starting_balance)
+        assert_equal(self.nodes[1].getbalance(), 0)
+        assert_equal(self.nodes[2].getbalance(), 0)
+        assert_equal(self.nodes[3].getbalance(), REGTEST_FIRST_COINBASE)
 
         # Assign coins to foo and bar accounts:
         node0_address_foo = self.nodes[0].getnewaddress("foo")
@@ -44,7 +54,7 @@ class TxnMallTest(DigiwageTestFramework):
         # Coins are sent to node1_address
         node1_address = self.nodes[1].getnewaddress("from0")
 
-        # First: use raw transaction API to send 1240 BTC to node1_address,
+        # First: use raw transaction API to send 6200 WAGE to node1_address,
         # but don't broadcast:
         doublespend_fee = Decimal('-.02')
         rawtx_input_0 = {}
@@ -62,9 +72,25 @@ class TxnMallTest(DigiwageTestFramework):
         doublespend = self.nodes[0].signrawtransaction(rawtx)
         assert_equal(doublespend["complete"], True)
 
-        # Create two spends using 1 50 BTC coin each
-        txid1 = self.nodes[0].sendfrom("foo", node1_address, (40 * 5), 0)
-        txid2 = self.nodes[0].sendfrom("bar", node1_address, (20 * 5), 0)
+        # sendfrom checks an account balance, but coin selection is wallet-wide.
+        # Restrict selection to the two outputs we actually intend to conflict with.
+        def spend_only(account, outpoint, amount):
+            node = self.nodes[0]
+            available = [{'txid': u['txid'], 'vout': u['vout']}
+                         for u in node.listunspent(0) if u['spendable']]
+            assert outpoint in available
+            others = [u for u in available if u != outpoint]
+            assert_equal(node.lockunspent(False, others), True)
+            try:
+                txid = node.sendfrom(account, node1_address, amount, 0)
+                vin = node.getrawtransaction(txid, 1)['vin']
+                assert_equal([{'txid': i['txid'], 'vout': i['vout']} for i in vin], [outpoint])
+                return txid
+            finally:
+                assert_equal(node.lockunspent(True), True)
+
+        txid1 = spend_only("foo", rawtx_input_0, 40 * 5)
+        txid2 = spend_only("bar", rawtx_input_1, 20 * 5)
 
         # Have node0 mine a block:
         if (self.options.mine_block):
@@ -74,10 +100,10 @@ class TxnMallTest(DigiwageTestFramework):
         tx1 = self.nodes[0].gettransaction(txid1)
         tx2 = self.nodes[0].gettransaction(txid2)
 
-        # Node0's balance should be starting balance, plus 50BTC for another
-        # matured block, minus 40, minus 20, and minus transaction fees:
+        # Node0's balance includes any newly matured PoW reward, less the
+        # two payments and transaction fees.
         expected = starting_balance + fund_foo_tx["fee"] + fund_bar_tx["fee"]
-        if self.options.mine_block: expected += 250
+        if self.options.mine_block: expected += REGTEST_POW_REWARD
         expected += tx1["amount"] + tx1["fee"]
         expected += tx2["amount"] + tx2["fee"]
         assert_equal(self.nodes[0].getbalance(), expected)
@@ -120,10 +146,9 @@ class TxnMallTest(DigiwageTestFramework):
         assert_equal(tx1["bcconfirmations"], -2)
         assert_equal(tx2["bcconfirmations"], -2)
 
-        # Node0's total balance should be starting balance, plus 100BTC for
-        # two more matured blocks, minus 1240 for the double-spend, plus fees (which are
-        # negative):
-        expected = starting_balance + 500 - (1240 * 5) + fund_foo_tx["fee"] + fund_bar_tx["fee"] + doublespend_fee
+        # Node0's total balance includes two newly matured rewards, less
+        # the winning double-spend payment and fees.
+        expected = starting_balance + 2 * REGTEST_POW_REWARD - (1240 * 5) + fund_foo_tx["fee"] + fund_bar_tx["fee"] + doublespend_fee
         assert_equal(self.nodes[0].getbalance(), expected)
         assert_equal(self.nodes[0].getbalance("*"), expected)
 
