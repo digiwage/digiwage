@@ -16,6 +16,7 @@ endef
 define $(package)_preprocess_cmds
   sed -i.old 's/__atomic_compare_exchange/__atomic_compare_exchange_db/' dbinc/atomic.h && \
   sed -i.old 's/atomic_init/atomic_init_db/' dbinc/atomic.h mp/mp_region.c mp/mp_mvcc.c mp/mp_fget.c mutex/mut_method.c mutex/mut_tas.c && \
+  $(if $(filter 1,$(V2_NATIVE_MACOS)),perl -pi -e 's/^#include <pthread.h>/#include <stdlib.h>\n#include <pthread.h>/; s/^main\(\)/int main(void)/' dist/configure &&) \
   cp -f $(BASEDIR)/config.guess $(BASEDIR)/config.sub dist
 endef
 

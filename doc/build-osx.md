@@ -3,6 +3,63 @@ macOS Build Instructions and Notes
 The commands in this guide should be executed in a Terminal application.
 The built-in one is located in `/Applications/Utilities/Terminal.app`.
 
+Native V2 build and release
+---------------------------
+
+The V2 GitHub Actions build uses native Intel and Apple Silicon macOS 15
+runners. It targets macOS 13 or later and uses the SDK supplied by the
+selected Apple toolchain. Use a current full Xcode installation for the
+source Qt build and packaging. Homebrew supplies build tools only.
+
+From the repository root, select the target for your Mac and use the same
+entry points as the workflow:
+
+```bash
+case "$(uname -m)" in
+  x86_64) export TARGET=macos-x86_64 HOST=x86_64-apple-darwin ;;
+  arm64) export TARGET=macos-arm64 HOST=aarch64-apple-darwin ;;
+  *) exit 1 ;;
+esac
+export RUNNER_TEMP="$(mktemp -d)"
+export GITHUB_OUTPUT="$RUNNER_TEMP/build-output"
+export GITHUB_PATH="$RUNNER_TEMP/build-path"
+bash contrib/ci/build-v2-macos.sh toolchain
+export PATH="$(brew --prefix python@3.11)/libexec/bin:$PATH"
+for step in depends configure; do
+  bash contrib/ci/build-v2-macos.sh "$step" || exit
+done
+make -j3
+bash contrib/ci/build-v2-macos.sh package
+bash contrib/ci/test-v2-macos.sh "$RUNNER_TEMP"/v2-macos-package/digiwage-*
+QT_QPA_PLATFORM=cocoa make -k -j2 check
+bash contrib/ci/build-v2-macos.sh functional
+bash contrib/ci/build-v2-macos.sh source
+```
+
+The build verifies source hashes for Qt 5.15.19, Boost 1.85.0, OpenSSL
+3.5.10 and GMP 6.3.0. The macOS build links Berkeley DB 4.8.30 to retain the
+existing wallet database format. The test harness uses Python 3.11 for its legacy asyncore interface and a
+test-only dynamic image of the pinned libcrypto. The transaction signing implementation
+and bundled secp256k1 sources are shared with other platforms.
+
+Each native build produces a DMG and tarball named
+`digiwage-VERSION-ARCH-apple-darwin`, where `ARCH` is `x86_64` or
+`arm64`. Both contain DigiWage-Qt.app, the three command-line tools,
+license notices, and source provenance. The Qt frameworks and Cocoa
+plugin are inside the application bundle. The artifact gate checks
+native architecture, relocated libraries, metadata, signatures, package
+integrity, isolated regtest startup and the complete regression suite.
+
+These bundles use ad-hoc signing. Developer ID signing and Apple
+notarization require a separate authorized signing process. The draft
+release workflow identifies the signing status in its release notes.
+
+Historical macOS build notes
+----------------------------
+
+The instructions below describe the older local and Gitian build paths.
+They are retained for reference.
+
 Preparation
 -----------
 Install the macOS command line tools:
