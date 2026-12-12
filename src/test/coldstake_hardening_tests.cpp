@@ -9,8 +9,6 @@
 #include "script/standard.h"
 #include "test/test_digiwage.h"
 
-#include <limits>
-
 #include <boost/test/unit_test.hpp>
 
 BOOST_FIXTURE_TEST_SUITE(coldstake_hardening_tests, BasicTestingSetup)
@@ -66,14 +64,12 @@ BOOST_AUTO_TEST_CASE(coldstake_strict_is_not_a_standard_flag)
     BOOST_CHECK(!(MANDATORY_SCRIPT_VERIFY_FLAGS & SCRIPT_VERIFY_COLDSTAKE_STRICT));
 }
 
-BOOST_AUTO_TEST_CASE(hardening_unset_on_live_networks)
+BOOST_AUTO_TEST_CASE(stake_hardening_activation_heights)
 {
-    // Until a release height is chosen, mainnet and testnet never apply the
-    // new rules, so existing history is never re-validated differently.
     SelectParams(CBaseChainParams::MAIN);
-    BOOST_CHECK_EQUAL(Params().GetConsensus().height_start_StakeHardening, std::numeric_limits<int>::max());
+    BOOST_CHECK_EQUAL(Params().GetConsensus().height_start_StakeHardening, 3580000);
     SelectParams(CBaseChainParams::TESTNET);
-    BOOST_CHECK_EQUAL(Params().GetConsensus().height_start_StakeHardening, std::numeric_limits<int>::max());
+    BOOST_CHECK_EQUAL(Params().GetConsensus().height_start_StakeHardening, 1000);
     SelectParams(CBaseChainParams::MAIN); // restore the fixture default
 }
 

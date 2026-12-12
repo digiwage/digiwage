@@ -52,13 +52,16 @@ jobs:
         run: bash contrib/ci/build-v2.sh configure
 
       - name: Compile Core and tests
+        id: compile
         run: make -j2
 
-      - name: Run Linux unit, Qt, utility and functional tests
+      - name: Run Linux unit, Qt and utility tests
         if: matrix.target != 'windows-x86_64'
-        run: |
-          xvfb-run -a make -j2 check
-          /usr/bin/python3 test/functional/test_runner.py --jobs=2 --combinedlogslen=200
+        run: xvfb-run -a make -k -j2 check
+
+      - name: Run Linux functional tests
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && matrix.target != 'windows-x86_64' }}
+        run: /usr/bin/python3 test/functional/test_runner.py --jobs=2 --combinedlogslen=200
 
       - name: Package and inspect binaries
         run: bash contrib/ci/build-v2.sh package

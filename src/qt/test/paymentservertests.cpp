@@ -71,6 +71,7 @@ void PaymentServerTests::paymentServerTests()
     // Now feed PaymentRequests to server, and observe signals it produces:
     std::vector<unsigned char> data = DecodeBase64(paymentrequest1_BASE64);
     SendCoinsRecipient r = handleRequest(server, data);
+    QVERIFY(r.paymentRequest.IsInitialized());
     QString merchant;
     r.paymentRequest.getMerchant(caStore, merchant);
     QCOMPARE(merchant, QString("testmerchant.org"));
@@ -78,24 +79,28 @@ void PaymentServerTests::paymentServerTests()
     // Version of the above, with an expired certificate:
     data = DecodeBase64(paymentrequest2_BASE64);
     r = handleRequest(server, data);
+    QVERIFY(r.paymentRequest.IsInitialized());
     r.paymentRequest.getMerchant(caStore, merchant);
     QCOMPARE(merchant, QString(""));
 
     // Long certificate chain:
     data = DecodeBase64(paymentrequest3_BASE64);
     r = handleRequest(server, data);
+    QVERIFY(r.paymentRequest.IsInitialized());
     r.paymentRequest.getMerchant(caStore, merchant);
     QCOMPARE(merchant, QString("testmerchant8.org"));
 
     // Long certificate chain, with an expired certificate in the middle:
     data = DecodeBase64(paymentrequest4_BASE64);
     r = handleRequest(server, data);
+    QVERIFY(r.paymentRequest.IsInitialized());
     r.paymentRequest.getMerchant(caStore, merchant);
     QCOMPARE(merchant, QString(""));
 
     // Validly signed, but by a CA not in our root CA list:
     data = DecodeBase64(paymentrequest5_BASE64);
     r = handleRequest(server, data);
+    QVERIFY(r.paymentRequest.IsInitialized());
     r.paymentRequest.getMerchant(caStore, merchant);
     QCOMPARE(merchant, QString(""));
 
@@ -104,6 +109,7 @@ void PaymentServerTests::paymentServerTests()
     PaymentServer::LoadRootCAs(caStore);
     data = DecodeBase64(paymentrequest1_BASE64);
     r = handleRequest(server, data);
+    QVERIFY(r.paymentRequest.IsInitialized());
     r.paymentRequest.getMerchant(caStore, merchant);
     QCOMPARE(merchant, QString(""));
 
