@@ -18,10 +18,10 @@
 #include <boost/test/unit_test.hpp>
 
 
-static const std::string strSecret1     ("87vK7Vayi3QLsuiva5yWSuVwSMhMcRM9dBsaD6JXMD1P5vnjRFn");
-static const std::string strSecret2     ("87FGYGFDg5SYfdD4XL593hr7do6f52czPecVsYSAXi8N4RGeS9i");
-static const std::string strSecret1C    ("YRYJwfAyJ9c2jhi3T2xQyLijGvM7yLTw4izDaNQLxBzgUYrQiPmJ");
-static const std::string strSecret2C    ("YNZyazHkwUbkmUpEYsBGWwHnHQTy2n9rJy1gS5k54YXVx3pE8n6N");
+static const std::string strSecret1     ("3zpkQyP3tiDVJ1FB4ndc8TkgoKx2eohSqaALCfhG5cBgPSsAfcN");
+static const std::string strSecret2     ("3z9hqk3HrkFh5ijK22jEjG6rzmML7QyHc2uFs7puG7JfMy5WPQF");
+static const std::string strSecret1C    ("EEDkcorKmEv7t45ZRiQa3w5pfUdtHs7X3PNBkVnhZLJ8qqMVq1t7");
+static const std::string strSecret2C    ("EBFRG8y7QZuquqBkXYdRbXesfxkjMJoSHdPecD8RfgpxKLQbDMPC");
 static const CBitcoinAddress addr1 ("DBFi8XAE1rcdCQfkv9w22n8Y9RxgaJnrDD");
 static const CBitcoinAddress addr2 ("DPvKfv1FVp69yZMDzeuugvfZ9pzYiMv1bs");
 static const CBitcoinAddress addr1C("DNPrHK9ezAAUVExFDpZ7EE1xWpPskgp1gP");
@@ -63,10 +63,10 @@ BOOST_FIXTURE_TEST_SUITE(key_tests, TestingSetup)
 BOOST_AUTO_TEST_CASE(key_test1)
 {
     CBitcoinSecret bsecret1, bsecret2, bsecret1C, bsecret2C, baddress1;
-    BOOST_CHECK( bsecret1.SetString (strSecret1));
-    BOOST_CHECK( bsecret2.SetString (strSecret2));
-    BOOST_CHECK( bsecret1C.SetString(strSecret1C));
-    BOOST_CHECK( bsecret2C.SetString(strSecret2C));
+    BOOST_REQUIRE(bsecret1.SetString (strSecret1));
+    BOOST_REQUIRE(bsecret2.SetString (strSecret2));
+    BOOST_REQUIRE(bsecret1C.SetString(strSecret1C));
+    BOOST_REQUIRE(bsecret2C.SetString(strSecret2C));
     BOOST_CHECK(!baddress1.SetString(strAddressBad));
 
     CKey key1  = bsecret1.GetKey();

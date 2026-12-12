@@ -57,13 +57,15 @@ jobs:
           mkdir "$RUNNER_TEMP/v2-release"
           cd "$RUNNER_TEMP/v2-release"
           assets=()
-          for target in linux-x86_64 linux-arm64 windows-x86_64; do
+          for target in linux-x86_64 linux-arm64 windows-x86_64 source; do
             extension=tar.gz
             if [[ $target == windows-* ]]; then extension=zip; fi
             stem="$tag-$target"
             asset="$stem.$extension"
-            result=$(gh api "$repo/actions/runs/$BUILD_RUN_ID/artifacts?name=digiwage-v2-$target")
-            metadata=$(jq -er --arg name "digiwage-v2-$target" '
+            artifact_name="digiwage-v2-$target"
+            if [[ $target == source ]]; then artifact_name=digiwage-v2-corresponding-source; fi
+            result=$(gh api "$repo/actions/runs/$BUILD_RUN_ID/artifacts?name=$artifact_name")
+            metadata=$(jq -er --arg name "$artifact_name" '
               select(.total_count == 1) | .artifacts[0] |
               select(.name == $name and .expired == false) | [.id, .digest] | @tsv
             ' <<< "$result")
@@ -101,5 +103,6 @@ jobs:
 
           Targets: Linux x86_64, Linux ARM64 and Windows x86_64.
           Packages contain licensing notices and build provenance.
+          The corresponding-source archive includes Core, the V2 build recipes and verified dependency sources.
           Verify the downloaded archives against SHA256SUMS.txt.
           NOTES

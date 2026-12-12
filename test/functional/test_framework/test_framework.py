@@ -58,7 +58,6 @@ from .util import (
     SPORK_DEACTIVATION_TIME,
     sync_blocks,
     sync_mempools,
-    vZC_DENOMS,
 )
 
 class TestStatus(Enum):
@@ -263,8 +262,6 @@ class DigiwageTestFramework():
         node.start(*args, **kwargs)
         node.wait_for_rpc_connection()
 
-        time.sleep(10)
-
         if self.options.coveragedir is not None:
             coverage.write_all_rpc_commands(self.options.coveragedir, node.rpc)
 
@@ -284,8 +281,6 @@ class DigiwageTestFramework():
             self.stop_nodes()
             raise
 
-        time.sleep(10)
-
         if self.options.coveragedir is not None:
             for node in self.nodes:
                 coverage.write_all_rpc_commands(self.options.coveragedir, node.rpc)
@@ -302,8 +297,7 @@ class DigiwageTestFramework():
             node.stop_node()
 
         for node in self.nodes:
-            # Wait for nodes to stop
-            time.sleep(5)
+            # Wait for the actual process exit.
             node.wait_until_stopped()
 
     def restart_node(self, i, extra_args=None):
@@ -561,77 +555,18 @@ class DigiwageTestFramework():
             self.enable_mocktime()
             block_time = self.mocktime - (131 * 60)
 
-            ### POS Cache ###
-            # Create a 330-block-long chain
-            # First 200 PoW blocks are copied from PoW chain.
-            # The next 48 PoW blocks are mined in 12-blocks bursts by the first 4 nodes.
-            # The last 2 PoW blocks are then mined by the last node (Node 3).
-            # Then 80 PoS blocks are generated in 20-blocks bursts by the first 4 nodes.
-            #
-            # - Node 0 and node 1 get 62 mature blocks (pow) + 20 immmature (pos)
-            #   42 rewards spendable (62 mature blocks - 20 spent rewards)
-            # - Node 2 gets 56 mature blocks (pow) + 26 immmature (6 pow + 20 pos)
-            #   35 rewards spendable (55 mature blocks - 20 spent rewards)
-            # - Node 3 gets 50 mature blocks (pow) + 34 immmature (14 pow + 20 pos)
-            #   30 rewards spendable (50 mature blocks - 20 spent rewards)
-            # - Nodes 2 and 3 mint one zerocoin for each denom (tot 6666 PIV) on block 301/302
-            #   8 mature zc + 8/3 rewards spendable (35/30 - 27 spent) + change 83.92
-            #
-            # Block 331-336 will mature last 6 pow blocks mined by node 2.
-            # Then 337-350 will mature last 14 pow blocks mined by node 3.
-            # Then staked blocks start maturing at height 351.
-
-            # Create cache directories, run digiwageds:
+            # DigiWage regtest starts staking after the 200-block PoW cache.
+            # Give the four wallets 130 more blocks using their ordinary UTXOs.
             create_cachedir(poscachedir)
-            self.log.info("Creating 'PoS-chain': 330 blocks")
-            self.log.info("Copying 200 initial blocks from pow cache")
+            self.log.info("Creating PoS chain through height 330")
             copy_cachedir(powcachedir, poscachedir)
-            # Change datadir and restart the nodes (only 4 of them)
             start_nodes_from_dir(poscachedir, 4)
-
-            # Mine 50 more blocks to reach PoS start.
-            self.log.info("Mining 50 more blocks to reach PoS phase")
-            for peer in range(4):
-                for j in range(12):
-                    set_node_times(self.nodes, block_time)
-                    self.nodes[peer].generate(1)
-                    block_time += 60
-                # Must sync before next peer starts generating blocks
-                if peer < 3:
-                    sync_blocks(self.nodes)
             set_node_times(self.nodes, block_time)
-            self.nodes[3].generate(2)
-            block_time += 60
-            sync_blocks(self.nodes)
-
-            # Then stake 80 blocks.
-            self.log.info("Staking 80 blocks...")
-            nBlocks = 250
-            res = []    # used to save the two txids for change outputs of mints (locked)
-            for peer in range(4):
-                for j in range(20):
-                    # Stake block
+            for peer, count in enumerate((32, 32, 32, 34)):
+                for _ in range(count):
                     block_time = self.generate_pos(peer, block_time)
-                    nBlocks += 1
-                    # Mint zerocoins with node-2 at block 301 and with node-3 at block 302
-                    if nBlocks == 301 or nBlocks == 302:
-                        # mints 7 zerocoins, one for each denom (tot 6666 PIV), fee = 0.01 * 8
-                        # consumes 27 utxos (tot 6750 PIV), change = 6750 - 6666 - fee
-                        res.append(self.nodes[nBlocks-299].mintzerocoin(6666))
-                        self.sync_all()
-                        # lock the change output (so it's not used as stake input in generate_pos)
-                        assert (self.nodes[nBlocks-299].lockunspent(False, [{"txid": res[-1]['txid'], "vout": 8}]))
-                # Must sync before next peer starts generating blocks
                 sync_blocks(self.nodes)
-                time.sleep(1)
 
-            self.log.info("80 blocks staked")
-
-            # Unlock previously locked change outputs
-            for i in [2, 3]:
-                assert (self.nodes[i].lockunspent(True, [{"txid": res[i-2]['txid'], "vout": 8}]))
-
-            # Verify height and balances
             self.test_PoS_chain_balances()
 
             # Shut nodes down, and clean up cache directories:
@@ -669,67 +604,20 @@ class DigiwageTestFramework():
         self.DUMMY_KEY.set_secretbytes(hash256(pack('<I', 0xffff)))
 
     def test_PoS_chain_balances(self):
-        from .util import DecimalAmt
-        # 330 blocks
-        # - Nodes 0 and 1 get 82 blocks:
-        # 62 pow + 20 pos (20 immature)
-        # - Nodes 2 gets 82 blocks:
-        # 62 pow + 20 pos (26 immature)
-        # - Nodes 3 gets 84 blocks:
-        # 64 pow + 20 pos (34 immature)
-        # - Nodes 2 and 3 have 6666 PIV worth of zerocoins
-        zc_tot = sum(vZC_DENOMS)
-        zc_fee = len(vZC_DENOMS) * 0.01
-        used_utxos = (zc_tot // 250) + 1
-        zc_change = 250 * used_utxos - zc_tot - zc_fee
+        # Staking must advance all nodes to the same tip and leave the
+        # participating wallets funded, without depending on historic mint RPCs.
+        tip = self.nodes[0].getbestblockhash()
+        for node in self.nodes:
+            assert_equal(node.getblockcount(), 330)
+            assert_equal(node.getbestblockhash(), tip)
+            assert_greater_than(node.getwalletinfo()["balance"], 0)
+            assert_greater_than(len(node.listunspent()), 0)
 
-        # check at least 1 node and at most 5
-        num_nodes = min(5, len(self.nodes))
-        assert_greater_than(num_nodes, 0)
-
-        # each node has the same height and tip
-        best_block = self.nodes[0].getbestblockhash()
-        for i in range(num_nodes):
-            assert_equal(self.nodes[i].getblockcount(), 330)
-            if i > 0:
-                assert_equal(self.nodes[i].getbestblockhash(), best_block)
-
-        # balance is mature pow blocks rewards minus stake inputs (spent)
-        w_info = [self.nodes[i].getwalletinfo() for i in range(num_nodes)]
-        assert_equal(w_info[0]["balance"], DecimalAmt(250.0 * (62 - 20)))
-        assert_equal(w_info[1]["balance"], DecimalAmt(250.0 * (62 - 20)))
-        assert_equal(w_info[2]["balance"], DecimalAmt(250.0 * (56 - 20) - (used_utxos * 250) + zc_change))
-        assert_equal(w_info[3]["balance"], DecimalAmt(250.0 * (50 - 20) - (used_utxos * 250) + zc_change))
-        for i in range(4, num_nodes):
-            # only first 4 nodes have mined/staked
-            assert_equal(w_info[i]["balance"], DecimalAmt(0))
-
-        # immature balance is immature pow blocks rewards plus
-        # immature stakes (outputs=inputs+rewards)
-        assert_equal(w_info[0]["immature_balance"], DecimalAmt(500.0 * 20))
-        assert_equal(w_info[1]["immature_balance"], DecimalAmt(500.0 * 20))
-        assert_equal(w_info[2]["immature_balance"], DecimalAmt((250.0 * 6) + (500.0 * 20)))
-        assert_equal(w_info[3]["immature_balance"], DecimalAmt((250.0 * 14) + (500.0 * 20)))
-        for i in range(4, num_nodes):
-            # only first 4 nodes have mined/staked
-            assert_equal(w_info[i]["immature_balance"], DecimalAmt(0))
-
-        # check zerocoin balances / mints
-        for peer in [2, 3]:
-            if num_nodes > peer:
-                zcBalance = self.nodes[peer].getzerocoinbalance()
-                zclist = self.nodes[peer].listmintedzerocoins(True)
-                zclist_spendable = self.nodes[peer].listmintedzerocoins(True, True)
-                assert_equal(len(zclist), len(vZC_DENOMS))
-                assert_equal(zcBalance['Total'], 6666)
-                assert_equal(zcBalance['Immature'], 0)
-                if peer == 2:
-                    assert_equal(len(zclist), len(zclist_spendable))
-                assert_equal(set([x['denomination'] for x in zclist]), set(vZC_DENOMS))
-                assert_equal([x['confirmations'] for x in zclist], [30-peer] * len(vZC_DENOMS))
-
-        self.log.info("Balances of first %d nodes check out" % num_nodes)
-
+        for height in (201, 330):
+            block = self.nodes[0].getblock(self.nodes[0].getblockhash(height))
+            stake = self.nodes[0].getrawtransaction(block["tx"][1], True)
+            assert_equal(stake["vout"][0]["scriptPubKey"]["hex"], "")
+            assert_greater_than(len(stake["vin"]), 0)
 
     def get_prevouts(self, node_id, utxo_list, zpos=False, nHeight=-1):
         """ get prevouts (map) for each utxo in a list

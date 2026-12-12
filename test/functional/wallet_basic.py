@@ -43,15 +43,15 @@ class WalletTest(DigiwageTestFramework):
         self.nodes[0].generate(1)
 
         walletinfo = self.nodes[0].getwalletinfo()
-        assert_equal(walletinfo['immature_balance'], 250)
+        assert_equal(walletinfo['immature_balance'], REGTEST_FIRST_COINBASE)
         assert_equal(walletinfo['balance'], 0)
 
         self.sync_all([self.nodes[0:3]])
-        self.nodes[1].generate(101)
+        self.nodes[1].generate(REGTEST_COINBASE_MATURITY + 1)
         self.sync_all([self.nodes[0:3]])
 
-        assert_equal(self.nodes[0].getbalance(), 250)
-        assert_equal(self.nodes[1].getbalance(), 250)
+        assert_equal(self.nodes[0].getbalance(), REGTEST_FIRST_COINBASE)
+        assert_equal(self.nodes[1].getbalance(), REGTEST_POW_REWARD)
         assert_equal(self.nodes[2].getbalance(), 0)
 
         # Check that only first and second nodes have UTXOs
@@ -81,13 +81,12 @@ class WalletTest(DigiwageTestFramework):
         self.nodes[2].lockunspent(True, [unspent_0])
         assert_equal(len(self.nodes[2].listlockunspent()), 0)
 
-        # Have node1 generate 100 blocks (so node0 can recover the fee)
-        self.nodes[1].generate(100)
+        # Mature node 0's second coinbase, which includes its own fee.
+        self.nodes[1].generate(REGTEST_COINBASE_MATURITY)
         self.sync_all([self.nodes[0:3]])
 
-        # node0 should end up with 100 btc in block rewards plus fees, but
-        # minus the 21 plus fees sent to node2
-        assert_equal(self.nodes[0].getbalance(), 500-21)
+        wallet_rewards = REGTEST_FIRST_COINBASE + REGTEST_POW_REWARD
+        assert_equal(self.nodes[0].getbalance(), wallet_rewards - 21)
         assert_equal(self.nodes[2].getbalance(), 21)
 
         # Node0 should have two unspent outputs.
@@ -115,8 +114,8 @@ class WalletTest(DigiwageTestFramework):
         self.sync_all([self.nodes[0:3]])
 
         assert_equal(self.nodes[0].getbalance(), 0)
-        assert_equal(self.nodes[2].getbalance(), 500)
-        assert_equal(self.nodes[2].getbalance("from1"), 500-21)
+        assert_equal(self.nodes[2].getbalance(), wallet_rewards)
+        assert_equal(self.nodes[2].getbalance("from1"), wallet_rewards - 21)
 
         # Send 10 BTC normal
         address = self.nodes[0].getnewaddress("test")

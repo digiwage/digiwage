@@ -1,3 +1,9 @@
+param(
+    [Parameter(Mandatory)]
+    [ValidateSet('runtime', 'tests')]
+    [string]$Mode
+)
+
 $ErrorActionPreference = 'Stop'
 
 function Invoke-Checked([string]$Program, [string[]]$Arguments) {
@@ -16,7 +22,7 @@ $checksum = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerI
 $manifest = (Get-Content -LiteralPath (Join-Path $inputPath 'dist/SHA256SUMS.txt') -Raw).TrimEnd()
 if ($manifest -cne "$checksum  $name.zip") { throw 'Windows package checksum mismatch' }
 
-$work = Join-Path $env:RUNNER_TEMP 'v2-windows'
+$work = Join-Path $env:RUNNER_TEMP "v2-windows-$Mode"
 Expand-Archive -LiteralPath $archive -DestinationPath $work
 $package = Join-Path $work $name
 if ((Get-Content -LiteralPath (Join-Path $package 'SOURCE_COMMIT.txt') -Raw).Trim() -cne $sha) {
@@ -25,7 +31,6 @@ if ((Get-Content -LiteralPath (Join-Path $package 'SOURCE_COMMIT.txt') -Raw).Tri
 $bin = Join-Path $package 'bin'
 $daemon = Join-Path $bin 'digiwaged.exe'
 $cli = Join-Path $bin 'digiwage-cli.exe'
-$gui = Join-Path $bin 'digiwage-qt.exe'
 $daemonVersion = (& $daemon -version) -join [Environment]::NewLine
 if ($LASTEXITCODE -ne 1 -or $daemonVersion -notmatch '^DIGIWAGE Core Daemon version 2\.0\.1 ') {
     throw 'Unexpected daemon version'
@@ -34,21 +39,24 @@ $cliVersion = (& $cli -version) -join [Environment]::NewLine
 if ($LASTEXITCODE -ne 1 -or $cliVersion -notmatch '^DIGIWAGE Core RPC client version 2\.0\.1 ') {
     throw 'Unexpected CLI version'
 }
-Invoke-Checked (Join-Path $inputPath 'src/test/test_digiwage.exe') @('--log_level=test_suite')
-Invoke-Checked (Join-Path $inputPath 'src/qt/test/test_digiwage-qt.exe') @()
+if ($Mode -eq 'tests') {
+    Invoke-Checked (Join-Path $inputPath 'src/test/test_digiwage.exe') @('--log_level=test_suite')
+    Invoke-Checked (Join-Path $inputPath 'src/qt/test/test_digiwage-qt.exe') @()
 
-# The utility harness reads the native source and binary paths from test/config.ini.
-$source = (Get-Location).Path
-Copy-Item -LiteralPath (Join-Path $bin 'digiwage-tx.exe') -Destination 'src/digiwage-tx.exe'
-@"
+    # The utility harness reads the native source and binary paths from test/config.ini.
+    $source = (Get-Location).Path
+    Copy-Item -LiteralPath (Join-Path $bin 'digiwage-tx.exe') -Destination 'src/digiwage-tx.exe'
+    @"
 [environment]
 SRCDIR=$source
 BUILDDIR=$source
 EXEEXT=.exe
 RPCAUTH=$source/share/rpcauth/rpcauth.py
 "@ | Set-Content -Encoding utf8NoBOM 'test/config.ini'
-Invoke-Checked 'python' @('test/util/bitcoin-util-test.py')
-Invoke-Checked 'python' @('test/util/rpcauth-test.py')
+    Invoke-Checked 'python' @('test/util/bitcoin-util-test.py')
+    Invoke-Checked 'python' @('test/util/rpcauth-test.py')
+    return
+}
 
 # Windows handles -version with a modal dialog. Start the actual installed
 # wallet in regtest and check the loopback RPC before requesting shutdown.

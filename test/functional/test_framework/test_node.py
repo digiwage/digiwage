@@ -111,7 +111,6 @@ class TestNode():
         """Sets up an RPC connection to the digiwaged process. Returns False if unable to connect."""
         # Poll at a rate of four times per second
         poll_per_s = 4
-        time.sleep(5)
         for _ in range(poll_per_s * self.rpc_timeout):
             assert self.process.poll() is None, "digiwaged exited with status %i during initialization" % self.process.returncode
             try:
@@ -160,7 +159,6 @@ class TestNode():
 
         Returns True if the node has stopped. False otherwise.
         This method is responsible for freeing resources (self.process)."""
-        time.sleep(20)
         if not self.running:
             return True
         return_code = self.process.poll()

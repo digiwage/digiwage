@@ -15,7 +15,7 @@ done
 sha=$(git rev-parse HEAD)
 name="digiwage-v$version-${sha:0:12}-$TARGET"
 
-configure_build() {
+install_toolchain() {
   local -a tools=(
     autoconf automake binutils bison bsdmainutils build-essential ca-certificates
     cmake curl file flex g++-10 gcc-10 gettext gperf libtool patch perl pkg-config
@@ -52,12 +52,20 @@ configure_build() {
     "$HOST-g++" --version
   fi
 
+  local fingerprint
+  fingerprint=$( { dpkg-query -W "${tools[@]}"; gcc --version; g++ --version; } | sha256sum )
+  printf 'fingerprint=%s\n' "${fingerprint%% *}" >> "$GITHUB_OUTPUT"
+}
+
+build_depends() {
   # Use the V2 recipes and their archive hashes. The Linux library recipes
   # retain shared X11/font libraries, which the package uses from the OS.
   make -C depends -j2 HOST="$HOST" linux_CFLAGS='-pipe -fcommon'
-  local prefix="$PWD/depends/$HOST"
-  test -s "$prefix/share/config.site"
+  test -s "depends/$HOST/share/config.site"
+}
 
+configure_build() {
+  local prefix="$PWD/depends/$HOST"
   bash autogen.sh
   # Force the Qt version probe on MinGW, which configures without pkg-config.
   PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig" \
@@ -163,8 +171,25 @@ package_build() {
   (cd dist && sha256sum "$name.$ext" > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
 }
 
+package_sources() {
+  local stem="digiwage-v$version-${sha:0:12}-source"
+  local root="$RUNNER_TEMP/$stem"
+  mkdir -p "$root/core" "$root/dependencies" source-dist
+  git archive "$sha" | tar -xf - -C "$root/core"
+  cp depends/sources/*.tar.* "$root/dependencies/"
+  install -m 0644 "$RUNNER_TEMP/v2-package/$name/DEPENDENCY_SHA256SUMS.txt" "$root/dependencies/"
+  (cd "$root/dependencies" && sha256sum --check --strict DEPENDENCY_SHA256SUMS.txt)
+  cp -R "$RUNNER_TEMP/v2-package/$name/licenses" "$root/licenses"
+  printf '%s\n' "$sha" > "$root/SOURCE_COMMIT.txt"
+  tar -C "$RUNNER_TEMP" -czf "source-dist/$stem.tar.gz" "$stem"
+  (cd source-dist && sha256sum "$stem.tar.gz" > SHA256SUMS.txt)
+}
+
 case "${1:-}" in
+  toolchain) install_toolchain ;;
+  depends) build_depends ;;
   configure) configure_build ;;
   package) package_build ;;
-  *) echo 'Usage: build-v2.sh configure|package' >&2; exit 2 ;;
+  source) package_sources ;;
+  *) echo 'Usage: build-v2.sh toolchain|depends|configure|package|source' >&2; exit 2 ;;
 esac

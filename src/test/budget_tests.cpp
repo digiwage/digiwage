@@ -21,13 +21,14 @@ void CheckBudgetValue(int nHeight, std::string strNetwork, CAmount nExpectedValu
 
 BOOST_AUTO_TEST_CASE(budget_value)
 {
+    // Use actual heights. The disabled Zerocoin activation uses INT_MAX.
     SelectParams(CBaseChainParams::TESTNET);
-    int nHeightTest = Params().GetConsensus().height_start_ZC_SerialsV2 + 1;
-    CheckBudgetValue(nHeightTest, "testnet", 7300*COIN);
+    CheckBudgetValue(1, "testnet", 7300 * COIN);
 
     SelectParams(CBaseChainParams::MAIN);
-    nHeightTest = Params().GetConsensus().height_start_ZC_SerialsV2 + 1;
-    CheckBudgetValue(nHeightTest, "mainnet", 43200*COIN);
+    CheckBudgetValue(172800, "mainnet", 648000 * COIN);
+    CheckBudgetValue(172801, "mainnet", 216000 * COIN);
+    CheckBudgetValue(647999, "mainnet", 43200 * COIN);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

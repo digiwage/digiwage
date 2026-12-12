@@ -48,23 +48,104 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install V2 toolchain and configure build
+      - name: Install V2 toolchain
+        id: toolchain
+        run: bash contrib/ci/build-v2.sh toolchain
+
+      - name: Restore exact V2 dependencies
+        id: depends-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            depends/sources
+            depends/built
+          key: v2-depends-1-${{ matrix.target }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('depends/**', 'contrib/ci/build-v2.sh') }}
+
+      - name: Build V2 dependencies
+        run: bash contrib/ci/build-v2.sh depends
+
+      - name: Save verified master dependencies
+        if: github.ref == 'refs/heads/master' && steps.depends-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            depends/sources
+            depends/built
+          key: ${{ steps.depends-cache.outputs.cache-primary-key }}
+
+      - name: Configure Core
         run: bash contrib/ci/build-v2.sh configure
 
       - name: Compile Core and tests
         id: compile
         run: make -j2
 
-      - name: Run Linux unit, Qt and utility tests
+      - name: Package and inspect binaries
+        id: package
+        run: bash contrib/ci/build-v2.sh package
+
+      - name: Preserve compiled binaries if packaging fails
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && steps.package.outcome == 'failure' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: digiwage-v2-candidate-unpackaged-${{ matrix.target }}
+          path: |
+            src/digiwaged
+            src/digiwage-cli
+            src/digiwage-tx
+            src/qt/digiwage-qt
+            src/digiwaged.exe
+            src/digiwage-cli.exe
+            src/digiwage-tx.exe
+            src/qt/digiwage-qt.exe
+            COPYING
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Linux candidate for testing
         if: matrix.target != 'windows-x86_64'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: digiwage-v2-candidate-${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Windows candidate and native test binaries
+        if: matrix.target == 'windows-x86_64'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: digiwage-v2-candidate-windows-x86_64
+          path: |
+            dist/
+            src/test/test_digiwage.exe
+            src/qt/test/test_digiwage-qt.exe
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Assemble corresponding source and dependency archives
+        if: matrix.target == 'linux-x86_64'
+        run: bash contrib/ci/build-v2.sh source
+
+      - name: Upload corresponding source
+        if: matrix.target == 'linux-x86_64'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: digiwage-v2-corresponding-source
+          path: source-dist/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Run Linux unit, Qt and utility tests
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && matrix.target != 'windows-x86_64' }}
         run: xvfb-run -a make -k -j2 check
 
       - name: Run Linux functional tests
         if: ${{ !cancelled() && steps.compile.outcome == 'success' && matrix.target != 'windows-x86_64' }}
-        run: /usr/bin/python3 test/functional/test_runner.py --jobs=2 --combinedlogslen=200
-
-      - name: Package and inspect binaries
-        run: bash contrib/ci/build-v2.sh package
+        run: |
+          mkdir -p test/ci-functional
+          /usr/bin/python3 test/functional/test_runner.py --jobs=4 --combinedlogslen=100 \
+            --tmpdirprefix="$PWD/test/ci-functional"
 
       - name: Upload verified Linux wallet
         if: matrix.target != 'windows-x86_64'
@@ -75,18 +156,6 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Upload Windows binaries for native tests
-        if: matrix.target == 'windows-x86_64'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: digiwage-v2-windows-test-input
-          path: |
-            dist/
-            src/test/test_digiwage.exe
-            src/qt/test/test_digiwage-qt.exe
-          if-no-files-found: error
-          retention-days: 7
-
       - name: Preserve failure logs
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -95,6 +164,7 @@ jobs:
           path: |
             **/config.log
             src/**/*.log
+            test/ci-functional/**/test_framework.log
           if-no-files-found: ignore
           retention-days: 7
 
@@ -114,13 +184,18 @@ jobs:
           persist-credentials: false
 
       - name: Download Windows binaries
+        id: download
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: digiwage-v2-windows-test-input
+          name: digiwage-v2-candidate-windows-x86_64
           path: v2-windows-input
 
-      - name: Run native Windows tests and verify the packaged wallet
-        run: ./contrib/ci/test-v2-windows.ps1
+      - name: Verify Windows installer and wallet runtime
+        run: ./contrib/ci/test-v2-windows.ps1 -Mode runtime
+
+      - name: Run Windows unit, Qt and utility tests
+        if: ${{ !cancelled() && steps.download.outcome == 'success' }}
+        run: ./contrib/ci/test-v2-windows.ps1 -Mode tests
 
       - name: Upload verified Windows wallet
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

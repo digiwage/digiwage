@@ -102,12 +102,12 @@ class WalletBackupTest(DigiwageTestFramework):
         sync_blocks(self.nodes)
         self.nodes[2].generate(1)
         sync_blocks(self.nodes)
-        self.nodes[3].generate(100)
+        self.nodes[3].generate(REGTEST_COINBASE_MATURITY)
         sync_blocks(self.nodes)
 
-        assert_equal(self.nodes[0].getbalance(), 250)
-        assert_equal(self.nodes[1].getbalance(), 250)
-        assert_equal(self.nodes[2].getbalance(), 250)
+        assert_equal(self.nodes[0].getbalance(), REGTEST_FIRST_COINBASE)
+        assert_equal(self.nodes[1].getbalance(), REGTEST_POW_REWARD)
+        assert_equal(self.nodes[2].getbalance(), REGTEST_POW_REWARD)
         assert_equal(self.nodes[3].getbalance(), 0)
 
         self.log.info("Creating transactions")
@@ -128,8 +128,8 @@ class WalletBackupTest(DigiwageTestFramework):
         for i in range(5):
             self.do_one_round()
 
-        # Generate 101 more blocks, so any fees paid mature
-        self.nodes[3].generate(101)
+        # Generate enough blocks for the miner’s fees to mature
+        self.nodes[3].generate(REGTEST_COINBASE_MATURITY + 1)
         self.sync_all()
 
         balance0 = self.nodes[0].getbalance()
@@ -138,9 +138,9 @@ class WalletBackupTest(DigiwageTestFramework):
         balance3 = self.nodes[3].getbalance()
         total = balance0 + balance1 + balance2 + balance3
 
-        # At this point, there are 214 blocks (103 for setup, then 10 rounds, then 101.)
-        # 114 are mature, so the sum of all wallets should be 114 * 250 = 28500.
-        assert_equal(total, 28500)
+        # Mature the initial allocation, ordinary rewards and all wallet fees.
+        mature_blocks = self.nodes[3].getblockcount() - REGTEST_COINBASE_MATURITY
+        assert_equal(total, REGTEST_FIRST_COINBASE + (mature_blocks - 1) * REGTEST_POW_REWARD)
 
         ##
         # Test restoring spender wallets from backups

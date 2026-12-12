@@ -67,3 +67,44 @@ artifacts are retained for 30 days.
 
 - [OpenSSL 1.0.1 security advisories](https://www.openssl-library.org/news/vulnerabilities-1.0.1/index.html)
 - [Qt open-source licensing obligations](https://www.qt.io/development/open-source-lgpl-obligations)
+
+## Candidate builds and corresponding source
+
+Artifacts whose names start with `digiwage-v2-candidate-` are for CI diagnosis.
+They remain available when tests fail, and the release workflow accepts only
+the verified platform artifact names from a successful run. Windows runtime
+checks and native tests consume the same build candidate independently.
+
+The workflow restores exact dependency caches keyed by platform, installed
+toolchain and tracked dependency recipes. Only the master branch saves a
+cache. The depends build checks the stored package and source hashes.
+
+The corresponding-source archive contains the exact Core revision, build
+recipes and patches, original dependency archives and notices. Its checksum
+is included with the three binary package checksums in a release draft.
+The source archive can rebuild with the recipes under `core/depends/`.
+Publication remains subject to review of the complete licensing terms and
+the legacy dependencies.
+
+## V2 test recovery
+
+The Linux jobs in run 48952725151 failed in the same areas.
+
+| Evidence | Cause and recovery |
+| --- | --- |
+| Base58 and key fixtures | Legacy address and WIF prefixes. Re-encode the original payloads with the V2 prefixes and preserve the existing signature vectors. |
+| Checkpoint, budget and subsidy assertions | Legacy heights and amounts. Exercise V2 checkpoints and subsidy boundaries. Test the budget at explicit heights to avoid adding one to the disabled activation sentinel. |
+| Signature-hash vectors | The import in `64de87ef0d` changed two numeric hash types while retaining their original digests. Restore the original inputs. |
+| DoS, multisig and P2SH crashes, plus RPC, script and transaction fixture errors | Each affected fixture opens a mock wallet environment and registers validation callbacks. The second fixture can encounter callbacks retaining the previous wallet. Clear the fixture-owned callbacks before destroying the wallet, propagate unexpected shutdowns as test failures, and clean up partial setup. The next hosted run verifies the diagnosis. |
+| Functional cache | The shared PoS cache called the removed `mintzerocoin` RPC. Generate the PoS cache with ordinary wallet outputs. Exercise conflicting wallet spends across a PoS reorg and verify that the current node rejects Zerocoin submissions. |
+| Qt payment tests | Both Linux jobs passed after renewal of the expired certificates in `b0dacecdbe`. |
+
+### Production finding requiring separate review
+
+`RegisterValidationInterface` and `UnregisterValidationInterface` in
+`src/validationinterface.cpp` use differently typed Boost.Bind expressions.
+Individual disconnect compares callable types, so a listener can remain
+registered after the unregister call. This warrants separate ownership and
+lifetime review, including the ZMQ shutdown path. The test fixture owns all
+its callbacks and clears them through the existing bulk API. Production code
+changes require separate approval.

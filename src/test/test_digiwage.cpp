@@ -8,6 +8,8 @@
 #include "test_digiwage.h"
 
 #include "main.h"
+#include "noui.h"
+#include "validationinterface.h"
 #include "random.h"
 #include "txdb.h"
 #include "guiinterface.h"
@@ -19,14 +21,13 @@
 
 #include <boost/test/unit_test.hpp>
 
+#include <stdexcept>
+
 CClientUIInterface uiInterface;
 CWallet* pwalletMain;
 
 uint256 insecure_rand_seed = GetRandHash();
 FastRandomContext insecure_rand_ctx(insecure_rand_seed);
-
-extern bool fPrintToConsole;
-extern void noui_connect();
 
 BasicTestingSetup::BasicTestingSetup()
 {
@@ -34,6 +35,8 @@ BasicTestingSetup::BasicTestingSetup()
         ECC_Start();
         SetupEnvironment();
         fPrintToDebugLog = false; // don't want to write to debug.log file
+        if (uiInterface.ThreadSafeMessageBox.empty())
+            noui_connect();
         fCheckBlockIndex = true;
         SelectParams(CBaseChainParams::MAIN);
 }
@@ -42,65 +45,81 @@ BasicTestingSetup::~BasicTestingSetup()
         ECC_Stop();
 }
 
-TestingSetup::TestingSetup()
+TestingSetup::TestingSetup() : pcoinsdbview(nullptr)
 {
+    try {
+        pathTemp = GetTempPath() / ("test_digiwage_" + boost::filesystem::unique_path().string());
+        boost::filesystem::create_directories(pathTemp);
+        mapArgs["-datadir"] = pathTemp.string();
+        ClearDatadirCache();
 #ifdef ENABLE_WALLET
         bitdb.MakeMock();
 #endif
-        ClearDatadirCache();
-        pathTemp = GetTempPath() / strprintf("test_digiwage_%lu_%i", (unsigned long)GetTime(), (int)(InsecureRandRange(100000)));
-        boost::filesystem::create_directories(pathTemp);
-        mapArgs["-datadir"] = pathTemp.string();
         pblocktree = new CBlockTreeDB(1 << 20, true);
         pcoinsdbview = new CCoinsViewDB(1 << 23, true);
         pcoinsTip = new CCoinsViewCache(pcoinsdbview);
-        InitBlockIndex();
-        {
-            CValidationState state;
-            bool ok = ActivateBestChain(state);
-            BOOST_CHECK(ok);
-        }
+        BOOST_REQUIRE_MESSAGE(InitBlockIndex(), "Unable to initialize the test block index");
+        CValidationState state;
+        BOOST_REQUIRE_MESSAGE(ActivateBestChain(state), state.GetRejectReason());
+        BOOST_REQUIRE(chainActive.Tip() != nullptr);
 #ifdef ENABLE_WALLET
-        bool fFirstRun;
+        bool firstRun;
         pwalletMain = new CWallet("wallet.dat");
-        pwalletMain->LoadWallet(fFirstRun);
+        BOOST_REQUIRE(pwalletMain->LoadWallet(firstRun) == DB_LOAD_OK);
         RegisterValidationInterface(pwalletMain);
 #endif
         nScriptCheckThreads = 3;
-        for (int i=0; i < nScriptCheckThreads-1; i++)
+        for (int i = 0; i < nScriptCheckThreads - 1; ++i)
             threadGroup.create_thread(&ThreadScriptCheck);
         RegisterNodeSignals(GetNodeSignals());
+    } catch (...) {
+        Cleanup();
+        throw;
+    }
 }
 
 TestingSetup::~TestingSetup()
 {
-        UnregisterNodeSignals(GetNodeSignals());
-        threadGroup.interrupt_all();
-        threadGroup.join_all();
+    Cleanup();
+}
+
+void TestingSetup::Cleanup()
+{
+    UnregisterNodeSignals(GetNodeSignals());
+    threadGroup.interrupt_all();
+    threadGroup.join_all();
+    // Each fixture owns all callbacks in this process. Clear them before
+    // destroying the wallet, as the application does at shutdown.
+    UnregisterAllValidationInterfaces();
 #ifdef ENABLE_WALLET
-        UnregisterValidationInterface(pwalletMain);
-        delete pwalletMain;
-        pwalletMain = NULL;
+    delete pwalletMain;
+    pwalletMain = nullptr;
 #endif
-        UnloadBlockIndex();
-        delete pcoinsTip;
-        delete pcoinsdbview;
-        delete pblocktree;
+    UnloadBlockIndex();
+    delete pcoinsTip;
+    pcoinsTip = nullptr;
+    delete pcoinsdbview;
+    delete pblocktree;
+    pblocktree = nullptr;
 #ifdef ENABLE_WALLET
-        bitdb.Flush(true);
-        bitdb.Reset();
+    bitdb.Flush(true);
+    bitdb.Reset();
 #endif
+    SetMockTime(0);
+    mapArgs.erase("-datadir");
+    ClearDatadirCache();
+    if (!pathTemp.empty())
         boost::filesystem::remove_all(pathTemp);
 }
 
 [[noreturn]] void Shutdown(void* parg)
 {
-    std::exit(0);
+    throw std::runtime_error("Unexpected shutdown during unit test");
 }
 
 [[noreturn]] void StartShutdown()
 {
-    std::exit(0);
+    throw std::runtime_error("Unexpected shutdown during unit test");
 }
 
 bool ShutdownRequested()

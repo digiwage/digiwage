@@ -12,41 +12,35 @@
 
 BOOST_FIXTURE_TEST_SUITE(main_tests, TestingSetup)
 
-CAmount nMoneySupplyPoWEnd = 43199500 * COIN;
-
 BOOST_AUTO_TEST_CASE(subsidy_limit_test)
 {
-    CAmount nSum = 0;
-    for (int nHeight = 0; nHeight < 1; nHeight += 1) {
-        /* premine in block 1 (60,001 PIV) */
-        CAmount nSubsidy = GetBlockValue(nHeight);
-        BOOST_CHECK(nSubsidy <= 60001 * COIN);
-        nSum += nSubsidy;
+    // Height zero is the initial PHILS swap allocation. The following
+    // boundaries specify the DigiWage emission schedule in base units.
+    BOOST_CHECK_EQUAL(GetBlockValue(0), 27179800 * COIN);
+    const struct {
+        int firstHeight;
+        int lastHeight;
+        CAmount subsidy;
+    } phases[] = {
+        {1, 86399, 120 * COIN},
+        {86400, 259199, 60 * COIN},
+        {259200, 431999, 30 * COIN},
+        {432000, 604799, 15 * COIN},
+        {604800, 604801, 15 * COIN / 2},
+    };
+    for (const auto& phase : phases) {
+        for (int height = phase.firstHeight; height <= phase.lastHeight; ++height) {
+            const CAmount subsidy = GetBlockValue(height);
+            BOOST_REQUIRE_MESSAGE(subsidy == phase.subsidy, "Incorrect subsidy at height " << height);
+            BOOST_REQUIRE(Params().GetConsensus().MoneyRange(subsidy));
+        }
     }
 
-    for (int nHeight = 1; nHeight < 86400; nHeight += 1) {
-        /* PoW Phase One */
-        CAmount nSubsidy = GetBlockValue(nHeight);
-        BOOST_CHECK(nSubsidy <= 250 * COIN);
-        nSum += nSubsidy;
-    }
-
-    for (int nHeight = 86400; nHeight < 151200; nHeight += 1) {
-        /* PoW Phase Two */
-        CAmount nSubsidy = GetBlockValue(nHeight);
-        BOOST_CHECK(nSubsidy <= 225 * COIN);
-        nSum += nSubsidy;
-    }
-
-    for (int nHeight = 151200; nHeight < 259200; nHeight += 1) {
-        /* PoW Phase Two */
-        CAmount nSubsidy = GetBlockValue(nHeight);
-        BOOST_CHECK(nSubsidy <= 45 * COIN);
-        BOOST_CHECK(Params().GetConsensus().MoneyRange(nSubsidy));
-        nSum += nSubsidy;
-        BOOST_CHECK(nSum > 0 && nSum <= nMoneySupplyPoWEnd);
-    }
-    BOOST_CHECK(nSum == 4109975100000000ULL);
+    // Block connection prices each reward by its parent's height.
+    CAmount powSupply = 0;
+    for (int height = 0; height < Params().GetConsensus().height_last_PoW; ++height)
+        powSupply += GetBlockValue(height);
+    BOOST_CHECK_EQUAL(powSupply, 27299680 * COIN);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

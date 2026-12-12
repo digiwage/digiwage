@@ -591,6 +591,11 @@ def mine_large_block(node, utxos=None):
     node.generate(1)
 
 ### DIGIWAGE specific utils ###
+# The V2.0.1 regtest parameters use ten confirmations before maturity,
+# with the first mined block taking the height-zero PHILS allocation.
+REGTEST_COINBASE_MATURITY = 10
+REGTEST_FIRST_COINBASE = 27179800
+REGTEST_POW_REWARD = 120
 vZC_DENOMS = [1, 5, 10, 50, 100, 500, 1000, 5000]
 DEFAULT_FEE = 0.01
 SPORK_ACTIVATION_TIME = 1563253447

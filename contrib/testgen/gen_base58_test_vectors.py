@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 '''
 Generate valid and invalid base58 address and private key test vectors.
 
@@ -12,15 +12,14 @@ import os
 from itertools import islice
 from base58 import b58encode, b58decode, b58encode_chk, b58decode_chk, b58chars
 import random
-from binascii import b2a_hex
 
 # key types
 PUBKEY_ADDRESS = 30
-SCRIPT_ADDRESS = 13
-PUBKEY_ADDRESS_TEST = 139
-SCRIPT_ADDRESS_TEST = 19
-PRIVKEY = 212
-PRIVKEY_TEST = 239
+SCRIPT_ADDRESS = 90
+PUBKEY_ADDRESS_TEST = 127
+SCRIPT_ADDRESS_TEST = 125
+PRIVKEY = 89
+PRIVKEY_TEST = 247
 
 metadata_keys = ['isPrivkey', 'isTestnet', 'addrType', 'isCompressed']
 # templates for valid sequences
@@ -44,8 +43,8 @@ def is_valid(v):
         return False
     valid = False
     for template in templates:
-        prefix = str(bytearray(template[0]))
-        suffix = str(bytearray(template[2]))
+        prefix = bytes(template[0])
+        suffix = bytes(template[2])
         if result.startswith(prefix) and result.endswith(suffix):
             if (len(result) - len(prefix) - len(suffix)) == template[1]:
                 return True
@@ -55,20 +54,20 @@ def gen_valid_vectors():
     '''Generate valid test vectors'''
     while True:
         for template in templates:
-            prefix = str(bytearray(template[0]))
+            prefix = bytes(template[0])
             payload = os.urandom(template[1]) 
-            suffix = str(bytearray(template[2]))
+            suffix = bytes(template[2])
             rv = b58encode_chk(prefix + payload + suffix)
             assert is_valid(rv)
             metadata = dict([(x,y) for (x,y) in zip(metadata_keys,template[3]) if y is not None])
-            yield (rv, b2a_hex(payload), metadata)
+            yield (rv, payload.hex(), metadata)
 
 def gen_invalid_vector(template, corrupt_prefix, randomize_payload_size, corrupt_suffix):
     '''Generate possibly invalid vector'''
     if corrupt_prefix:
         prefix = os.urandom(1)
     else:
-        prefix = str(bytearray(template[0]))
+        prefix = bytes(template[0])
     
     if randomize_payload_size:
         payload = os.urandom(max(int(random.expovariate(0.5)), 50))
@@ -78,7 +77,7 @@ def gen_invalid_vector(template, corrupt_prefix, randomize_payload_size, corrupt
     if corrupt_suffix:
         suffix = os.urandom(len(template[2]))
     else:
-        suffix = str(bytearray(template[2]))
+        suffix = bytes(template[2])
 
     return b58encode_chk(prefix + payload + suffix)
 

@@ -50,6 +50,9 @@ struct TestingSetup: public BasicTestingSetup {
 
     TestingSetup();
     ~TestingSetup();
+
+private:
+    void Cleanup();
 };
 
 #endif
