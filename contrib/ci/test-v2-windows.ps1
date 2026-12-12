@@ -26,11 +26,11 @@ $bin = Join-Path $package 'bin'
 $daemon = Join-Path $bin 'digiwaged.exe'
 $cli = Join-Path $bin 'digiwage-cli.exe'
 $gui = Join-Path $bin 'digiwage-qt.exe'
-$daemonVersion = & $daemon -version
+$daemonVersion = (& $daemon -version) -join [Environment]::NewLine
 if ($LASTEXITCODE -ne 1 -or $daemonVersion -notmatch '^DIGIWAGE Core Daemon version 2\.0\.1 ') {
     throw 'Unexpected daemon version'
 }
-$cliVersion = & $cli -version
+$cliVersion = (& $cli -version) -join [Environment]::NewLine
 if ($LASTEXITCODE -ne 1 -or $cliVersion -notmatch '^DIGIWAGE Core RPC client version 2\.0\.1 ') {
     throw 'Unexpected CLI version'
 }
@@ -80,7 +80,7 @@ try {
         if ($process.HasExited) { throw "Qt wallet exited with code $($process.ExitCode)" }
         $result = & $cli @common getblockchaininfo 2>$null
         if ($LASTEXITCODE -eq 0) {
-            if (($result | ConvertFrom-Json).chain -ne 'regtest') { throw 'Unexpected RPC chain' }
+            if ((($result -join [Environment]::NewLine) | ConvertFrom-Json).chain -ne 'regtest') { throw 'Unexpected RPC chain' }
             $ready = $true
             break
         }

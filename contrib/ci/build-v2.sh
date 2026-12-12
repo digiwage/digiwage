@@ -59,10 +59,11 @@ configure_build() {
   test -s "$prefix/share/config.site"
 
   bash autogen.sh
+  # Force the Qt version probe on MinGW, which configures without pkg-config.
   PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig" \
     CONFIG_SITE="$prefix/share/config.site" PYTHON=/usr/bin/python3 \
     ./configure --build="$(depends/config.guess)" --host="$HOST" --prefix=/usr \
-      --with-gui=qt5 --with-qtcharts --enable-wallet --with-daemon --with-utils \
+      --with-gui=yes --with-qtcharts --enable-wallet --with-daemon --with-utils \
       --with-zerocoin-bignum=gmp --without-system-univalue --enable-zmq \
       --enable-tests --enable-gui-tests --disable-ccache
   grep -Fx '#define ENABLE_WALLET 1' src/config/digiwage-config.h
