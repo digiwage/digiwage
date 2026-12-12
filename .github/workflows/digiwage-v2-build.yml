@@ -1,0 +1,128 @@
+name: DigiWage Core V2 build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: digiwage-v2-build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  LC_ALL: C.UTF-8
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/master' || (github.event_name == 'pull_request' && github.base_ref == 'master')
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x86_64
+            host: x86_64-pc-linux-gnu
+            runner: ubuntu-22.04
+          - target: linux-arm64
+            host: aarch64-linux-gnu
+            runner: ubuntu-22.04-arm
+          - target: windows-x86_64
+            host: x86_64-w64-mingw32
+            runner: ubuntu-22.04
+    env:
+      TARGET: ${{ matrix.target }}
+      HOST: ${{ matrix.host }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the revision under test
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Install V2 toolchain and configure build
+        run: bash contrib/ci/build-v2.sh configure
+
+      - name: Compile Core and tests
+        run: make -j2
+
+      - name: Run Linux unit, Qt, utility and functional tests
+        if: matrix.target != 'windows-x86_64'
+        run: |
+          xvfb-run -a make -j2 check
+          /usr/bin/python3 test/functional/test_runner.py --jobs=2 --combinedlogslen=200
+
+      - name: Package and inspect binaries
+        run: bash contrib/ci/build-v2.sh package
+
+      - name: Upload verified Linux wallet
+        if: matrix.target != 'windows-x86_64'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: digiwage-v2-${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Windows binaries for native tests
+        if: matrix.target == 'windows-x86_64'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: digiwage-v2-windows-test-input
+          path: |
+            dist/
+            src/test/test_digiwage.exe
+            src/qt/test/test_digiwage-qt.exe
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Preserve failure logs
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: digiwage-v2-logs-${{ matrix.target }}
+          path: |
+            **/config.log
+            src/**/*.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  windows-test:
+    name: Verify Windows x86_64 wallet
+    needs: build
+    if: ${{ !cancelled() && needs.build.result != 'skipped' }}
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out the revision under test
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Download Windows binaries
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: digiwage-v2-windows-test-input
+          path: v2-windows-input
+
+      - name: Run native Windows tests and verify the packaged wallet
+        run: ./contrib/ci/test-v2-windows.ps1
+
+      - name: Upload verified Windows wallet
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: digiwage-v2-windows-x86_64
+          path: v2-windows-input/dist/
+          if-no-files-found: error
+          retention-days: 30
