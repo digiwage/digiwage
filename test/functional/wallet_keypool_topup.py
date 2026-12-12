@@ -8,7 +8,7 @@ Two nodes. Node1 is under test. Node0 is providing transactions and generating b
 
 - Start node1, shutdown and backup wallet.
 - Generate 110 keys (enough to drain the keypool). Store key 90 (in the initial keypool) and key 110 (beyond the initial keypool). Send funds to key 90 and key 110.
-- Stop node1, clear the datadir, move wallet file back into the datadir and restart node1.
+- Stop node1, restore the old wallet file while retaining the synchronized chain, and restart node1.
 - connect node1 to node0. Verify that they sync and node1 receives its funds."""
 import shutil
 
@@ -23,11 +23,13 @@ class KeypoolRestoreTest(DigiwageTestFramework):
     def set_test_params(self):
         self.setup_clean_chain = True
         self.num_nodes = 2
-        self.extra_args = [['-keypool=3'], ['-keypool=100']]
+        self.extra_args = [['-keypool=3'], ['-keypool=100', '-usehd=1']]
 
     def run_test(self):
         self.tmpdir = self.options.tmpdir
         self.nodes[0].generate(101)
+        self.sync_all()
+        chain_id = self.nodes[1].getwalletinfo()["hdchainid"]
 
         self.log.info("Make backup of wallet")
 
@@ -44,11 +46,23 @@ class KeypoolRestoreTest(DigiwageTestFramework):
         for _ in range(20):
             addr_extpool = self.nodes[1].getnewaddress()
 
+        old_info = self.nodes[1].validateaddress(addr_oldpool)
+        extended_info = self.nodes[1].validateaddress(addr_extpool)
+        assert_equal(old_info["hdchainid"], chain_id)
+        assert_equal(extended_info["hdchainid"], chain_id)
+        old_path = old_info["hdkeypath"]
+        extended_path = extended_info["hdkeypath"]
+        assert_equal(int(extended_path.rsplit('/', 1)[1]) - int(old_path.rsplit('/', 1)[1]), 20)
+
         self.log.info("Send funds to wallet")
 
+        # One payment to the later child precedes the keypool anchor and one
+        # follows it. Both must be found, without a manual keypoolrefill.
+        self.nodes[0].sendtoaddress(addr_extpool, 2)
+        self.nodes[0].generate(1)
         self.nodes[0].sendtoaddress(addr_oldpool, 10)
         self.nodes[0].generate(1)
-        self.nodes[0].sendtoaddress(addr_extpool, 5)
+        self.nodes[0].sendtoaddress(addr_extpool, 3)
         self.nodes[0].generate(1)
         sync_blocks(self.nodes)
 
@@ -64,11 +78,23 @@ class KeypoolRestoreTest(DigiwageTestFramework):
         connect_nodes_bi(self.nodes, 0, 1)
         self.sync_all()
 
+        assert_equal(self.nodes[1].getwalletinfo()["hdchainid"], chain_id)
+        assert_equal(self.nodes[1].validateaddress(addr_oldpool)["ismine"], True)
+        assert_equal(self.nodes[1].validateaddress(addr_extpool)["ismine"], True)
         assert_equal(self.nodes[1].getbalance(), 15)
         assert_equal(self.nodes[1].listtransactions()[0]['category'], "receive")
 
-        # Check that we have marked all keys up to the used keypool key as used
-        assert_equal(self.nodes[1].getaddressinfo(self.nodes[1].getnewaddress())['hdkeypath'], "m/44'/119'/0'/0'/110'")
+        # Restored reserve keys must not be handed out again. The existing
+        # V2 validateaddress RPC exposes the actual HD path and chain ID.
+        new_address = self.nodes[1].getnewaddress()
+        next_info = self.nodes[1].validateaddress(new_address)
+        assert_equal(next_info["hdchainid"], chain_id)
+        prefix, last_used = extended_path.rsplit('/', 1)
+        next_prefix, next_child = next_info["hdkeypath"].rsplit('/', 1)
+        assert_equal(next_prefix, prefix)
+        assert_equal(int(next_child), int(last_used) + 1)
+        assert new_address not in (addr_oldpool, addr_extpool)
+        assert_equal(self.nodes[1].getbalance(), 15)
 
 if __name__ == '__main__':
     KeypoolRestoreTest().main()

@@ -26,6 +26,7 @@
 #include <boost/algorithm/string/case_conv.hpp> // for to_upper()
 
 #include <univalue.h>
+#include <limits>
 
 
 static bool fRPCRunning = false;
@@ -103,9 +104,67 @@ void RPCTypeCheckObj(const UniValue& o,
     }
 }
 
-static inline int64_t roundint64(double d)
+// Parse a positive JSON amount in decimal base units, including exponent
+// notation. Keep the legacy nearest-base-unit rounding, but enforce the
+// monetary ceiling before rounding and never convert large values via double.
+static bool ParsePositiveRPCAmount(const std::string& value, CAmount maximum, CAmount& amount)
 {
-    return (int64_t)(d > 0 ? d + 0.5 : d - 0.5);
+    if (value.empty() || value[0] == '-' || value.size() > static_cast<size_t>(std::numeric_limits<int32_t>::max()))
+        return false;
+
+    std::string digits;
+    int64_t fraction = 0;
+    bool decimalPoint = false;
+    size_t pos = 0;
+    for (; pos < value.size() && value[pos] != 'e' && value[pos] != 'E'; ++pos) {
+        const char c = value[pos];
+        if (c == '.' && !decimalPoint) {
+            decimalPoint = true;
+        } else if (c >= '0' && c <= '9') {
+            digits += c;
+            if (decimalPoint) ++fraction;
+        } else {
+            return false;
+        }
+    }
+    int64_t exponent = 0;
+    if (pos < value.size() && !ParseInt64(value.substr(pos + 1), &exponent))
+        return false;
+    const int64_t length = static_cast<int64_t>(digits.size());
+    if (exponent > length + 32)
+        return false;
+    const size_t first = digits.find_first_not_of('0');
+    if (first == std::string::npos)
+        return false;
+    digits.erase(0, first);
+    amount = 0;
+    if (exponent < -length - 32)
+        return true;
+
+    // COIN is 10^8 base units. 'whole' counts digits to the left of the
+    // base-unit decimal point, after stripping leading zeroes.
+    const int64_t whole = static_cast<int64_t>(digits.size()) - fraction + exponent + 8;
+    if (whole < 0)
+        return true;
+    if (whole > 19)
+        return false;
+    for (int64_t i = 0; i < whole; ++i) {
+        const int digit = i < static_cast<int64_t>(digits.size()) ? digits[i] - '0' : 0;
+        if (amount > (maximum - digit) / 10)
+            return false;
+        amount = amount * 10 + digit;
+    }
+    if (whole < static_cast<int64_t>(digits.size())) {
+        // A value strictly above the monetary maximum must be rejected even
+        // when the first discarded decimal would round down.
+        if (amount == maximum && digits.find_first_not_of('0', whole) != std::string::npos)
+            return false;
+        if (digits[whole] >= '5') {
+            if (amount == maximum) return false;
+            ++amount;
+        }
+    }
+    return amount <= maximum;
 }
 
 CAmount AmountFromValue(const UniValue& value)
@@ -113,11 +172,13 @@ CAmount AmountFromValue(const UniValue& value)
     if (!value.isNum())
         throw JSONRPCError(RPC_TYPE_ERROR, "Amount is not a number");
 
-    double dAmount = value.get_real();
-    if (dAmount <= 0.0 || dAmount > 21000000.0)
-        throw JSONRPCError(RPC_TYPE_ERROR, "Invalid amount");
-    CAmount nAmount = roundint64(dAmount * COIN);
-    if (!Params().GetConsensus().MoneyRange(nAmount))
+    const auto& consensus = Params().GetConsensus();
+    CAmount nAmount;
+    // Preserve the existing rejection of nonpositive/underflowed values.
+    // The monetary limit and base-unit conversion below are decimal-exact.
+    if (value.get_real() <= 0.0 ||
+        !ParsePositiveRPCAmount(value.getValStr(), consensus.nMaxMoneyOut, nAmount) ||
+        !consensus.MoneyRange(nAmount))
         throw JSONRPCError(RPC_TYPE_ERROR, "Invalid amount");
     return nAmount;
 }

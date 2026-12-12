@@ -1880,27 +1880,99 @@ int CWallet::ScanForWalletTransactions(CBlockIndex* pindexStart, bool fUpdate, b
         double dProgressStart = Checkpoints::GuessVerificationProgress(pindex, false);
         double dProgressTip = Checkpoints::GuessVerificationProgress(chainActive.Tip(), false);
         std::set<uint256> setAddedToWallet;
-        while (pindex) {
-            if (pindex->nHeight % 100 == 0 && dProgressTip - dProgressStart > 0.0)
-                ShowProgress(_("Rescanning..."), std::max(1, std::min(99, (int)((Checkpoints::GuessVerificationProgress(pindex, false) - dProgressStart) / (dProgressTip - dProgressStart) * 100))));
 
-            if (fromStartup && ShutdownRequested()) {
-                return -1;
+        // An unlocked HD backup may have an older keypool than the chain.
+        // Index reserve keys once, then advance the relevant pool when a
+        // scanned output uses one of its keys. Refill before scanning the
+        // following transactions so later HD children can be recognized. If
+        // the lookahead expands, replay the scan range to catch payments to
+        // newly derived children that preceded the triggering transaction.
+        // Locked wallets cannot derive more children; leave their pools intact
+        // for a subsequent unlocked rescan rather than pretending recovery.
+        using ReserveEntry = std::pair<std::set<int64_t>*, int64_t>;
+        std::map<CKeyID, ReserveEntry> reserveKeys;
+        const bool recoverHD = fFileBacked && IsHDEnabled() && !IsLocked();
+        auto indexReserveKeys = [&]() {
+            reserveKeys.clear();
+            CWalletDB walletdb(strWalletFile);
+            for (auto* pool : {&setExternalKeyPool, &setInternalKeyPool, &set_pre_split_keypool}) {
+                for (int64_t index : *pool) {
+                    CKeyPool keypool;
+                    if (!walletdb.ReadPool(index, keypool) || !keypool.vchPubKey.IsValid())
+                        throw std::runtime_error("HD rescan: cannot read reserve key");
+                    reserveKeys.emplace(keypool.vchPubKey.GetID(), ReserveEntry(pool, index));
+                }
             }
-
-            CBlock block;
-            ReadBlockFromDisk(block, pindex);
-            for (CTransaction& tx : block.vtx) {
-                if (AddToWalletIfInvolvingMe(tx, &block, fUpdate))
-                    ret++;
-            }
-
-            pindex = chainActive.Next(pindex);
-            if (GetTime() >= nNow + 60) {
-                nNow = GetTime();
-                LogPrintf("Still rescanning. At block %d. Progress=%f\n", pindex->nHeight, Checkpoints::GuessVerificationProgress(pindex));
-            }
+        };
+        if (recoverHD) {
+            if (!TopUpKeyPool())
+                throw std::runtime_error("HD rescan: cannot initialize reserve keys");
+            indexReserveKeys();
         }
+        CBlockIndex* const scanStart = pindex;
+        bool repeatScan;
+        do {
+            repeatScan = false;
+            pindex = scanStart;
+            while (pindex) {
+                if (pindex->nHeight % 100 == 0 && dProgressTip - dProgressStart > 0.0)
+                    ShowProgress(_("Rescanning..."), std::max(1, std::min(99, (int)((Checkpoints::GuessVerificationProgress(pindex, false) - dProgressStart) / (dProgressTip - dProgressStart) * 100))));
+
+                if (fromStartup && ShutdownRequested()) {
+                    return -1;
+                }
+
+                CBlock block;
+                ReadBlockFromDisk(block, pindex);
+                for (CTransaction& tx : block.vtx) {
+                    if (recoverHD && !reserveKeys.empty()) {
+                        std::map<std::set<int64_t>*, int64_t> usedThrough;
+                        for (const CTxOut& out : tx.vout) {
+                            txnouttype type;
+                            int required;
+                            std::vector<CTxDestination> destinations;
+                            if (!ExtractDestinations(out.scriptPubKey, type, destinations, required))
+                                continue;
+                            for (const auto& dest : destinations) {
+                                const CKeyID* key = boost::get<CKeyID>(&dest);
+                                if (!key) continue;
+                                const auto it = reserveKeys.find(*key);
+                                if (it == reserveKeys.end()) continue;
+                                auto& last = usedThrough[it->second.first];
+                                last = std::max(last, it->second.second);
+                            }
+                        }
+                        if (!usedThrough.empty()) {
+                            {
+                                CWalletDB walletdb(strWalletFile);
+                                for (const auto& used : usedThrough) {
+                                    auto& pool = *used.first;
+                                    auto it = pool.begin();
+                                    while (it != pool.end() && *it <= used.second) {
+                                        if (!walletdb.ErasePool(*it))
+                                            throw std::runtime_error("HD rescan: cannot retire used reserve key");
+                                        it = pool.erase(it);
+                                    }
+                                }
+                            }
+                            if (!TopUpKeyPool())
+                                throw std::runtime_error("HD rescan: cannot refill reserve keys");
+                            indexReserveKeys();
+                            repeatScan = true;
+                        }
+                    }
+                    if (AddToWalletIfInvolvingMe(tx, &block, fUpdate) &&
+                        (!recoverHD || setAddedToWallet.insert(tx.GetHash()).second))
+                        ret++;
+                }
+
+                pindex = chainActive.Next(pindex);
+                if (GetTime() >= nNow + 60) {
+                    nNow = GetTime();
+                    LogPrintf("Still rescanning. At block %d. Progress=%f\n", pindex->nHeight, Checkpoints::GuessVerificationProgress(pindex));
+                }
+            }
+        } while (repeatScan);
         ShowProgress(_("Rescanning..."), 100); // hide progress dialog in GUI
     }
     return ret;

@@ -197,6 +197,21 @@ class DIGIWAGE_ColdStakingTest(DigiwageTestFramework):
         self.log.info("Balances check out after spend")
         assert_equal(NUM_OF_INPUTS-1, len(self.nodes[0].listcoldutxos()))
 
+        # Regtest requires 50 confirmations for stake inputs. Mature all
+        # surviving delegations using the other wallets before testing the
+        # whitelist; otherwise zero stakeable coins proves only immaturity.
+        STAKE_MIN_DEPTH = 50
+        delegated_utxos = getDelegatedUtxos(self.nodes[0].listunspent())
+        assert_equal(len(delegated_utxos), NUM_OF_INPUTS - 1)
+        missing_depth = max(0, STAKE_MIN_DEPTH - min(u["confirmations"] for u in delegated_utxos))
+        for i in range(missing_depth):
+            self.mocktime = self.generate_pos(2 if i % 2 == 0 else 0, self.mocktime)
+            sync_blocks(self.nodes)
+        delegated_utxos = getDelegatedUtxos(self.nodes[0].listunspent())
+        assert_equal(len(delegated_utxos), NUM_OF_INPUTS - 1)
+        assert min(u["confirmations"] for u in delegated_utxos) >= STAKE_MIN_DEPTH
+        self.checkBalances()
+
         # 7) check that the staker CANNOT use the coins to stake yet.
         # He needs to whitelist the owner first.
         # -----------------------------------------------------------
