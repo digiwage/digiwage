@@ -215,6 +215,11 @@ void CWallet::DeriveNewChildKey(const CKeyMetadata& metadata, CKey& secretRet, u
     if (!hdChainCurrent.SetAccount(nAccountIndex, acc))
         throw std::runtime_error(std::string(__func__) + ": SetAccount failed");
 
+    // Persist the public child before advancing the counter. If interrupted
+    // between these writes, HaveKey skips the saved child on the next attempt.
+    if (!AddHDPubKey(childKey.Neuter(), fInternal))
+        throw std::runtime_error(std::string(__func__) + ": AddHDPubKey failed");
+
     if (IsCrypted()) {
         if (!SetCryptedHDChain(hdChainCurrent, false))
             throw std::runtime_error(std::string(__func__) + ": SetCryptedHDChain failed");
@@ -223,9 +228,6 @@ void CWallet::DeriveNewChildKey(const CKeyMetadata& metadata, CKey& secretRet, u
         if (!SetHDChain(hdChainCurrent, false))
             throw std::runtime_error(std::string(__func__) + ": SetHDChain failed");
     }
-
-    if (!AddHDPubKey(childKey.Neuter(), fInternal))
-        throw std::runtime_error(std::string(__func__) + ": AddHDPubKey failed");
 }
 
 bool CWallet::GetPubKey(const CKeyID &address, CPubKey& vchPubKeyOut) const
@@ -297,6 +299,9 @@ bool CWallet::AddHDPubKey(const CExtPubKey &extPubKey, bool fInternal)
     hdPubKey.extPubKey = extPubKey;
     hdPubKey.hdchainID = hdChainCurrent.GetID();
     hdPubKey.nChangeIndex = fInternal ? 1 : 0;
+
+    if (fFileBacked && !CWalletDB(strWalletFile).WriteHDPubKey(hdPubKey, mapKeyMetadata[extPubKey.pubkey.GetID()]))
+        return false;
     mapHdPubKeys[extPubKey.pubkey.GetID()] = hdPubKey;
 
     // check if we need to remove from watch-only
@@ -308,10 +313,7 @@ bool CWallet::AddHDPubKey(const CExtPubKey &extPubKey, bool fInternal)
     if (HaveWatchOnly(script))
         RemoveWatchOnly(script);
 
-    if (!fFileBacked)
-        return true;
-
-    return CWalletDB(strWalletFile).WriteHDPubKey(hdPubKey, mapKeyMetadata[extPubKey.pubkey.GetID()]);
+    return true;
 }
 
 bool CWallet::AddKeyPubKey(const CKey& secret, const CPubKey& pubkey)
@@ -489,10 +491,6 @@ bool CWallet::UpgradeHdChainEncrypted(const SecureString& strWalletPassphrase, c
             CHDChain hdChainCrypted;
             assert(GetHDChain(hdChainCrypted));
 
-
-            LogPrintf("EncryptWallet -- current seed: '%s'\n", HexStr(hdChainCurrent.GetSeed()).c_str());
-            LogPrintf("EncryptWallet -- crypted seed: '%s'\n", HexStr(hdChainCrypted.GetSeed()).c_str());
-
             // ids should match, seed hashes should not
             assert(hdChainCurrent.GetID() == hdChainCrypted.GetID());
             assert(hdChainCurrent.GetSeedHash() != hdChainCrypted.GetSeedHash());
@@ -528,6 +526,7 @@ bool CWallet::Unlock(const SecureString& strWalletPassphrase, bool stakingOnly)
 
 bool CWallet::Lock()
 {
+    LOCK(cs_wallet);
     if (!SetCrypted())
         return false;
 
@@ -892,11 +891,6 @@ bool CWallet::EncryptWallet(const SecureString& strWalletPassphrase)
             CHDChain hdChainCrypted;
             assert(GetHDChain(hdChainCrypted));
 
-
-            LogPrintf("EncryptWallet -- current seed: '%s'\n", HexStr(hdChainCurrent.GetSeed()).c_str());
-            LogPrintf("EncryptWallet -- crypted seed: '%s'\n", HexStr(hdChainCrypted.GetSeed()).c_str());
-
-
             // ids should match, seed hashes should not
             assert(hdChainCurrent.GetID() == hdChainCrypted.GetID());
             assert(hdChainCurrent.GetSeedHash() != hdChainCrypted.GetSeedHash());
@@ -974,7 +968,6 @@ void CWallet::GenerateNewHDChain(const std::string& words, const SecureString& s
         if (!newHdChain.SetMnemonic(vchMnemonic, vchMnemonicPassphrase, true))
             throw std::runtime_error(std::string(__func__) + ": SetMnemonic failed");
     }
-    newHdChain.Debug(__func__);
 
     if (IsCrypted()) {
         if (!UpgradeHdChainEncrypted(strWalletPassphrase, newHdChain))
@@ -1080,7 +1073,7 @@ void CWallet::MarkDirty()
     }
 }
 
-bool CWallet::AddToWallet(const CWalletTx& wtxIn, bool fFromLoadWallet, CWalletDB* pwalletdb)
+bool CWallet::AddToWallet(const CWalletTx& wtxIn, bool fFromLoadWallet, CWalletDB* pwalletdb, bool forceWrite)
 {
     uint256 hash = wtxIn.GetHash();
 
@@ -1141,7 +1134,7 @@ bool CWallet::AddToWallet(const CWalletTx& wtxIn, bool fFromLoadWallet, CWalletD
         LogPrintf("AddToWallet %s  %s%s\n", wtxIn.GetHash().ToString(), (fInsertedNew ? "new" : ""), (fUpdated ? "update" : ""));
 
         // Write to disk
-        if (fInsertedNew || fUpdated)
+        if (fInsertedNew || fUpdated || forceWrite)
             if (!wtx.WriteToDisk(pwalletdb))
                 return false;
 
@@ -1167,7 +1160,7 @@ bool CWallet::AddToWallet(const CWalletTx& wtxIn, bool fFromLoadWallet, CWalletD
  * pblock is optional, but should be provided if the transaction is known to be in a block.
  * If fUpdate is true, existing transactions will be updated.
  */
-bool CWallet::AddToWalletIfInvolvingMe(const CTransaction& tx, const CBlock* pblock, bool fUpdate)
+bool CWallet::AddToWalletIfInvolvingMe(const CTransaction& tx, const CBlock* pblock, bool fUpdate, bool requireWrite)
 {
     {
         AssertLockHeld(cs_wallet);
@@ -1197,7 +1190,10 @@ bool CWallet::AddToWalletIfInvolvingMe(const CTransaction& tx, const CBlock* pbl
             // this is safe, as in case of a crash, we rescan the necessary blocks on startup through our SetBestChain-mechanism
             CWalletDB walletdb(strWalletFile, "r+", false);
 
-            return AddToWallet(wtx, false, &walletdb);
+            const bool added = AddToWallet(wtx, false, &walletdb, requireWrite);
+            if (requireWrite && !added)
+                throw std::runtime_error("HD recovery: cannot persist wallet transaction");
+            return added;
         }
     }
     return false;
@@ -1317,6 +1313,14 @@ void CWallet::MarkConflicted(const uint256& hashBlock, const uint256& hashTx)
 void CWallet::SyncTransaction(const CTransaction& tx, const CBlock* pblock)
 {
     LOCK(cs_wallet);
+    if (pblock && tx.IsCoinBase() && hdRecoveryStart.IsNull() &&
+        fFileBacked && IsCrypted() && (IsLocked() || fWalletUnlockStaking) && IsHDEnabled()) {
+        // Connected-block notifications run under cs_main. The coinbase
+        // identifies the block even when none of its payments are known yet.
+        AssertLockHeld(cs_main);
+        CBlockIndex* index = mapBlockIndex.at(pblock->GetHash());
+        SetHDRecoveryStart(index);
+    }
     if (!AddToWalletIfInvolvingMe(tx, pblock, true))
         return; // Not one of ours
 
@@ -1856,13 +1860,56 @@ bool CWalletTx::WriteToDisk(CWalletDB *pwalletdb)
     return CWalletDB(pwallet->strWalletFile).WriteTx(GetHash(), *this);
 }
 
+void CWallet::SetHDRecoveryStart(CBlockIndex* start)
+{
+    AssertLockHeld(cs_main);
+    AssertLockHeld(cs_wallet);
+    if (!start || (!hdRecoveryStart.IsNull() &&
+                   FindForkInGlobalIndex(chainActive, hdRecoveryStart)->nHeight <= start->nHeight))
+        return;
+
+    const CBlockLocator locator = chainActive.GetLocator(start);
+    if (!CWalletDB(strWalletFile).WriteHDRecovery(locator))
+        throw std::runtime_error("HD recovery: cannot save pending block locator");
+    hdRecoveryStart = locator;
+}
+
+bool CWallet::HasPendingHDRecovery() const
+{
+    LOCK(cs_wallet);
+    return !hdRecoveryStart.vHave.empty();
+}
+
+int CWallet::RecoverHDTransactions(bool fromGenesis, unsigned int maxDerivedKeys,
+                                  const std::function<bool()>& shouldAbort)
+{
+    LOCK2(cs_main, cs_wallet);
+    if (!fFileBacked || !IsCrypted() || !IsHDEnabled() || IsLocked() || fWalletUnlockStaking)
+        throw std::runtime_error("HD recovery requires a fully unlocked encrypted HD wallet");
+    if (fromGenesis)
+        SetHDRecoveryStart(chainActive.Genesis());
+    if (hdRecoveryStart.IsNull())
+        return 0;
+
+    const int recovered = ScanForWalletTransactions(
+        FindForkInGlobalIndex(chainActive, hdRecoveryStart), true, false, shouldAbort, maxDerivedKeys);
+    if (recovered < 0)
+        return recovered;
+    // Commit completion only after the full replay and wallet writes succeed.
+    if (!CWalletDB(strWalletFile).EraseHDRecovery())
+        throw std::runtime_error("HD recovery: cannot clear completed block locator");
+    hdRecoveryStart.SetNull();
+    return recovered;
+}
+
 /**
  * Scan the block chain (starting in pindexStart) for transactions
  * from or to us. If fUpdate is true, found transactions that already
  * exist in the wallet will be updated.
  * @returns -1 if process was cancelled or the number of tx added to the wallet.
  */
-int CWallet::ScanForWalletTransactions(CBlockIndex* pindexStart, bool fUpdate, bool fromStartup)
+int CWallet::ScanForWalletTransactions(CBlockIndex* pindexStart, bool fUpdate, bool fromStartup,
+                                       const std::function<bool()>& shouldAbort, unsigned int maxDerivedKeys)
 {
     int ret = 0;
     int64_t nNow = GetTime();
@@ -1871,36 +1918,130 @@ int CWallet::ScanForWalletTransactions(CBlockIndex* pindexStart, bool fUpdate, b
     {
         LOCK2(cs_main, cs_wallet);
 
+        const bool hd = fFileBacked && IsHDEnabled();
+        const bool recoverHD = hd && !IsLocked() && !fWalletUnlockStaking;
+        if (hd && IsCrypted() && !recoverHD)
+            SetHDRecoveryStart(pindexStart);
+
         // no need to read and scan block, if block was created before
         // our wallet birthday (as adjusted for block time variability)
-        while (pindex && nTimeFirstKey && (pindex->GetBlockTime() < (nTimeFirstKey - 7200)) && pindex->nHeight <= Params().GetConsensus().height_start_ZC)
+        while (!shouldAbort && pindex && nTimeFirstKey && (pindex->GetBlockTime() < (nTimeFirstKey - 7200)) && pindex->nHeight <= Params().GetConsensus().height_start_ZC)
             pindex = chainActive.Next(pindex);
 
         ShowProgress(_("Rescanning..."), 0); // show rescan progress in GUI as dialog or on splashscreen, if -rescan on startup
         double dProgressStart = Checkpoints::GuessVerificationProgress(pindex, false);
         double dProgressTip = Checkpoints::GuessVerificationProgress(chainActive.Tip(), false);
         std::set<uint256> setAddedToWallet;
-        while (pindex) {
-            if (pindex->nHeight % 100 == 0 && dProgressTip - dProgressStart > 0.0)
-                ShowProgress(_("Rescanning..."), std::max(1, std::min(99, (int)((Checkpoints::GuessVerificationProgress(pindex, false) - dProgressStart) / (dProgressTip - dProgressStart) * 100))));
 
-            if (fromStartup && ShutdownRequested()) {
-                return -1;
+        // An unlocked HD backup may have an older keypool than the chain.
+        // Index reserve keys once, then advance the relevant pool when a
+        // scanned output uses one of its keys. Refill before scanning the
+        // following transactions so later HD children can be recognized. If
+        // the lookahead expands, replay the scan range to catch payments to
+        // newly derived children that preceded the triggering transaction.
+        // Locked wallets cannot derive more children; leave their pools intact
+        // for a subsequent unlocked rescan rather than pretending recovery.
+        using ReserveEntry = std::pair<std::set<int64_t>*, int64_t>;
+        std::map<CKeyID, ReserveEntry> reserveKeys;
+        const auto cancelled = [&]() {
+            return ((fromStartup || shouldAbort) && ShutdownRequested()) ||
+                   (shouldAbort && shouldAbort());
+        };
+        // Count generated keys, not transactions or block visits. A later
+        // call can resume using the keys already persisted by a partial pass.
+        unsigned int generated = 0;
+        const auto beforeGenerate = [&]() {
+            return !cancelled() && (!maxDerivedKeys || generated++ < maxDerivedKeys);
+        };
+        const auto interrupted = [&]() {
+            ShowProgress(_("Rescanning..."), 100);
+            return -1;
+        };
+        auto indexReserveKeys = [&]() {
+            reserveKeys.clear();
+            CWalletDB walletdb(strWalletFile);
+            for (auto* pool : {&setExternalKeyPool, &setInternalKeyPool, &set_pre_split_keypool}) {
+                for (int64_t index : *pool) {
+                    CKeyPool keypool;
+                    if (!walletdb.ReadPool(index, keypool) || !keypool.vchPubKey.IsValid())
+                        throw std::runtime_error("HD rescan: cannot read reserve key");
+                    reserveKeys.emplace(keypool.vchPubKey.GetID(), ReserveEntry(pool, index));
+                }
             }
-
-            CBlock block;
-            ReadBlockFromDisk(block, pindex);
-            for (CTransaction& tx : block.vtx) {
-                if (AddToWalletIfInvolvingMe(tx, &block, fUpdate))
-                    ret++;
-            }
-
-            pindex = chainActive.Next(pindex);
-            if (GetTime() >= nNow + 60) {
-                nNow = GetTime();
-                LogPrintf("Still rescanning. At block %d. Progress=%f\n", pindex->nHeight, Checkpoints::GuessVerificationProgress(pindex));
-            }
+        };
+        if (recoverHD) {
+            if (!TopUpKeyPool(0, beforeGenerate))
+                return interrupted();
+            indexReserveKeys();
         }
+        CBlockIndex* const scanStart = pindex;
+        bool repeatScan;
+        do {
+            repeatScan = false;
+            pindex = scanStart;
+            while (pindex) {
+                if (pindex->nHeight % 100 == 0 && dProgressTip - dProgressStart > 0.0)
+                    ShowProgress(_("Rescanning..."), std::max(1, std::min(99, (int)((Checkpoints::GuessVerificationProgress(pindex, false) - dProgressStart) / (dProgressTip - dProgressStart) * 100))));
+
+                if (cancelled())
+                    return interrupted();
+
+                CBlock block;
+                if (!ReadBlockFromDisk(block, pindex))
+                    throw std::runtime_error("Wallet rescan: cannot read requested block");
+                for (CTransaction& tx : block.vtx) {
+                    if (cancelled())
+                        return interrupted();
+                    if (recoverHD && !reserveKeys.empty()) {
+                        std::map<std::set<int64_t>*, int64_t> usedThrough;
+                        for (const CTxOut& out : tx.vout) {
+                            txnouttype type;
+                            int required;
+                            std::vector<CTxDestination> destinations;
+                            if (!ExtractDestinations(out.scriptPubKey, type, destinations, required))
+                                continue;
+                            for (const auto& dest : destinations) {
+                                const CKeyID* key = boost::get<CKeyID>(&dest);
+                                if (!key) continue;
+                                const auto it = reserveKeys.find(*key);
+                                if (it == reserveKeys.end()) continue;
+                                auto& last = usedThrough[it->second.first];
+                                last = std::max(last, it->second.second);
+                            }
+                        }
+                        if (!usedThrough.empty()) {
+                            {
+                                CWalletDB walletdb(strWalletFile);
+                                for (const auto& used : usedThrough) {
+                                    auto& pool = *used.first;
+                                    auto it = pool.begin();
+                                    while (it != pool.end() && *it <= used.second) {
+                                        if (!walletdb.ErasePool(*it))
+                                            throw std::runtime_error("HD rescan: cannot retire used reserve key");
+                                        it = pool.erase(it);
+                                    }
+                                }
+                            }
+                            if (!TopUpKeyPool(0, beforeGenerate))
+                                return interrupted();
+                            indexReserveKeys();
+                            repeatScan = true;
+                        }
+                    }
+                    if (AddToWalletIfInvolvingMe(tx, &block, fUpdate, static_cast<bool>(shouldAbort)) &&
+                        (!recoverHD || setAddedToWallet.insert(tx.GetHash()).second))
+                        ret++;
+                }
+
+                pindex = chainActive.Next(pindex);
+                if (pindex && GetTime() >= nNow + 60) {
+                    nNow = GetTime();
+                    LogPrintf("Still rescanning. At block %d. Progress=%f\n", pindex->nHeight, Checkpoints::GuessVerificationProgress(pindex));
+                }
+            }
+        } while (repeatScan);
+        if (cancelled())
+            return interrupted();
         ShowProgress(_("Rescanning..."), 100); // hide progress dialog in GUI
     }
     return ret;
@@ -3099,9 +3240,15 @@ DBErrors CWallet::LoadWallet(bool& fFirstRunRet)
         }
     }
 
-    // This wallet is in its first run if all of these are empty
-    fFirstRunRet = mapKeys.empty() && mapCryptedKeys.empty() && mapMasterKeys.empty() && setWatchOnly.empty() && mapScripts.empty();
+    // HD wallets can store only a chain and extended public keys. Treating them
+    // as new would replace the saved best-block locator before startup rescan.
+    fFirstRunRet = mapKeys.empty() && mapCryptedKeys.empty() && mapMasterKeys.empty() &&
+                   setWatchOnly.empty() && mapScripts.empty() && mapHdPubKeys.empty() &&
+                   !IsHDEnabled();
 
+    if ((nLoadWalletRet == DB_LOAD_OK || nLoadWalletRet == DB_NONCRITICAL_ERROR) &&
+        !CWalletDB(strWalletFile).ReadHDRecovery(hdRecoveryStart))
+        return DB_CORRUPT;
     if (nLoadWalletRet != DB_LOAD_OK)
         return nLoadWalletRet;
 
@@ -3260,7 +3407,7 @@ size_t CWallet::KeypoolCountInternalKeys()
 }
 
 
-bool CWallet::TopUpKeyPool(unsigned int kpSize)
+bool CWallet::TopUpKeyPool(unsigned int kpSize, const std::function<bool()>& beforeGenerate)
 {
     {
         LOCK(cs_wallet);
@@ -3302,6 +3449,8 @@ bool CWallet::TopUpKeyPool(unsigned int kpSize)
                 nEnd = std::max(nEnd, *(--setExternalKeyPool.end()) + 1);
             }
             // TODO: implement keypools for all accounts?
+            if (beforeGenerate && !beforeGenerate())
+                return false;
             if (!walletdb.WritePool(nEnd, CKeyPool(GenerateNewKey(0, fInternal), fInternal)))
                 throw std::runtime_error("TopUpKeyPool() : writing generated key failed");
             if (fInternal) {
@@ -3414,14 +3563,18 @@ int64_t CWallet::GetOldestKeyPoolTime()
 
     CWalletDB walletdb(strWalletFile);
 
-    // load oldest key from keypool, get time and return
-    int64_t oldestKey = GetOldestKeyInPool(setExternalKeyPool, walletdb);
-    if (!setInternalKeyPool.empty()) {
+    // An exhausted keypool is valid, including when an encrypted wallet is locked.
+    // Keep the existing maximum-of-pool-oldest-times rule for populated pools.
+    if (setExternalKeyPool.empty() && setInternalKeyPool.empty() && set_pre_split_keypool.empty())
+        return GetTime();
+
+    int64_t oldestKey = 0;
+    if (!setExternalKeyPool.empty())
+        oldestKey = GetOldestKeyInPool(setExternalKeyPool, walletdb);
+    if (!setInternalKeyPool.empty())
         oldestKey = std::max(GetOldestKeyInPool(setInternalKeyPool, walletdb), oldestKey);
-        if (!set_pre_split_keypool.empty()) {
-            oldestKey = std::max(GetOldestKeyInPool(set_pre_split_keypool, walletdb), oldestKey);
-        }
-    }
+    if (!set_pre_split_keypool.empty())
+        oldestKey = std::max(GetOldestKeyInPool(set_pre_split_keypool, walletdb), oldestKey);
     return oldestKey;
 }
 

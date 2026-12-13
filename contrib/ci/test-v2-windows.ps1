@@ -76,11 +76,44 @@ foreach ($binary in @('digiwage-qt.exe', 'digiwaged.exe', 'digiwage-cli.exe')) {
     }
 }
 $dataDir = (New-Item -ItemType Directory -Path (Join-Path $work 'regtest-data')).FullName
-$common = "-datadir=$dataDir", '-regtest', '-rpcport=29443'
+$common = "-datadir=$dataDir", '-regtest', '-rpcport=29443', '-rpcclienttimeout=3'
 $guiArguments = @(
     ('"-datadir={0}"' -f $dataDir), '-regtest', '-rpcport=29443', '-server=1',
     '-listen=0', '-connect=0', '-dnsseed=0', '-discover=0', '-upnp=0', '-splash=0'
 )
+# A fresh GUI wallet opens a modal tutorial before Core startup. Create the
+# disposable wallet using the installed daemon, then test the real GUI with it.
+$daemonArguments = @(
+    ('"-datadir={0}"' -f $dataDir), '-regtest', '-rpcport=29443', '-server=1',
+    '-listen=0', '-connect=0', '-dnsseed=0', '-discover=0', '-upnp=0'
+)
+$installedDaemon = Join-Path $installDir 'daemon/digiwaged.exe'
+$bootstrap = Start-Process -FilePath $installedDaemon -ArgumentList $daemonArguments -PassThru
+try {
+    $bootstrapReady = $false
+    for ($attempt = 0; $attempt -lt 60; $attempt++) {
+        if ($bootstrap.HasExited) { throw "Bootstrap daemon exited with code $($bootstrap.ExitCode)" }
+        $result = & $cli @common getblockchaininfo 2>$null
+        if ($LASTEXITCODE -eq 0) {
+            if ((($result -join [Environment]::NewLine) | ConvertFrom-Json).chain -ne 'regtest') { throw 'Unexpected bootstrap RPC chain' }
+            $bootstrapReady = $true
+            break
+        }
+        Start-Sleep -Seconds 2
+    }
+    if (-not $bootstrapReady) { throw 'Bootstrap daemon did not start its regtest RPC' }
+    Invoke-Checked $cli ($common + 'stop')
+    if (-not $bootstrap.WaitForExit(30000) -or $bootstrap.ExitCode -ne 0) {
+        throw 'Bootstrap daemon did not shut down cleanly'
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $dataDir 'regtest/wallet.dat') -PathType Leaf)) {
+        throw 'Bootstrap daemon did not create a wallet'
+    }
+} finally {
+    if (-not $bootstrap.HasExited) { $bootstrap.Kill(); $bootstrap.WaitForExit() }
+    $log = Join-Path $dataDir 'regtest/debug.log'
+    if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 100 }
+}
 $process = Start-Process -FilePath $installedGui -ArgumentList $guiArguments -PassThru
 try {
     $ready = $false

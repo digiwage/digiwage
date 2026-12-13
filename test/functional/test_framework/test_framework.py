@@ -49,6 +49,9 @@ from .util import (
     connect_nodes_clique,
     disconnect_nodes,
     DEFAULT_FEE,
+    REGTEST_POW_REWARD,
+    REGTEST_RHF_HEIGHT,
+    REGTEST_STAKE_MODIFIER_V2_HEIGHT,
     get_datadir_path,
     hex_str_to_bytes,
     bytes_to_hex_str,
@@ -639,7 +642,7 @@ class DigiwageTestFramework():
         for utxo in utxo_list:
             if not zpos:
                 outPoint = COutPoint(int(utxo['txid'], 16), utxo['vout'])
-                outValue = int(utxo['amount']) * COIN
+                outValue = int(utxo['amount'] * COIN)
                 prevtx_json = rpc_conn.getrawtransaction(utxo['txid'], 1)
                 prevTx = CTransaction()
                 prevTx.deserialize(BytesIO(hex_str_to_bytes(prevtx_json['hex'])))
@@ -728,7 +731,11 @@ class DigiwageTestFramework():
         nTime = int(startTime) & 0xfffffff0
         coinbaseTx = create_coinbase_pos(nHeight)
         block = create_block(int(prevHhash, 16), coinbaseTx, nTime)
+        if nHeight >= REGTEST_RHF_HEIGHT:
+            block.nVersion = 5
 
+        # These manual staking fixtures use a parent with a V2 modifier.
+        assert_greater_than(nHeight, REGTEST_STAKE_MODIFIER_V2_HEIGHT)
         # Find valid kernel hash - iterates stakeableUtxos, then block.nTime
         block.solve_stake(stakeableUtxos, int(prevModifier, 16))
 
@@ -746,7 +753,10 @@ class DigiwageTestFramework():
             coinstakeTx_unsigned.vin.append(CTxIn(prevout, b"", 0xffffffff))
             coinstakeTx_unsigned.vout.append(CTxOut())
             amount, prevScript, _ = stakeableUtxos[block.prevoutStake]
-            outNValue = int(amount + 250 * COIN)
+            # GetBlockValue uses the parent height. These fixtures run in
+            # the first regular subsidy era, when PoW and PoS mint 120 WAGE.
+            assert 1 <= nHeight - 1 < 86400
+            outNValue = amount + REGTEST_POW_REWARD * COIN
             coinstakeTx_unsigned.vout.append(CTxOut(outNValue, hex_str_to_bytes(prevScript)))
             if privKeyWIF == "":
                 # Use dummy key

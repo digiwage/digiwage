@@ -47,7 +47,7 @@ class BudgetProposalTest(DigiwageTestFramework):
                                 name, scheme + url, numcycles, nextsuperblock, "DBREvBPNQguwuC4YMoCG5FoH1sA2YntvZm", cycleamount)
 
         self.log.info("Test with too low amount")
-        assert_raises_rpc_error(-8, "Invalid amount - Payment of 9.00 is less than minimum 10 PIV allowed", self.nodes[0].preparebudget,
+        assert_raises_rpc_error(-8, "Invalid amount - Payment of 9.00 is less than minimum 10 WAGE allowed", self.nodes[0].preparebudget,
                                 name, scheme + url, numcycles, nextsuperblock, address, 9)
 
         self.log.info("Test with too high amount")

@@ -75,16 +75,16 @@ void RegisterValidationInterface(CValidationInterface* pwalletIn) {
 
 
 void UnregisterValidationInterface(CValidationInterface* pwalletIn) {
-    g_signals.BlockFound.disconnect(boost::bind<void>(&CValidationInterface::ResetRequestCount, boost::placeholders::_1));
-// XX42    g_signals.ScriptForMining.disconnect(boost::bind<void>(&CValidationInterface::GetScriptForMining, boost::placeholders::_1));
-    g_signals.BlockChecked.disconnect(boost::bind<void>(&CValidationInterface::BlockChecked, boost::placeholders::_1, boost::placeholders::_2));
-    g_signals.Broadcast.disconnect(boost::bind<void>(&CValidationInterface::ResendWalletTransactions, pwalletIn));
-    g_signals.SetBestChain.disconnect(boost::bind<void>(&CValidationInterface::SetBestChain, boost::placeholders::_1));
-    g_signals.UpdatedTransaction.disconnect(boost::bind<void>(&CValidationInterface::UpdatedTransaction, boost::placeholders::_1));
-    g_signals.NotifyTransactionLock.disconnect(boost::bind<void>(&CValidationInterface::NotifyTransactionLock, boost::placeholders::_1));
-    g_signals.SyncTransaction.disconnect(boost::bind<void>(&CValidationInterface::SyncTransaction, boost::placeholders::_1, boost::placeholders::_2));
-    g_signals.UpdatedBlockTip.disconnect(boost::bind<void>(&CValidationInterface::UpdatedBlockTip, boost::placeholders::_1));
-// XX42    g_signals.EraseTransaction.disconnect(boost::bind<void>(&CValidationInterface::EraseFromWallet, boost::placeholders::_1));
+    // Disconnect the exact bound slot, including its receiver. Omitting the
+    // receiver constructs a different bind expression and leaves a live slot.
+    g_signals.BlockFound.disconnect(boost::bind(&CValidationInterface::ResetRequestCount, pwalletIn, boost::placeholders::_1));
+    g_signals.BlockChecked.disconnect(boost::bind(&CValidationInterface::BlockChecked, pwalletIn, boost::placeholders::_1, boost::placeholders::_2));
+    g_signals.Broadcast.disconnect(boost::bind(&CValidationInterface::ResendWalletTransactions, pwalletIn));
+    g_signals.SetBestChain.disconnect(boost::bind(&CValidationInterface::SetBestChain, pwalletIn, boost::placeholders::_1));
+    g_signals.UpdatedTransaction.disconnect(boost::bind(&CValidationInterface::UpdatedTransaction, pwalletIn, boost::placeholders::_1));
+    g_signals.NotifyTransactionLock.disconnect(boost::bind(&CValidationInterface::NotifyTransactionLock, pwalletIn, boost::placeholders::_1));
+    g_signals.SyncTransaction.disconnect(boost::bind(&CValidationInterface::SyncTransaction, pwalletIn, boost::placeholders::_1, boost::placeholders::_2));
+    g_signals.UpdatedBlockTip.disconnect(boost::bind(&CValidationInterface::UpdatedBlockTip, pwalletIn, boost::placeholders::_1));
 }
 
 void UnregisterAllValidationInterfaces() {

@@ -30,6 +30,7 @@
 #include "zpiv/zpivmodule.h"
 
 #include <algorithm>
+#include <functional>
 #include <map>
 #include <set>
 #include <stdexcept>
@@ -320,6 +321,10 @@ public:
     std::set<COutPoint> setLockedCoins;
 
     int64_t nTimeFirstKey;
+    // Earliest block whose HD discovery was deferred. Protected by cs_wallet.
+    CBlockLocator hdRecoveryStart;
+    void SetHDRecoveryStart(CBlockIndex* start);
+
     std::map<CKeyID, CHDPubKey> mapHdPubKeys; //<! memory map of HD extended pubkeys
 
     const CWalletTx* GetWalletTx(const uint256& hash) const;
@@ -423,16 +428,21 @@ public:
     int64_t IncOrderPosNext(CWalletDB* pwalletdb = NULL);
 
     void MarkDirty();
-    bool AddToWallet(const CWalletTx& wtxIn, bool fFromLoadWallet, CWalletDB* pwalletdb);
+    bool AddToWallet(const CWalletTx& wtxIn, bool fFromLoadWallet, CWalletDB* pwalletdb, bool forceWrite = false);
     void SyncTransaction(const CTransaction& tx, const CBlock* pblock);
-    bool AddToWalletIfInvolvingMe(const CTransaction& tx, const CBlock* pblock, bool fUpdate);
+    bool AddToWalletIfInvolvingMe(const CTransaction& tx, const CBlock* pblock, bool fUpdate, bool requireWrite = false);
     void EraseFromWallet(const uint256& hash);
 
     /**
      * Upgrade wallet to HD if needed. Does nothing if not.
      */
 
-    int ScanForWalletTransactions(CBlockIndex* pindexStart, bool fUpdate = false, bool fromStartup = false);
+    int ScanForWalletTransactions(CBlockIndex* pindexStart, bool fUpdate = false, bool fromStartup = false,
+                                  const std::function<bool()>& shouldAbort = {}, unsigned int maxDerivedKeys = 0);
+    bool HasPendingHDRecovery() const;
+    static constexpr unsigned int MAX_HD_RECOVERY_KEYS = 10000;
+    int RecoverHDTransactions(bool fromGenesis, unsigned int maxDerivedKeys,
+                              const std::function<bool()>& shouldAbort);
     void ReacceptWalletTransactions(bool fFirstLoad = false);
     void ResendWalletTransactions();
 
@@ -474,7 +484,7 @@ public:
 
     size_t KeypoolCountExternalKeys();
     size_t KeypoolCountInternalKeys();
-    bool TopUpKeyPool(unsigned int kpSize = 0);
+    bool TopUpKeyPool(unsigned int kpSize = 0, const std::function<bool()>& beforeGenerate = {});
     void ReserveKeyFromKeyPool(int64_t& nIndex, CKeyPool& keypool, bool fInternal);
     void KeepKey(int64_t nIndex);
     void ReturnKey(int64_t nIndex, bool fInternal);

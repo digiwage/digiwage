@@ -14,7 +14,7 @@ RPCs tested are:
 """
 
 from test_framework.test_framework import DigiwageTestFramework
-from test_framework.util import assert_equal
+from test_framework.util import assert_equal, REGTEST_FIRST_COINBASE, REGTEST_POW_REWARD, REGTEST_COINBASE_MATURITY
 
 class WalletAccountsTest(DigiwageTestFramework):
     def set_test_params(self):
@@ -27,14 +27,13 @@ class WalletAccountsTest(DigiwageTestFramework):
         # Check that there's no UTXO on any of the nodes
         assert_equal(len(node.listunspent()), 0)
 
-        # Note each time we call generate, all generated coins go into
-        # the same address, so we call twice to get two addresses w/50 each
+        # Keep the two mining calls and calculate the mature rewards from
+        # V2 regtest policy (the height-one allocation is exceptional).
         node.generate(1)
         node.generate(101)
-        assert_equal(node.getbalance(), 500)
+        assert_equal(node.getbalance(), REGTEST_FIRST_COINBASE + (101 - REGTEST_COINBASE_MATURITY) * REGTEST_POW_REWARD)
 
-        # there should be 2 address groups
-        # each with 1 address with a balance of 50 Bitcoins
+        # V2 groups these mining addresses together.
         address_groups = node.listaddressgroupings()
         assert_equal(len(address_groups), 1)
         # the addresses aren't linked now, but will be after we send to the
@@ -50,7 +49,7 @@ class WalletAccountsTest(DigiwageTestFramework):
         # There's some fee that will come back to us when the miner reward
         # matures.
         node.settxfee(0)
-        common_address = "y9B3dwrBGGs3yVkyEHm68Yn36Wp2Rt7Vtd"
+        common_address = "tK7opeGik7JYAJ5vwFmGK3WbYTihqjCX3s"
         txid = node.sendmany("", {common_address: 100}, 1)
         tx_details = node.gettransaction(txid)
         fee = -tx_details['details'][0]['fee']

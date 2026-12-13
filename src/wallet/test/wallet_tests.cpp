@@ -3,8 +3,10 @@
 // Distributed under the MIT/X11 software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
+#include "wallet/bip39.h"
 #include "wallet/wallet.h"
 
+#include <algorithm>
 #include <set>
 #include <stdint.h>
 #include <utility>
@@ -24,6 +26,22 @@
 typedef std::set<std::pair<const CWalletTx*,unsigned int> > CoinSet;
 
 BOOST_FIXTURE_TEST_SUITE(wallet_tests, TestingSetup)
+
+BOOST_AUTO_TEST_CASE(automatic_hd_mnemonic)
+{
+    CHDChain chain;
+    const SecureString empty;
+    BOOST_REQUIRE(chain.SetMnemonic(empty, empty, true));
+    BOOST_CHECK(!chain.IsNull());
+    BOOST_CHECK(chain.GetID() == chain.GetSeedHash());
+
+    SecureString mnemonic;
+    SecureString passphrase;
+    BOOST_REQUIRE(chain.GetMnemonic(mnemonic, passphrase));
+    BOOST_CHECK(CMnemonic::Check(mnemonic));
+    BOOST_CHECK_EQUAL(std::count(mnemonic.begin(), mnemonic.end(), ' '), 23);
+    BOOST_CHECK(passphrase.empty());
+}
 
 static CWallet wallet;
 static std::vector<COutput> vCoins;

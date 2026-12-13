@@ -482,7 +482,7 @@ class CBlockHeader():
         self.nTime = struct.unpack("<I", f.read(4))[0]
         self.nBits = struct.unpack("<I", f.read(4))[0]
         self.nNonce = struct.unpack("<I", f.read(4))[0]
-        self.nAccumulatorCheckpoint = deser_uint256(f)
+        self.nAccumulatorCheckpoint = deser_uint256(f) if self.nVersion == 4 else 0
         self.sha256 = None
         self.hash = None
 
@@ -494,21 +494,15 @@ class CBlockHeader():
         r += struct.pack("<I", self.nTime)
         r += struct.pack("<I", self.nBits)
         r += struct.pack("<I", self.nNonce)
-        r += ser_uint256(self.nAccumulatorCheckpoint)
+        if self.nVersion == 4:
+            r += ser_uint256(self.nAccumulatorCheckpoint)
         return r
 
     def calc_sha256(self):
         if self.sha256 is None:
-            r = b""
-            r += struct.pack("<i", self.nVersion)
-            r += ser_uint256(self.hashPrevBlock)
-            r += ser_uint256(self.hashMerkleRoot)
-            r += struct.pack("<I", self.nTime)
-            r += struct.pack("<I", self.nBits)
-            r += struct.pack("<I", self.nNonce)
-            r += ser_uint256(self.nAccumulatorCheckpoint)
-            self.sha256 = uint256_from_str(hash256(r))
-            self.hash = encode(hash256(r)[::-1], 'hex_codec').decode('ascii')
+            header_hash = hash256(CBlockHeader.serialize(self))
+            self.sha256 = uint256_from_str(header_hash)
+            self.hash = encode(header_hash[::-1], 'hex_codec').decode('ascii')
 
     def rehash(self):
         self.sha256 = None
@@ -522,16 +516,16 @@ class CBlockHeader():
         while loop:
             for uniqueness in stakeInputs:
                 nvalue, _, prevTime = stakeInputs[uniqueness]
-                target = int(target0 * nvalue / 100) % 2**256
+                target = (target0 * (nvalue // 100)) % 2**256
                 data = b""
-                # always modifier V2 (256 bits) on regtest
+                # The manual staking helper requires a V2 parent modifier.
                 data += ser_uint256(prevModifier)
                 data += struct.pack("<I", prevTime)
                 # prevout is CStake uniqueness
                 data += uniqueness
                 data += struct.pack("<I", self.nTime)
                 posHash = uint256_from_str(hash256(data))
-                if posHash <= target:
+                if posHash < target:
                     self.prevoutStake = uniqueness
                     loop = False
                     break
@@ -616,16 +610,7 @@ class CBlock(CBlockHeader):
             self.rehash()
 
     def sign_block(self, key, low_s=True):
-        data = b""
-        data += struct.pack("<i", self.nVersion)
-        data += ser_uint256(self.hashPrevBlock)
-        data += ser_uint256(self.hashMerkleRoot)
-        data += struct.pack("<I", self.nTime)
-        data += struct.pack("<I", self.nBits)
-        data += struct.pack("<I", self.nNonce)
-        data += ser_uint256(self.nAccumulatorCheckpoint)
-        sha256NoSig = hash256(data)
-        self.vchBlockSig = key.sign(sha256NoSig, low_s=low_s)
+        self.vchBlockSig = key.sign(hash256(CBlockHeader.serialize(self)), low_s=low_s)
         self.sig_key = key
         self.low_s = low_s
 

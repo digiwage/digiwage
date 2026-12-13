@@ -8,10 +8,10 @@ import sys
 import tarfile
 
 
-def collect_notices(sources, package):
+def collect_notices(sources, package, additional_sources=()):
     checksum_file = package / "DEPENDENCY_SHA256SUMS.txt"
     with checksum_file.open("w", encoding="utf-8") as checksums:
-        for archive in sorted(sources.glob("*.tar.*")):
+        for archive in sorted(archive for directory in (sources, *additional_sources) for archive in directory.glob("*.tar.*")):
             digest = hashlib.sha256()
             with archive.open("rb") as source:
                 for block in iter(lambda: source.read(1024 * 1024), b""):
@@ -42,4 +42,4 @@ def collect_notices(sources, package):
 
 
 if __name__ == "__main__":
-    collect_notices(Path(sys.argv[1]), Path(sys.argv[2]))
+    collect_notices(Path(sys.argv[1]), Path(sys.argv[2]), tuple(map(Path, sys.argv[3:])))

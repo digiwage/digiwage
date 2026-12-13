@@ -6,6 +6,7 @@
 
 #include "primitives/transaction.h"
 #include "main.h"
+#include "validationinterface.h"
 #include "test_digiwage.h"
 
 #include <boost/test/unit_test.hpp>
@@ -41,6 +42,40 @@ BOOST_AUTO_TEST_CASE(subsidy_limit_test)
     for (int height = 0; height < Params().GetConsensus().height_last_PoW; ++height)
         powSupply += GetBlockValue(height);
     BOOST_CHECK_EQUAL(powSupply, 27299680 * COIN);
+}
+
+namespace {
+class CountingValidationListener : public CValidationInterface {
+public:
+    unsigned int calls = 0;
+protected:
+    void SyncTransaction(const CTransaction&, const CBlock*) override { ++calls; }
+};
+
+std::vector<size_t> ValidationSlotCounts()
+{
+    CMainSignals& signals = GetMainSignals();
+    return {signals.BlockFound.num_slots(), signals.BlockChecked.num_slots(),
+            signals.Broadcast.num_slots(), signals.SetBestChain.num_slots(),
+            signals.UpdatedTransaction.num_slots(), signals.NotifyTransactionLock.num_slots(),
+            signals.SyncTransaction.num_slots(), signals.UpdatedBlockTip.num_slots()};
+}
+}
+
+BOOST_AUTO_TEST_CASE(validation_interface_unregister_exact_receiver)
+{
+    const auto baseline = ValidationSlotCounts();
+    CountingValidationListener first, second;
+    RegisterValidationInterface(&first);
+    RegisterValidationInterface(&second);
+    UnregisterValidationInterface(&first);
+    const auto remaining = ValidationSlotCounts();
+    UnregisterValidationInterface(&second);
+    const auto finalCounts = ValidationSlotCounts();
+    for (size_t i = 0; i < baseline.size(); ++i) {
+        BOOST_CHECK_EQUAL(remaining[i], baseline[i] + 1);
+        BOOST_CHECK_EQUAL(finalCounts[i], baseline[i]);
+    }
 }
 
 BOOST_AUTO_TEST_SUITE_END()

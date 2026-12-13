@@ -15,7 +15,7 @@ class MempoolCoinbaseTest(DigiwageTestFramework):
 
     def run_test(self):
         node0_address = self.nodes[0].getnewaddress()
-        # Spend block 1/2/3's coinbase transactions
+        # Spend ordinary 120 WAGE coinbases (block 1 has the initial distribution).
         # Mine a block.
         # Create three more transactions, spending the spends
         # Mine another block.
@@ -25,15 +25,15 @@ class MempoolCoinbaseTest(DigiwageTestFramework):
         # Mine a new block
         # ... make sure all the transactions are confirmed again.
 
-        b = [ self.nodes[0].getblockhash(n) for n in range(1, 4) ]
+        b = [ self.nodes[0].getblockhash(n) for n in range(2, 5) ]
         coinbase_txids = [ self.nodes[0].getblock(h)['tx'][0] for h in b ]
-        spends1_raw = [ create_tx(self.nodes[0], txid, node0_address, 249.99) for txid in coinbase_txids ]
+        spends1_raw = [ create_tx(self.nodes[0], txid, node0_address, 119.99) for txid in coinbase_txids ]
         spends1_id = [ self.nodes[0].sendrawtransaction(tx) for tx in spends1_raw ]
 
         blocks = []
         blocks.extend(self.nodes[0].generate(1))
 
-        spends2_raw = [ create_tx(self.nodes[0], txid, node0_address, 249.98) for txid in spends1_id ]
+        spends2_raw = [ create_tx(self.nodes[0], txid, node0_address, 119.98) for txid in spends1_id ]
         spends2_id = [ self.nodes[0].sendrawtransaction(tx) for tx in spends2_raw ]
 
         blocks.extend(self.nodes[0].generate(1))

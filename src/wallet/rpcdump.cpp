@@ -16,7 +16,17 @@
 #include "utiltime.h"
 #include "wallet/wallet.h"
 
+#include <cerrno>
+#include <cstdio>
+#include <fcntl.h>
 #include <fstream>
+#include <streambuf>
+#include <sys/stat.h>
+#ifdef WIN32
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
 #include <secp256k1.h>
 #include <stdint.h>
 
@@ -412,6 +422,72 @@ UniValue dumpprivkey(const UniValue& params, bool fHelp)
     return CBitcoinSecret(vchSecret).ToString();
 }
 
+// Open a wallet dump exclusively. A separate exists() check followed by
+// ofstream::open() would permit a race and could truncate an existing backup.
+static FILE* OpenNewWalletDump(const boost::filesystem::path& path)
+{
+#ifdef WIN32
+    const int fd = _wopen(path.c_str(), _O_WRONLY | _O_CREAT | _O_EXCL | _O_TEXT,
+                          _S_IREAD | _S_IWRITE);
+#else
+    const int fd = open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL, S_IRUSR | S_IWUSR);
+#endif
+    if (fd < 0) {
+        if (errno == EEXIST)
+            throw JSONRPCError(RPC_INVALID_PARAMETER, "Wallet dump file already exists");
+        throw JSONRPCError(RPC_INVALID_PARAMETER, "Cannot open wallet dump file");
+    }
+#ifdef WIN32
+    FILE* file = _fdopen(fd, "w");
+#else
+    FILE* file = fdopen(fd, "w");
+#endif
+    if (!file) {
+#ifdef WIN32
+        _close(fd);
+#else
+        close(fd);
+#endif
+        throw JSONRPCError(RPC_INVALID_PARAMETER, "Cannot open wallet dump stream");
+    }
+    return file;
+}
+
+// Stream through the exclusively opened descriptor, never reopen its pathname.
+class WalletDumpBuffer : public std::streambuf
+{
+    FILE* file;
+
+    WalletDumpBuffer(const WalletDumpBuffer&) = delete;
+    WalletDumpBuffer& operator=(const WalletDumpBuffer&) = delete;
+
+protected:
+    std::streamsize xsputn(const char* data, std::streamsize count) override
+    {
+        return std::fwrite(data, 1, count, file);
+    }
+
+    int_type overflow(int_type ch) override
+    {
+        if (traits_type::eq_int_type(ch, traits_type::eof()))
+            return traits_type::not_eof(ch);
+        return std::fputc(traits_type::to_char_type(ch), file) == EOF ? traits_type::eof() : ch;
+    }
+
+    int sync() override { return std::fflush(file) == 0 ? 0 : -1; }
+
+public:
+    explicit WalletDumpBuffer(const boost::filesystem::path& path) : file(OpenNewWalletDump(path)) {}
+    ~WalletDumpBuffer() { if (file) std::fclose(file); }
+
+    bool Close()
+    {
+        const bool ok = std::fclose(file) == 0;
+        file = nullptr;
+        return ok;
+    }
+};
+
 UniValue dumpwallet(const UniValue& params, bool fHelp)
 {
     if (fHelp || params.size() != 1)
@@ -438,10 +514,8 @@ UniValue dumpwallet(const UniValue& params, bool fHelp)
     boost::filesystem::path filepath = params[0].get_str().c_str();
     filepath = boost::filesystem::absolute(filepath);
 
-    std::ofstream file;
-    file.open(params[0].get_str().c_str());
-    if (!file.is_open())
-        throw JSONRPCError(RPC_INVALID_PARAMETER, "Cannot open wallet dump file");
+    WalletDumpBuffer buffer(filepath);
+    std::ostream file(&buffer);
 
     std::map<CKeyID, int64_t> mapKeyBirth;
     std::set<CKeyID> setKeyPool;
@@ -522,7 +596,11 @@ UniValue dumpwallet(const UniValue& params, bool fHelp)
     }
     file << "\n";
     file << "# End of dump\n";
-    file.close();
+    file.flush();
+    const bool writeOk = file.good();
+    const bool closeOk = buffer.Close();
+    if (!writeOk || !closeOk)
+        throw JSONRPCError(RPC_MISC_ERROR, "Cannot complete wallet dump file");
 
     UniValue reply(UniValue::VOBJ);
     reply.push_back(Pair("warning", _("This file contains all of your private keys in plain text. DO NOT send this file to anyone!")));

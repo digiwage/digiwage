@@ -17,10 +17,12 @@ from test_framework.util import (
 class ReceivedByTest(DigiwageTestFramework):
     def set_test_params(self):
         self.num_nodes = 2
+        self.setup_clean_chain = True
 
     def run_test(self):
-        # Generate block to get out of IBD
-        self.nodes[0].generate(1)
+        # Fund only the sender on a clean chain and mature the initial reward.
+        # The recipient must not mine: its receipts must come only from payments.
+        self.nodes[0].generate(11)
         sync_blocks(self.nodes)
 
         self.log.info("listreceivedbyaddress Test")
@@ -36,7 +38,7 @@ class ReceivedByTest(DigiwageTestFramework):
                             {},
                             True)
         # Bury Tx under 10 block so it will be returned by listreceivedbyaddress
-        self.nodes[1].generate(10)
+        self.nodes[0].generate(10)
         self.sync_all()
         assert_array_result(self.nodes[1].listreceivedbyaddress(),
                             {"address": addr},
@@ -70,7 +72,7 @@ class ReceivedByTest(DigiwageTestFramework):
         assert_equal(balance, Decimal("0.1"))
 
         # Bury Tx under 10 block so it will be returned by the default getreceivedbyaddress
-        self.nodes[1].generate(10)
+        self.nodes[0].generate(10)
         self.sync_all()
         balance = self.nodes[1].getreceivedbyaddress(addr)
         assert_equal(balance, Decimal("0.1"))
@@ -81,8 +83,7 @@ class ReceivedByTest(DigiwageTestFramework):
         self.log.info("listreceivedbyaccount + getreceivedbyaccount Test")
 
         # set pre-state
-        addrArr = self.nodes[1].getnewaddress()
-        account = self.nodes[1].getaccount(addrArr)
+        account = self.nodes[1].getaccount(addr)
         received_by_account_json = [r for r in self.nodes[1].listreceivedbyaccount() if r["account"] == account][0]
         balance_by_account = self.nodes[1].getreceivedbyaccount(account)
 
@@ -98,7 +99,7 @@ class ReceivedByTest(DigiwageTestFramework):
         balance = self.nodes[1].getreceivedbyaccount(account)
         assert_equal(balance, balance_by_account)
 
-        self.nodes[1].generate(10)
+        self.nodes[0].generate(10)
         self.sync_all()
         # listreceivedbyaccount should return updated account balance
         assert_array_result(self.nodes[1].listreceivedbyaccount(),

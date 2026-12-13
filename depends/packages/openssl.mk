@@ -1,4 +1,27 @@
 package=openssl
+ifeq ($(V2_NATIVE_MACOS),1)
+$(package)_version=3.5.10
+$(package)_download_path=https://github.com/openssl/openssl/releases/download/openssl-$($(package)_version)
+$(package)_file_name=openssl-$($(package)_version).tar.gz
+$(package)_sha256_hash=809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
+
+define $(package)_set_vars
+$(package)_config_env=CC="$($(package)_cc)" AR="$($(package)_ar)" RANLIB="$($(package)_ranlib)"
+endef
+
+define $(package)_config_cmds
+  ./Configure darwin64-$(if $(filter aarch64,$(host_arch)),arm64,x86_64)-cc \
+    --prefix=$(host_prefix) --libdir=lib no-shared no-module no-tests
+endef
+
+define $(package)_build_cmds
+  $(MAKE) build_libs
+endef
+
+define $(package)_stage_cmds
+  $(MAKE) DESTDIR=$($(package)_staging_dir) install_dev
+endef
+else
 $(package)_version=1.0.1k
 $(package)_download_path=https://www.openssl.org/source/old/1.0.1
 $(package)_file_name=$(package)-$($(package)_version).tar.gz
@@ -84,3 +107,4 @@ endef
 define $(package)_postprocess_cmds
   rm -rf share bin etc
 endef
+endif

@@ -163,6 +163,17 @@ BOOST_AUTO_TEST_CASE(rpc_parse_monetary_values)
     BOOST_CHECK_EQUAL(AmountFromValue(ValueFromString("1.00000000")), 100000000LL);
     BOOST_CHECK_EQUAL(AmountFromValue(ValueFromString("20999999.9999999")), 2099999999999990LL);
     BOOST_CHECK_EQUAL(AmountFromValue(ValueFromString("20999999.99999999")), 2099999999999999LL);
+    BOOST_CHECK_EQUAL(AmountFromValue(ValueFromString("27179800.00000001")), 2717980000000001LL);
+    BOOST_CHECK_EQUAL(AmountFromValue(ValueFromString("119999999.99999999")), 11999999999999999LL);
+    BOOST_CHECK_EQUAL(AmountFromValue(ValueFromString("120000000")), 12000000000000000LL);
+    BOOST_CHECK_THROW(AmountFromValue(ValueFromString("120000000.00000001")), UniValue);
+    BOOST_CHECK_THROW(AmountFromValue(ValueFromString("120000001")), UniValue);
+    BOOST_CHECK_THROW(AmountFromValue(ValueFromString("0")), UniValue);
+    BOOST_CHECK_THROW(AmountFromValue(ValueFromString("-1")), UniValue);
+    BOOST_CHECK_EQUAL(AmountFromValue(ValueFromString("1e-8")), 1LL);
+    BOOST_CHECK_EQUAL(AmountFromValue(ValueFromString("0.000000005")), 1LL);
+    BOOST_CHECK_EQUAL(AmountFromValue(ValueFromString("1.1999999999999999e8")), 11999999999999999LL);
+    BOOST_CHECK_THROW(AmountFromValue(ValueFromString("1.2000000000000000001e8")), UniValue);
 }
 
 BOOST_AUTO_TEST_CASE(json_parse_errors)

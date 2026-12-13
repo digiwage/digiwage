@@ -1,12 +1,9 @@
 // Copyright (c) 2014-2017 The Dash Core developers
 // Distributed under the MIT software license, see the accompanying
 
-#include "base58.h"
 #include "chainparams.h"
 #include "wallet/hdchain.h"
 #include "tinyformat.h"
-#include "util.h"
-#include <utilstrencodings.h>
 
 bool CHDChain::SetNull()
 {
@@ -38,36 +35,6 @@ bool CHDChain::IsCrypted() const
     return fCrypted;
 }
 
-void CHDChain::Debug(std::string strName) const
-{
-    DBG(
-            std::cout << __func__ << ": ---" << strName << "---" << std::endl;
-    if (fCrypted) {
-        std::cout << "mnemonic: ***CRYPTED***" << std::endl;
-        std::cout << "mnemonicpassphrase: ***CRYPTED***" << std::endl;
-        std::cout << "seed: ***CRYPTED***" << std::endl;
-    } else {
-        std::cout << "mnemonic: " << std::string(vchMnemonic.begin(), vchMnemonic.end()).c_str() << std::endl;
-        std::cout << "mnemonicpassphrase: " << std::string(vchMnemonicPassphrase.begin(), vchMnemonicPassphrase.end()).c_str() << std::endl;
-        std::cout << "seed: " << HexStr(vchSeed).c_str() << std::endl;
-
-        CExtKey extkey;
-        extkey.SetMaster(&vchSeed[0], vchSeed.size());
-
-        CBitcoinExtKey b58extkey;
-        b58extkey.SetKey(extkey);
-        std::cout << "extended private masterkey: " << b58extkey.ToString().c_str() << std::endl;
-
-        CExtPubKey extpubkey;
-        extpubkey = extkey.Neuter();
-
-        CBitcoinExtPubKey b58extpubkey;
-        b58extpubkey.SetKey(extpubkey);
-        std::cout << "extended public masterkey: " << b58extpubkey.ToString().c_str() << std::endl;
-    }
-    );
-}
-
 bool CHDChain::SetMnemonic(const SecureVector& vchMnemonic, const SecureVector& vchMnemonicPassphrase, bool fUpdateID)
 {
     return SetMnemonic(SecureString(vchMnemonic.begin(), vchMnemonic.end()), SecureString(vchMnemonicPassphrase.begin(), vchMnemonicPassphrase.end()), fUpdateID);
@@ -83,17 +50,15 @@ bool CHDChain::SetMnemonic(const SecureString& ssMnemonic, const SecureString& s
             return false;
 
         // empty mnemonic i.e. "generate a new one"
-        if (ssMnemonic.empty()) {
-            std::vector<std::string> ssMnemonicTmp3 = CMnemonic::Generate(256);
-            std::string ssMnemonicTmp2 = join(ssMnemonicTmp3," ");
-            SecureVector ssMnemonicTmp(ssMnemonicTmp2.begin(), ssMnemonicTmp2.end());
+        if (ssMnemonicTmp.empty()) {
+            for (const auto& word : CMnemonic::Generate(256)) {
+                if (!ssMnemonicTmp.empty())
+                    ssMnemonicTmp += ' ';
+                ssMnemonicTmp.append(word.begin(), word.end());
+            }
         }
-        // NOTE: default mnemonic passphrase is an empty string
-
-        // printf("mnemonic: %s\n", ssMnemonicTmp.c_str());
-        if (!CMnemonic::Check(ssMnemonicTmp)) {
-            throw std::runtime_error(std::string(__func__) + ": invalid mnemonic: `" + std::string(ssMnemonicTmp.c_str()) + "`");
-        }
+        if (!CMnemonic::Check(ssMnemonicTmp))
+            throw std::runtime_error(std::string(__func__) + ": invalid mnemonic");
 
         CMnemonic::ToSeed(ssMnemonicTmp, ssMnemonicPassphrase, vchSeed);
         id = GetSeedHash();
