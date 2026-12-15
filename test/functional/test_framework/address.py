@@ -1,152 +1,261 @@
 #!/usr/bin/env python3
-# Copyright (c) 2016 The Bitcoin Core developers
+# Copyright (c) 2016-2022 The Bitcoin Core developers
+# Copyright (c) 2026 The DigiWage developers
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
-"""Encode and decode BASE58, P2PKH and P2SH addresses."""
+"""Encode and decode Bitcoin addresses.
 
-from .script import hash256, hash160, sha256, CScript, OP_0
-from .util import hex_str_to_bytes
+- base58 P2PKH and P2SH addresses.
+- bech32 segwit v0 P2WPKH and P2WSH addresses.
+- bech32m segwit v1 P2TR addresses."""
 
-## --- Base58Check encoding
-__b58chars = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
-__b58base = len(__b58chars)
-b58chars = __b58chars
+import enum
+import unittest
+import binascii
 
-long = int
-_bchr = lambda x: bytes([x])
-_bord = lambda x: x
+from .script import (
+    CScript,
+    OP_0,
+    OP_TRUE,
+    hash160,
+    hash256,
+    sha256,
+    taproot_construct,
+)
+from .util import assert_equal
+from test_framework.script_util import (
+    keyhash_to_p2pkh_script,
+    program_to_witness_script,
+    scripthash_to_p2sh_script,
+)
+from test_framework.segwit_addr import (
+    decode_segwit_address,
+    encode_segwit_address,
+)
 
-def b58decode(v, length=None):
-    """ decode v into a string of len bytes
+
+ADDRESS_BCRT1_UNSPENDABLE = 'rgtd1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqyqyxw9'
+ADDRESS_BCRT1_UNSPENDABLE_DESCRIPTOR = 'addr(rgtd1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqyqyxw9)#43twvr7w'
+# Coins sent to this address can be spent with a witness stack of just OP_TRUE
+ADDRESS_BCRT1_P2WSH_OP_TRUE = 'rgtd1qft5p2uhsdcdc3l2ua4ap5qqfg4pjaqlp250x7us7a8qqhrxrxfsq9l98dr'
+
+
+class AddressType(enum.Enum):
+    bech32 = 'bech32'
+    p2sh_segwit = 'p2sh-segwit'
+    legacy = 'legacy'  # P2PKH
+
+
+b58chars = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
+
+
+def create_deterministic_address_bcrt1_p2tr_op_true():
     """
-    long_value = 0
-    for (i, c) in enumerate(v[::-1]):
-        long_value += __b58chars.find(c) * (__b58base**i)
+    Generates a deterministic bech32m address (segwit v1 output) that
+    can be spent with a witness stack of OP_TRUE and the control block
+    with internal public key (script-path spending).
 
-    result = bytes()
-    while long_value >= 256:
-        div, mod = divmod(long_value, 256)
-        result = _bchr(mod) + result
-        long_value = div
-    result = _bchr(long_value) + result
-
-    nPad = 0
-    for c in v:
-        if c == __b58chars[0]:
-            nPad += 1
-        else:
-            break
-
-    result = _bchr(0) * nPad + result
-    if length is not None and len(result) != length:
-        return None
-
-    return result
-
-def b58encode(v):
+    Returns a tuple with the generated address and the internal key.
     """
-    encode v, which is a string of bytes, to base58.
-    """
-    long_value = 0
-    for (i, c) in enumerate(v[::-1]):
-        long_value += (256**i) * _bord(c)
+    internal_key = (1).to_bytes(32, 'big')
+    address = output_key_to_p2tr(taproot_construct(internal_key, [(None, CScript([OP_TRUE]))]).output_pubkey)
+    assert_equal(address, 'rgtd1p9yfmy5h72durp7zrhlw9lf7jpwjgvwdg0jr0lqmmjtgg83266lqsvs9lu2')
+    return (address, internal_key)
 
-    result = ''
-    while long_value >= __b58base:
-        div, mod = divmod(long_value, __b58base)
-        result = __b58chars[mod] + result
-        long_value = div
-    result = __b58chars[long_value] + result
-    # Bitcoin does a little leading-zero-compression:
-    # leading 0-bytes in the input become leading-1s
-    nPad = 0
-    for c in v:
-        #        if c == '\0': nPad += 1
-        if c == 0:
-            nPad += 1
-        else:
-            break
-
-    return (__b58chars[0] * nPad) + result
-
-WIF_PREFIX = 89
-TESTNET_WIF_PREFIX = 247
-
-def wif_to_privkey(secretString):
-    wif_compressed = 52 == len(secretString)
-    pvkeyencoded = b58decode(secretString).hex()
-    wifversion = pvkeyencoded[:2]
-    checksum = pvkeyencoded[-8:]
-    vs = bytes.fromhex(pvkeyencoded[:-8])
-    check = hash256(vs)[0:4]
-
-    if (wifversion == WIF_PREFIX.to_bytes(1, byteorder='big').hex() and checksum == check.hex()) \
-            or (wifversion == TESTNET_WIF_PREFIX.to_bytes(1, byteorder='big').hex() and checksum == check.hex()):
-
-        if wif_compressed:
-            privkey = pvkeyencoded[2:-10]
-
-        else:
-            privkey = pvkeyencoded[2:-8]
-
-        return privkey, wif_compressed
-
-    else:
-        return None
-
-PK_ADD_VERSION = 30
-COLD_ADD_VERSION = 63
-TNET_PK_ADD_VERSION = 127
-TNET_COLD_ADD_VERSION = 73
-SCRIPT_VERSION = 90
-TNET_SCRIPT_VERSION = 125
 
 def byte_to_base58(b, version):
-    data = bytes([version]) + b
-    checksum = hash256(data)[0:4]
-    return b58encode(data + checksum)
+    result = ''
+    b = bytes([version]) + b  # prepend version
+    b += hash256(b)[:4]       # append checksum
+    value = int.from_bytes(b, 'big')
+    while value > 0:
+        result = b58chars[value % 58] + result
+        value //= 58
+    while b[0] == 0:
+        result = b58chars[0] + result
+        b = b[1:]
+    return result
 
-def keyhash_to_p2pkh(hash, main=False, isCold=False):
-    assert (len(hash) == 20)
-    if isCold:
-        version = COLD_ADD_VERSION if main else TNET_COLD_ADD_VERSION
-    else:
-        version = PK_ADD_VERSION if main else TNET_PK_ADD_VERSION
+
+def base58_to_byte(v, length):
+  """ decode v into a string of len bytes
+  """
+  __b58chars = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
+  __b58base = len(__b58chars)
+  long_value = 0
+  for (i, c) in enumerate(v[::-1]):
+    long_value += __b58chars.find(c) * (__b58base**i)
+
+  result = ''
+  while long_value >= 256:
+    div, mod = divmod(long_value, 256)
+    result = chr(mod) + result
+    long_value = div
+  result = chr(long_value) + result
+
+  nPad = 0
+  for c in v:
+    if c == __b58chars[0]: nPad += 1
+    else: break
+
+  result = chr(0)*nPad + result
+  if length is not None and len(result) != length:
+    return None
+
+  hexresult = binascii.hexlify(bytes(result.encode('latin-1')))
+
+  version = int(hexresult[0:2], 16)
+  hsh = hexresult[2:-8]
+  checksum = hexresult[-8:]
+  return (version, hsh, checksum)
+
+def base58_to_byte_btc(s):
+    """Converts a base58-encoded string to its data and version.
+
+    Throws if the base58 checksum is invalid."""
+    if not s:
+        return b''
+    n = 0
+    for c in s:
+        n *= 58
+        assert c in b58chars
+        digit = b58chars.index(c)
+        n += digit
+    h = '%x' % n
+    if len(h) % 2:
+        h = '0' + h
+    res = n.to_bytes((n.bit_length() + 7) // 8, 'big')
+    pad = 0
+    for c in s:
+        if c == b58chars[0]:
+            pad += 1
+        else:
+            break
+    res = b'\x00' * pad + res
+
+    if hash256(res[:-4])[:4] != res[-4:]:
+        raise ValueError('Invalid Base58Check checksum')
+
+    return res[1:-4], int(res[0])
+
+
+def keyhash_to_p2pkh(hash, main=False):
+    assert len(hash) == 20
+    version = 30 if main else 122
     return byte_to_base58(hash, version)
 
-def scripthash_to_p2sh(hash, main = False):
-    assert (len(hash) == 20)
-    version = SCRIPT_VERSION if main else TNET_SCRIPT_VERSION
+def scripthash_to_p2sh(hash, main=False):
+    assert len(hash) == 20
+    version = 90 if main else 110
     return byte_to_base58(hash, version)
 
-def key_to_p2pkh(key, main = False, isCold=False):
+def key_to_p2pkh(key, main=False):
     key = check_key(key)
-    return keyhash_to_p2pkh(hash160(key), main, isCold)
+    return keyhash_to_p2pkh(hash160(key), main)
 
-def script_to_p2sh(script, main = False):
+def script_to_p2sh(script, main=False):
     script = check_script(script)
     return scripthash_to_p2sh(hash160(script), main)
 
-def key_to_p2sh_p2wpkh(key, main = False):
+def key_to_p2sh_p2wpkh(key, main=False):
     key = check_key(key)
     p2shscript = CScript([OP_0, hash160(key)])
     return script_to_p2sh(p2shscript, main)
 
-def script_to_p2sh_p2wsh(script, main = False):
+def program_to_witness(version, program, main=False):
+    if (type(program) is str):
+        program = bytes.fromhex(program)
+    assert 0 <= version <= 16
+    assert 2 <= len(program) <= 40
+    assert version > 0 or len(program) in [20, 32]
+    return encode_segwit_address("dw" if main else "rgtd", version, program)
+
+def script_to_p2wsh(script, main=False):
+    script = check_script(script)
+    return program_to_witness(0, sha256(script), main)
+
+def key_to_p2wpkh(key, main=False):
+    key = check_key(key)
+    return program_to_witness(0, hash160(key), main)
+
+def script_to_p2sh_p2wsh(script, main=False):
     script = check_script(script)
     p2shscript = CScript([OP_0, sha256(script)])
     return script_to_p2sh(p2shscript, main)
 
+def output_key_to_p2tr(key, main=False):
+    assert len(key) == 32
+    return program_to_witness(1, key, main)
+
 def check_key(key):
     if (type(key) is str):
-        key = hex_str_to_bytes(key) # Assuming this is hex string
+        key = bytes.fromhex(key)  # Assuming this is hex string
     if (type(key) is bytes and (len(key) == 33 or len(key) == 65)):
         return key
-    assert(False)
+    assert False
 
 def check_script(script):
     if (type(script) is str):
-        script = hex_str_to_bytes(script) # Assuming this is hex string
+        script = bytes.fromhex(script)  # Assuming this is hex string
     if (type(script) is bytes or type(script) is CScript):
         return script
-    assert(False)
+    assert False
+
+
+def bech32_to_bytes(address):
+    hrp = address.split('1')[0]
+    if hrp not in ['dw', 'tdw', 'td', 'rgtd']:
+        return (None, None)
+    version, payload = decode_segwit_address(hrp, address)
+    if version is None:
+        return (None, None)
+    return version, bytearray(payload)
+
+
+def address_to_scriptpubkey(address):
+    """Converts a given address to the corresponding output script (scriptPubKey)."""
+    version, payload = bech32_to_bytes(address)
+    if version is not None:
+        return program_to_witness_script(version, payload) # testnet segwit scriptpubkey
+    payload, version = base58_to_byte_btc(address)
+    if version == 122:  # testnet pubkey hash
+        return keyhash_to_p2pkh_script(payload)
+    elif version == 110:  # testnet script hash
+        return scripthash_to_p2sh_script(payload)
+    # TODO: also support other address formats
+    else:
+        assert False
+
+
+class TestFrameworkScript(unittest.TestCase):
+    def test_base58encodedecode(self):
+        def check_base58(data, version):
+            self.assertEqual(base58_to_byte_btc(byte_to_base58(data, version)), (data, version))
+
+        check_base58(bytes.fromhex('1f8ea1702a7bd4941bca0941b852c4bbfedb2e05'), 111)
+        check_base58(bytes.fromhex('3a0b05f4d7f66c3ba7009f453530296c845cc9cf'), 111)
+        check_base58(bytes.fromhex('41c1eaf111802559bad61b60d62b1f897c63928a'), 111)
+        check_base58(bytes.fromhex('0041c1eaf111802559bad61b60d62b1f897c63928a'), 111)
+        check_base58(bytes.fromhex('000041c1eaf111802559bad61b60d62b1f897c63928a'), 111)
+        check_base58(bytes.fromhex('00000041c1eaf111802559bad61b60d62b1f897c63928a'), 111)
+        check_base58(bytes.fromhex('1f8ea1702a7bd4941bca0941b852c4bbfedb2e05'), 0)
+        check_base58(bytes.fromhex('3a0b05f4d7f66c3ba7009f453530296c845cc9cf'), 0)
+        check_base58(bytes.fromhex('41c1eaf111802559bad61b60d62b1f897c63928a'), 0)
+        check_base58(bytes.fromhex('0041c1eaf111802559bad61b60d62b1f897c63928a'), 0)
+        check_base58(bytes.fromhex('000041c1eaf111802559bad61b60d62b1f897c63928a'), 0)
+        check_base58(bytes.fromhex('00000041c1eaf111802559bad61b60d62b1f897c63928a'), 0)
+
+
+    def test_bech32_decode(self):
+        def check_bech32_decode(payload, version):
+            hrp = "tdw"
+            self.assertEqual(bech32_to_bytes(encode_segwit_address(hrp, version, payload)), (version, payload))
+
+        check_bech32_decode(bytes.fromhex('36e3e2a33f328de12e4b43c515a75fba2632ecc3'), 0)
+        check_bech32_decode(bytes.fromhex('823e9790fc1d1782321140d4f4aa61aabd5e045b'), 0)
+        check_bech32_decode(bytes.fromhex('79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798'), 1)
+        check_bech32_decode(bytes.fromhex('39cf8ebd95134f431c39db0220770bd127f5dd3cc103c988b7dcd577ae34e354'), 1)
+        check_bech32_decode(bytes.fromhex('708244006d27c757f6f1fc6f853b6ec26268b727866f7ce632886e34eb5839a3'), 1)
+        check_bech32_decode(bytes.fromhex('616211ab00dffe0adcb6ce258d6d3fd8cbd901e2'), 0)
+        check_bech32_decode(bytes.fromhex('b6a7c98b482d7fb21c9fa8e65692a0890410ff22'), 0)
+        check_bech32_decode(bytes.fromhex('f0c2109cb1008cfa7b5a09cc56f7267cd8e50929'), 0)

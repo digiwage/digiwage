@@ -1,13 +1,15 @@
-DIGIWAGE Core
+DigiWage Core
 =============
 
 Setup
 ---------------------
-[DIGIWAGE Core](http://digiwage.org/wallet) is the original DIGIWAGE client and it builds the backbone of the network. However, it downloads and stores the entire history of DIGIWAGE transactions; depending on the speed of your computer and network connection, the synchronization process can take anywhere from a few hours to a day or more. Thankfully you only have to do this once.
+DigiWage Core is the original DigiWage client and it builds the backbone of the network. It downloads and, by default, stores the entire history of DigiWage transactions, which requires several gigabytes of disk space. Depending on the speed of your computer and network connection, the synchronization process can take anywhere from a few hours to a day or more.
+
+To download DigiWage Core, visit [digiwagecore.org](https://digiwageeco.io/wallet).
 
 Running
 ---------------------
-The following are some helpful notes on how to run DIGIWAGE Core on your native platform.
+The following are some helpful notes on how to run DigiWage Core on your native platform.
 
 ### Unix
 
@@ -22,51 +24,69 @@ Unpack the files into a directory, and then run digiwage-qt.exe.
 
 ### macOS
 
-Drag DIGIWAGE-Qt to your applications folder, and then run DIGIWAGE-Qt.
+Drag DigiWage Core to your applications folder, and then run DigiWage Core.
 
 ### Need Help?
 
-* See the documentation at the [DIGIWAGE Wiki](https://github.com/digiwage/digiwage/wiki)
+* See the documentation at the [Bitcoin Wiki](https://en.bitcoin.it/wiki/Main_Page)
 for help and more information.
-* Ask for help on [BitcoinTalk](https://bitcointalk.org/index.php?topic=1262920.0) or on the [DIGIWAGE Forum](http://forum.digiwage.org/).
-* Join our Discord server [Discord Server](https://discord.digiwage.org)
+* Ask for help on [Bitcoin StackExchange](https://bitcoin.stackexchange.com).
+* Ask for help on #bitcoin on Libera Chat. If you don't have an IRC client, you can use [web.libera.chat](https://web.libera.chat/#bitcoin).
+* Ask for help on the [BitcoinTalk](https://bitcointalk.org/) forums, in the [Technical Support board](https://bitcointalk.org/index.php?board=4.0).
 
 Building
 ---------------------
-The following are developer notes on how to build DIGIWAGE Core on your native platform. They are not complete guides, but include notes on the necessary libraries, compile flags, etc.
+The following are developer notes on how to build DigiWage Core on your native platform. They are not complete guides, but include notes on the necessary libraries, compile flags, etc.
 
 - [Dependencies](dependencies.md)
 - [macOS Build Notes](build-osx.md)
 - [Unix Build Notes](build-unix.md)
 - [Windows Build Notes](build-windows.md)
-- [Gitian Building Guide](gitian-building.md)
+- [FreeBSD Build Notes](build-freebsd.md)
+- [OpenBSD Build Notes](build-openbsd.md)
+- [NetBSD Build Notes](build-netbsd.md)
+- [Android Build Notes](build-android.md)
 
 Development
 ---------------------
-The DIGIWAGE repo's [root README](/README.md) contains relevant information on the development process and automated testing.
+The DigiWage repo's [root README](/README.md) contains relevant information on the development process and automated testing.
 
 - [Developer Notes](developer-notes.md)
-- [Multiwallet Qt Development](multiwallet-qt.md)
-- [Release Notes](release-notes.md)
+- [Productivity Notes](productivity.md)
 - [Release Process](release-process.md)
-- [Source Code Documentation (External Link)](https://www.fuzzbawls.pw/digiwage/doxygen/)
+- [Source Code Documentation (External Link)](https://doxygen.bitcoincore.org/)
 - [Translation Process](translation_process.md)
-- [Unit Tests](unit-tests.md)
+- [Translation Strings Policy](translation_strings_policy.md)
+- [JSON-RPC Interface](JSON-RPC-interface.md)
 - [Unauthenticated REST Interface](REST-interface.md)
+- [Shared Libraries](shared-libraries.md)
+- [BIPS](bips.md)
 - [Dnsseed Policy](dnsseed-policy.md)
+- [Benchmarking](benchmarking.md)
+- [Internal Design Docs](design/)
 
 ### Resources
-* Discuss on the [BitcoinTalk](https://bitcointalk.org/index.php?topic=1262920.0) or the [DIGIWAGE](http://forum.digiwage.org/) forum.
-* Join the [DIGIWAGE Discord](https://discord.digiwage.org).
+* Discuss on the [BitcoinTalk](https://bitcointalk.org/) forums, in the [Development & Technical Discussion board](https://bitcointalk.org/index.php?board=6.0).
+* Discuss project-specific development on #bitcoin-core-dev on Libera Chat. If you don't have an IRC client, you can use [web.libera.chat](https://web.libera.chat/#bitcoin-core-dev).
 
 ### Miscellaneous
 - [Assets Attribution](assets-attribution.md)
+- [digiwage.conf Configuration File](digiwage-conf.md)
+- [CJDNS Support](cjdns.md)
 - [Files](files.md)
-- [Tor Support](tor.md)
+- [Fuzz-testing](fuzzing.md)
+- [I2P Support](i2p.md)
 - [Init Scripts (systemd/upstart/openrc)](init.md)
+- [Managing Wallets](managing-wallets.md)
+- [Multisig Tutorial](multisig-tutorial.md)
+- [P2P bad ports definition and list](p2p-bad-ports.md)
+- [PSBT support](psbt.md)
+- [Reduce Memory](reduce-memory.md)
+- [Reduce Traffic](reduce-traffic.md)
+- [Tor Support](tor.md)
+- [Transaction Relay Policy](policy/README.md)
+- [ZMQ](zmq.md)
 
 License
 ---------------------
 Distributed under the [MIT software license](/COPYING).
-This product includes software developed by the OpenSSL Project for use in the [OpenSSL Toolkit](https://www.openssl.org/). This product includes
-cryptographic software written by Eric Young ([eay@cryptsoft.com](mailto:eay@cryptsoft.com)), and UPnP software written by Thomas Bernard.

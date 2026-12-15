@@ -1,117 +1,70 @@
-// Copyright (c) 2011-2014 The Bitcoin developers
-// Copyright (c) 2014-2016 The Dash developers
-// Copyright (c) 2017-2020 The DIGIWAGE developers
-// Distributed under the MIT/X11 software license, see the accompanying
+// Copyright (c) 2011-2022 The Bitcoin Core developers
+// Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef DIGIWAGE_QT_WALLETMODEL_H
-#define DIGIWAGE_QT_WALLETMODEL_H
+#ifndef BITCOIN_QT_WALLETMODEL_H
+#define BITCOIN_QT_WALLETMODEL_H
 
-#include "askpassphrasedialog.h"
-#include "paymentrequestplus.h"
-#include "walletmodeltransaction.h"
+#if defined(HAVE_CONFIG_H)
+#include <config/bitcoin-config.h>
+#endif
 
-#include "allocators.h" /* for SecureString */
-#include "swifttx.h"
-#include "wallet/wallet.h"
-#include "pairresult.h"
+#include <key.h>
+#include <script/standard.h>
 
-#include <map>
+#include <qt/walletmodeltransaction.h>
+#include <qt/digiwagehwitool.h> 
+
+#include <interfaces/wallet.h>
+#include <support/allocators/secure.h>
+
 #include <vector>
+#include <atomic> 
 
 #include <QObject>
+#include <QStringList>
+#include <QThread>
+
+enum class OutputType;
 
 class AddressTableModel;
+class ClientModel;
 class OptionsModel;
+class PlatformStyle;
 class RecentRequestsTableModel;
+class SendCoinsRecipient;
 class TransactionTableModel;
 class WalletModelTransaction;
-
-class CCoinControl;
+class DelegationItemModel;
+class TokenTransactionTableModel;
+class ContractTableModel;
+class WalletWorker;
+class TokenItemModel;
+class SuperStakerItemModel;
+class DelegationStakerItemModel;
 class CKeyID;
 class COutPoint;
-class COutput;
 class CPubKey;
-class CWallet;
 class uint256;
+
+namespace interfaces {
+class Node;
+} // namespace interfaces
+namespace wallet {
+class CCoinControl;
+} // namespace wallet
 
 QT_BEGIN_NAMESPACE
 class QTimer;
 QT_END_NAMESPACE
 
-class SendCoinsRecipient
-{
-public:
-    explicit SendCoinsRecipient() : amount(0), nVersion(SendCoinsRecipient::CURRENT_VERSION) {}
-    explicit SendCoinsRecipient(const QString& addr, const QString& label, const CAmount& amount, const QString& message) : address(addr), label(label), amount(amount), message(message), nVersion(SendCoinsRecipient::CURRENT_VERSION) {}
-
-    // If from an insecure payment request, this is used for storing
-    // the addresses, e.g. address-A<br />address-B<br />address-C.
-    // Info: As we don't need to process addresses in here when using
-    // payment requests, we can abuse it for displaying an address list.
-    // Todo: This is a hack, should be replaced with a cleaner solution!
-    QString address;
-    QString label;
-    AvailableCoinsType inputType;
-    bool useSwiftTX = false;
-
-    // Cold staking.
-    bool isP2CS = false;
-    QString ownerAddress;
-
-    // Amount
-    CAmount amount;
-    // If from a payment request, this is used for storing the memo
-    QString message;
-
-    // If from a payment request, paymentRequest.IsInitialized() will be true
-    PaymentRequestPlus paymentRequest;
-    // Empty if no authentication or invalid signature/cert/etc.
-    QString authenticatedMerchant;
-
-    static const int CURRENT_VERSION = 1;
-    int nVersion;
-
-    ADD_SERIALIZE_METHODS;
-
-    template <typename Stream, typename Operation>
-    inline void SerializationOp(Stream& s, Operation ser_action, int nType, int nVersion)
-    {
-        std::string sAddress = address.toStdString();
-        std::string sLabel = label.toStdString();
-        std::string sMessage = message.toStdString();
-        std::string sPaymentRequest;
-        if (!ser_action.ForRead() && paymentRequest.IsInitialized())
-            paymentRequest.SerializeToString(&sPaymentRequest);
-        std::string sAuthenticatedMerchant = authenticatedMerchant.toStdString();
-
-        READWRITE(this->nVersion);
-        nVersion = this->nVersion;
-        READWRITE(sAddress);
-        READWRITE(sLabel);
-        READWRITE(amount);
-        READWRITE(sMessage);
-        READWRITE(sPaymentRequest);
-        READWRITE(sAuthenticatedMerchant);
-
-        if (ser_action.ForRead()) {
-            address = QString::fromStdString(sAddress);
-            label = QString::fromStdString(sLabel);
-            message = QString::fromStdString(sMessage);
-            if (!sPaymentRequest.empty())
-                paymentRequest.parse(QByteArray::fromRawData(sPaymentRequest.data(), sPaymentRequest.size()));
-            authenticatedMerchant = QString::fromStdString(sAuthenticatedMerchant);
-        }
-    }
-};
-
-/** Interface to DIGIWAGE wallet from Qt view code. */
+/** Interface to Bitcoin wallet from Qt view code. */
 class WalletModel : public QObject
 {
     Q_OBJECT
 
 public:
-    explicit WalletModel(CWallet* wallet, OptionsModel* optionsModel, QObject* parent = 0);
+    explicit WalletModel(std::unique_ptr<interfaces::Wallet> wallet, ClientModel& client_model, const PlatformStyle *platformStyle, QObject *parent = nullptr);
     ~WalletModel();
 
     enum StatusCode // Returned by sendCoins
@@ -123,206 +76,205 @@ public:
         AmountWithFeeExceedsBalance,
         DuplicateAddress,
         TransactionCreationFailed, // Error returned when wallet is still locked
-        TransactionCommitFailed,
-        StakingOnlyUnlocked,
-        InsaneFee,
-        CannotCreateInternalAddress
+        AbsurdFee
     };
 
-    enum EncryptionStatus {
-        Unencrypted,                 // !wallet->IsCrypted()
-        Locked,                      // wallet->IsCrypted() && wallet->IsLocked()
-        Unlocked,                    // wallet->IsCrypted() && !wallet->IsLocked()
-        UnlockedForStaking // wallet->IsCrypted() && !wallet->IsLocked() && wallet->fWalletUnlockStaking
+    enum EncryptionStatus
+    {
+        NoKeys,       // wallet->IsWalletFlagSet(WALLET_FLAG_DISABLE_PRIVATE_KEYS)
+        Unencrypted,  // !wallet->IsCrypted()
+        Locked,       // wallet->IsCrypted() && wallet->IsLocked()
+        Unlocked      // wallet->IsCrypted() && !wallet->IsLocked()
     };
 
-    OptionsModel* getOptionsModel();
-    AddressTableModel* getAddressTableModel();
-    TransactionTableModel* getTransactionTableModel();
-    RecentRequestsTableModel* getRecentRequestsTableModel();
-
-    bool isTestNetwork() const;
-    bool isRegTestNetwork() const;
-    /** Whether cold staking is enabled or disabled in the network **/
-    bool isColdStakingNetworkelyEnabled() const;
-    CAmount getMinColdStakingAmount() const;
-    /* current staking status from the miner thread **/
-    bool isStakingStatusActive() const;
-
-    bool hasWallet() { return wallet; };
-
-    /* Fetch WAGE's prices (updated periodically by spork) */
-    // USD
-    int getPriceUSD() const;
-
-    CAmount getBalance(const CCoinControl* coinControl = NULL) const;
-    CAmount getUnconfirmedBalance() const;
-    CAmount getImmatureBalance() const;
-    CAmount getLockedBalance() const;
-    bool haveWatchOnly() const;
-    CAmount getWatchBalance() const;
-    CAmount getWatchUnconfirmedBalance() const;
-    CAmount getWatchImmatureBalance() const;
-
-    CAmount getDelegatedBalance() const;
-    CAmount getColdStakedBalance() const;
-
-    bool isColdStaking() const;
+    OptionsModel* getOptionsModel() const;
+    AddressTableModel* getAddressTableModel() const;
+    ContractTableModel *getContractTableModel() const;
+    TransactionTableModel* getTransactionTableModel() const;
+    RecentRequestsTableModel* getRecentRequestsTableModel() const;
+    TokenItemModel *getTokenItemModel() const;
+    TokenTransactionTableModel *getTokenTransactionTableModel() const;
+    DelegationItemModel *getDelegationItemModel() const;
+    SuperStakerItemModel *getSuperStakerItemModel() const;
+    DelegationStakerItemModel *getDelegationStakerItemModel() const;
 
     EncryptionStatus getEncryptionStatus() const;
-    bool isWalletUnlocked() const;
-    bool isWalletLocked(bool fFullUnlocked = true) const;
-    CKey generateNewKey() const; //for temporary paper wallet key generation
-    bool setAddressBook(const CTxDestination& address, const std::string& strName, const std::string& strPurpose);
-    void encryptKey(const CKey key, const std::string& pwd, const std::string& slt, std::vector<unsigned char>& crypted);
-    void decryptKey(const std::vector<unsigned char>& crypted, const std::string& slt, const std::string& pwd, CKey& key);
-    void emitBalanceChanged(); // Force update of UI-elements even when no values have changed
-
 
     // Check address for validity
-    bool validateAddress(const QString& address);
-    // Check address for validity and type (whether cold staking address or not)
-    bool validateAddress(const QString& address, bool fStaking);
+    bool validateAddress(const QString& address) const;
 
     // Return status record for SendCoins, contains error id + information
-    struct SendCoinsReturn {
-        SendCoinsReturn(StatusCode status = OK) : status(status) {}
+    struct SendCoinsReturn
+    {
+        SendCoinsReturn(StatusCode _status = OK, QString _reasonCommitFailed = "")
+            : status(_status),
+              reasonCommitFailed(_reasonCommitFailed)
+        {
+        }
         StatusCode status;
+        QString reasonCommitFailed;
     };
 
-    void setWalletDefaultFee(CAmount fee = DEFAULT_TRANSACTION_FEE);
-
-    const CWalletTx* getTx(uint256 id);
-
     // prepare transaction for getting txfee before sending coins
-    SendCoinsReturn prepareTransaction(WalletModelTransaction& transaction, const CCoinControl* coinControl = NULL);
+    SendCoinsReturn prepareTransaction(WalletModelTransaction &transaction, const wallet::CCoinControl& coinControl);
 
     // Send coins to a list of recipients
-    SendCoinsReturn sendCoins(WalletModelTransaction& transaction);
+    void sendCoins(WalletModelTransaction& transaction);
 
     // Wallet encryption
-    bool setWalletEncrypted(bool encrypted, const SecureString& passphrase);
+    bool setWalletEncrypted(const SecureString& passphrase);
     // Passphrase only needed when unlocking
-    bool setWalletLocked(bool locked, const SecureString& passPhrase = SecureString(), bool stakingOnly = false);
-
-    // Method used to "lock" the wallet only for staking purposes. Just a flag that should prevent possible movements in the wallet.
-    // Passphrase only needed when unlocking.
-    bool lockForStakingOnly(const SecureString& passPhrase = SecureString());
-
-    bool changePassphrase(const SecureString& oldPass, const SecureString& newPass);
-    // Is wallet unlocked for staking only?
-    bool isStakingOnlyUnlocked();
-    // Wallet backup
-    bool backupWallet(const QString& filename);
-
+    bool setWalletLocked(bool locked, const SecureString &passPhrase=SecureString());
+    bool changePassphrase(const SecureString &oldPass, const SecureString &newPass);
+    bool restoreWallet(const QString &filename, const QString &param);
+    bool getWalletUnlockStakingOnly();
+    void setWalletUnlockStakingOnly(bool unlock);
     // RAI object for unlocking wallet, returned by requestUnlock()
     class UnlockContext
     {
     public:
-        UnlockContext(WalletModel *wallet, bool valid, const WalletModel::EncryptionStatus& status_before);
+        UnlockContext(WalletModel *wallet, bool valid, bool relock);
         ~UnlockContext();
 
         bool isValid() const { return valid; }
 
-        // Copy constructor is disabled
+        // Disable unused copy/move constructors/assignments explicitly.
         UnlockContext(const UnlockContext&) = delete;
-        // Copy operator and constructor transfer the context
-        UnlockContext(UnlockContext&& obj) { CopyFrom(std::move(obj)); }
-        UnlockContext& operator=(UnlockContext&& rhs) { CopyFrom(std::move(rhs)); return *this; }
+        UnlockContext(UnlockContext&&) = delete;
+        UnlockContext& operator=(const UnlockContext&) = delete;
+        UnlockContext& operator=(UnlockContext&&) = delete;
 
     private:
         WalletModel *wallet;
-        bool valid;
-        WalletModel::EncryptionStatus was_status;   // original status
-        mutable bool relock; // mutable, as it can be set to false by copying
-
-        UnlockContext& operator=(const UnlockContext&) = default;
-        void CopyFrom(UnlockContext&& rhs);
+        const bool valid;
+        const bool relock;
+        bool stakingOnly;
     };
 
     UnlockContext requestUnlock();
 
-    bool getPubKey(const CKeyID& address, CPubKey& vchPubKeyOut) const;
-    int64_t getCreationTime() const;
-    int64_t getKeyCreationTime(const CPubKey& key);
-    int64_t getKeyCreationTime(const CBitcoinAddress& address);
-    PairResult getNewAddress(CBitcoinAddress& ret, std::string label = "") const;
-    /**
-     * Return a new address used to receive for delegated cold stake purpose.
-     */
-    PairResult getNewStakingAddress(CBitcoinAddress& ret, std::string label = "") const;
+    bool bumpFee(uint256 hash, uint256& new_hash);
+    bool displayAddress(std::string sAddress) const;
 
-    bool whitelistAddressFromColdStaking(const QString &addressStr);
-    bool blacklistAddressFromColdStaking(const QString &address);
-    bool updateAddressBookPurpose(const QString &addressStr, const std::string& purpose);
-    std::string getLabelForAddress(const CBitcoinAddress& address);
-    bool getKeyId(const CBitcoinAddress& address, CKeyID& keyID);
+    static bool isWalletEnabled();
 
-    bool isMine(CBitcoinAddress address);
-    bool isMine(const QString& addressStr);
-    bool isUsed(CBitcoinAddress address);
-    void getOutputs(const std::vector<COutPoint>& vOutpoints, std::vector<COutput>& vOutputs);
-    bool getMNCollateralCandidate(COutPoint& outPoint);
-    bool isSpent(const COutPoint& outpoint) const;
-    void listCoins(std::map<QString, std::vector<COutput> >& mapCoins) const;
+    interfaces::Node& node() const { return m_node; }
+    interfaces::Wallet& wallet() const { return *m_wallet; }
+    ClientModel& clientModel() const { return *m_client_model; }
+    void setClientModel(ClientModel* client_model);
 
-    bool isLockedCoin(uint256 hash, unsigned int n) const;
-    void lockCoin(COutPoint& output);
-    void unlockCoin(COutPoint& output);
-    void listLockedCoins(std::vector<COutPoint>& vOutpts);
+    QString getWalletName() const;
+    QString getDisplayName() const;
 
-    std::string GetUniqueWalletBackupName();
-    void loadReceiveRequests(std::vector<std::string>& vReceiveRequests);
-    bool saveReceiveRequest(const std::string& sAddress, const int64_t nId, const std::string& sRequest);
+    bool isMultiwallet() const;
+    QString getRestorePath();
+    QString getRestoreParam();
+    bool restore();
 
-    bool hdEnabled() const;
+    uint64_t getStakeWeight();
+
+    void refresh(bool pk_hash_only = false);
+
+    uint256 getLastBlockProcessed() const;
+
+    // Retrieve the cached wallet balance
+    interfaces::WalletBalances getCachedBalance() const;
+
+    // If coin control has selected outputs, searches the total amount inside the wallet.
+    // Otherwise, uses the wallet's cached available balance.
+    CAmount getAvailableBalance(const wallet::CCoinControl* control);
+
+    // Retrieve the cached wallet balance
+    CAmount getCachedBalance(const wallet::CCoinControl* control) const;
+
+    // Get or set selected hardware device fingerprint (only for hardware wallet applicable)
+    QString getFingerprint(bool stake = false) const;
+    void setFingerprint(const QString &value, bool stake = false);
+    QList<HWDevice> getDevices();
+
+    // Get or set hardware wallet init required (only for hardware wallet applicable)
+    void importAddressesData(bool rescan = true, bool importPKH = true, bool importP2SH = true, bool importBech32 = true, QString pathPKH = QString(), QString pathP2SH = QString(), QString pathBech32 = QString());
+    bool getSignPsbtWithHwiTool();
+    bool getSignMessageWithHwiTool();
+    bool createUnsigned();
+    bool hasLedgerProblem();
+
+    void join();
 
 private:
-    CWallet* wallet;
+    std::unique_ptr<interfaces::Wallet> m_wallet;
+    std::unique_ptr<interfaces::Handler> m_handler_unload;
+    std::unique_ptr<interfaces::Handler> m_handler_status_changed;
+    std::unique_ptr<interfaces::Handler> m_handler_address_book_changed;
+    std::unique_ptr<interfaces::Handler> m_handler_transaction_changed;
+    std::unique_ptr<interfaces::Handler> m_handler_token_changed;
+    std::unique_ptr<interfaces::Handler> m_handler_show_progress;
+    std::unique_ptr<interfaces::Handler> m_handler_watch_only_changed;
+    std::unique_ptr<interfaces::Handler> m_handler_can_get_addrs_changed;
+    std::unique_ptr<interfaces::Handler> m_handler_contract_book_changed;
+    ClientModel* m_client_model;
+    interfaces::Node& m_node;
+
     bool fHaveWatchOnly;
-    bool fHaveMultiSig;
-    bool fForceCheckBalanceChanged;
+    bool fForceCheckBalanceChanged{false};
 
     // Wallet has an options model for wallet-specific options
     // (transaction fee, for example)
-    OptionsModel* optionsModel;
+    OptionsModel *optionsModel;
 
-    AddressTableModel* addressTableModel;
-    TransactionTableModel* transactionTableModel;
-    RecentRequestsTableModel* recentRequestsTableModel;
+    AddressTableModel* addressTableModel{nullptr};
+    ContractTableModel* contractTableModel{nullptr};
+    TransactionTableModel* transactionTableModel{nullptr};
+    RecentRequestsTableModel* recentRequestsTableModel{nullptr};
+    TokenItemModel* tokenItemModel{nullptr};
+    TokenTransactionTableModel* tokenTransactionTableModel{nullptr};
+    DelegationItemModel* delegationItemModel{nullptr};
+    SuperStakerItemModel* superStakerItemModel{nullptr};
+    DelegationStakerItemModel* delegationStakerItemModel{nullptr};
 
     // Cache some values to be able to detect changes
-    CAmount cachedBalance;
-    CAmount cachedLockedBalance;
-    CAmount cachedUnconfirmedBalance;
-    CAmount cachedImmatureBalance;
-    CAmount cachedWatchOnlyBalance;
-    CAmount cachedWatchUnconfBalance;
-    CAmount cachedWatchImmatureBalance;
-    CAmount cachedDelegatedBalance;
-    CAmount cachedColdStakedBalance;
-    int cachedPriceUSD;
+    interfaces::WalletBalances m_cached_balances;
+    EncryptionStatus cachedEncryptionStatus{Unencrypted};
+    QTimer* timer;
 
-    EncryptionStatus cachedEncryptionStatus;
-    int cachedNumBlocks;
-    int cachedTxLocks;
+    // Block hash denoting when the last balance update was done.
+    uint256 m_cached_last_update_tip{};
+    int pollNum = 0;
 
-    QTimer* pollTimer;
+    QString restorePath;
+    QString restoreParam;
 
+    uint64_t nWeight{0};
+    std::atomic<bool> updateStakeWeight{true};
+    std::atomic<bool> updateCoinAddresses{true};
+
+    QString fingerprint;
+    std::atomic<bool> hardwareWalletInitRequired{false};
+    bool rescan{true};
+    bool importPKH{true};
+    bool importP2SH{true};
+    bool importBech32{true};
+    QString pathPKH;
+    QString pathP2SH;
+    QString pathBech32;
+    QList<HWDevice> devices;
+    int64_t deviceTime = 0;
+
+    QThread t;
+    WalletWorker *worker{nullptr};
     void subscribeToCoreSignals();
     void unsubscribeFromCoreSignals();
-    Q_INVOKABLE void checkBalanceChanged();
+    bool checkBalanceChanged(const interfaces::WalletBalances& new_balances);
+    void checkTokenBalanceChanged();
+    void checkDelegationChanged();
+    void checkSuperStakerChanged();
 
 Q_SIGNALS:
     // Signal that balance in wallet changed
-    void balanceChanged(const CAmount& balance, const CAmount& lockedBalance, const CAmount& unconfirmedBalance, const CAmount& immatureBalance,
-                        const CAmount& watchOnlyBalance, const CAmount& watchUnconfBalance, const CAmount& watchImmatureBalance,
-                        const CAmount& delegatedBalance, const CAmount& coldStakingBalance, const int& priceUSD);
+    void balanceChanged(const interfaces::WalletBalances& balances);
 
     // Encryption status of wallet changed
-    void encryptionStatusChanged(int status);
-    /** HD-Enabled status of wallet changed (only possible during startup) */
-    void hdEnabledStatusChanged(int hdEnabled);
+    void encryptionStatusChanged();
 
     // Signal emitted when wallet needs to be unlocked
     // It is valid behaviour for listeners to keep the wallet locked after this signal;
@@ -330,38 +282,54 @@ Q_SIGNALS:
     void requireUnlock();
 
     // Fired when a message should be reported to the user
-    void message(const QString& title, const QString& body, unsigned int style, bool* ret = nullptr);
+    void message(const QString &title, const QString &message, unsigned int style);
 
     // Coins sent: from wallet, to recipient, in (serialized) transaction:
-    void coinsSent(CWallet* wallet, SendCoinsRecipient recipient, QByteArray transaction);
+    void coinsSent(WalletModel* wallet, SendCoinsRecipient recipient, QByteArray transaction);
 
     // Show progress dialog e.g. for rescan
-    void showProgress(const QString& title, int nProgress);
+    void showProgress(const QString &title, int nProgress);
 
     // Watch-only address added
     void notifyWatchonlyChanged(bool fHaveWatchonly);
 
-    // MultiSig address added
-    void notifyMultiSigChanged(bool fHaveMultiSig);
+    // Signal that wallet is about to be removed
+    void unload();
 
-    // Receive tab address may have changed
-    void notifyReceiveAddressChanged();
+    // Notify that there are now keys in the keypool
+    void canGetAddressesChanged();
+
+    // Signal that available coin addresses are changed
+    void availableAddressesChanged(QStringList spendableAddresses, QStringList allAddresses, bool includeZeroValue);
+
+    void timerTimeout();
 
 public Q_SLOTS:
+    /* Starts a timer to periodically update the balance */
+    void startPollBalance();
+
     /* Wallet status might have changed */
     void updateStatus();
     /* New transaction, or transaction changed status */
     void updateTransaction();
     /* New, updated or removed address book entry */
-    void updateAddressBook(const QString& address, const QString& label, bool isMine, const QString& purpose, int status);
+    void updateAddressBook(const QString &address, const QString &label, bool isMine, wallet::AddressPurpose purpose, int status);
     /* Watch-only added */
     void updateWatchOnlyFlag(bool fHaveWatchonly);
-    /* MultiSig added */
-    void updateMultiSigFlag(bool fHaveMultiSig);
     /* Current, immature or unconfirmed balance might have changed - emit 'balanceChanged' if so */
     void pollBalanceChanged();
-    /* Update address book labels in the database */
-    bool updateAddressBookLabels(const CTxDestination& address, const std::string& strName, const std::string& strPurpose);
+    /* New, updated or removed contract book entry */
+    void updateContractBook(const QString &address, const QString &label, const QString &abi, int status);
+    /* Set that update for coin address is needed */
+    void checkCoinAddresses();
+    /* Update coin addresses when changed*/
+    void checkCoinAddressesChanged();
+    /* Update stake weight when changed*/
+    void checkStakeWeightChanged();
+    /* Check for hardware wallet params changes*/
+    void checkHardwareWallet();
+    /* Check for hardware device params changes*/
+    void checkHardwareDevice();
 };
 
-#endif // DIGIWAGE_QT_WALLETMODEL_H
+#endif // BITCOIN_QT_WALLETMODEL_H

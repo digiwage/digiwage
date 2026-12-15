@@ -1,44 +1,101 @@
-// Copyright (c) 2014 The Bitcoin developers
-// Copyright (c) 2017-2019 The DIGIWAGE developers
+// Copyright (c) 2014-2021 The Bitcoin Core developers
+// Copyright (c) 2026 The DigiWage developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#include "networkstyle.h"
+#include <qt/networkstyle.h>
 
-#include "guiconstants.h"
+#include <qt/guiconstants.h>
+
+#include <chainparamsbase.h>
+#include <tinyformat.h>
 
 #include <QApplication>
 
 static const struct {
-    const char* networkId;
-    const char* appName;
-    const char* appIcon;
-    const char* titleAddText;
-    const char* splashImage;
+    const char *networkId;
+    const char *appName;
+    const int iconColorHueShift;
+    const int iconColorSaturationReduction;
 } network_styles[] = {
-    {"main", QAPP_APP_NAME_DEFAULT, ":/icons/bitcoin", "", ":/bg-splash-png"},
-    {"test", QAPP_APP_NAME_TESTNET, ":/icons/bitcoin_testnet", QT_TRANSLATE_NOOP("SplashScreen", "[testnet]"), ":/bg-splash-png"},
-    {"regtest", QAPP_APP_NAME_TESTNET, ":/icons/bitcoin_regtest", "[regtest]", ":/bg-splash-png"}};
-static const unsigned network_styles_count = sizeof(network_styles) / sizeof(*network_styles);
+    {"main", QAPP_APP_NAME_DEFAULT, 0, 0},
+    {"test", QAPP_APP_NAME_TESTNET, 70, 30},
+    {"signet", QAPP_APP_NAME_SIGNET, 35, 15},
+    {"regtest", QAPP_APP_NAME_REGTEST, 160, 30},
+};
 
 // titleAddText needs to be const char* for tr()
-NetworkStyle::NetworkStyle(const QString& appName, const QString& appIcon, const char* titleAddText, const QString& splashImage) : appName(appName),
-                                                                                                                                   appIcon(appIcon),
-                                                                                                                                   titleAddText(qApp->translate("SplashScreen", titleAddText)),
-                                                                                                                                   splashImage(splashImage)
+NetworkStyle::NetworkStyle(const QString &_appName, const int iconColorHueShift, const int iconColorSaturationReduction, const char *_titleAddText):
+    appName(_appName),
+    titleAddText(qApp->translate("SplashScreen", _titleAddText)),
+    m_iconColorHueShift(iconColorHueShift),
+    m_iconColorSaturationReduction(iconColorSaturationReduction)
 {
+    // load pixmap
+    QPixmap pixmap = tintPixmap(QPixmap(":/icons/bitcoin"), iconColorHueShift, iconColorSaturationReduction);
+
+    appIcon             = QIcon(pixmap);
+    trayAndWindowIcon   = QIcon(pixmap.scaled(QSize(256,256)));
 }
 
-const NetworkStyle* NetworkStyle::instantiate(const QString& networkId)
+QPixmap NetworkStyle::tintPixmap(const QPixmap &src, int hueShift, int satReduction)
 {
-    for (unsigned x = 0; x < network_styles_count; ++x) {
-        if (networkId == network_styles[x].networkId) {
-            return new NetworkStyle(
-                network_styles[x].appName,
-                network_styles[x].appIcon,
-                network_styles[x].titleAddText,
-                network_styles[x].splashImage);
+    if(hueShift == 0 || satReduction == 0)
+        return src;
+
+    // generate QImage from QPixmap
+    QImage img = src.toImage();
+
+    int h,s,l,a;
+
+    // traverse though lines
+    for(int y=0;y<img.height();y++)
+    {
+        QRgb *scL = reinterpret_cast< QRgb *>( img.scanLine( y ) );
+
+        // loop through pixels
+        for(int x=0;x<img.width();x++)
+        {
+            // preserve alpha because QColor::getHsl doesn't return the alpha value
+            a = qAlpha(scL[x]);
+            QColor col(scL[x]);
+
+            // get hue value
+            col.getHsl(&h,&s,&l);
+
+            // rotate color on RGB color circle
+            // 70° should end up with the typical "testnet" green
+            if(h >= 0)
+                h = (h + hueShift) % 360;
+
+            // change saturation value
+            if(s>satReduction)
+            {
+                s -= satReduction;
+            }
+            col.setHsl(h,s,l,a);
+
+            // set the pixel
+            scL[x] = col.rgba();
         }
     }
-    return 0;
+
+    QPixmap out = src;
+    out.convertFromImage(img);
+    return out;
+}
+
+const NetworkStyle* NetworkStyle::instantiate(const std::string& networkId)
+{
+    std::string titleAddText = networkId == CBaseChainParams::MAIN ? "" : strprintf("[%s]", networkId);
+    for (const auto& network_style : network_styles) {
+        if (networkId == network_style.networkId) {
+            return new NetworkStyle(
+                    network_style.appName,
+                    network_style.iconColorHueShift,
+                    network_style.iconColorSaturationReduction,
+                    titleAddText.c_str());
+        }
+    }
+    return nullptr;
 }

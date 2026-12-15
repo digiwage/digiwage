@@ -1,169 +1,333 @@
 // Copyright (c) 2010 Satoshi Nakamoto
-// Copyright (c) 2009-2014 The Bitcoin developers
-// Copyright (c) 2014-2015 The Dash developers
-// Copyright (c) 2015-2020 The DIGIWAGE developers
+// Copyright (c) 2009-2022 The Bitcoin Core developers
+// Copyright (c) 2026 The DigiWage developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#include "rpc/client.h"
-
-#include "rpc/protocol.h"
-#include "guiinterface.h"
-#include "util.h"
+#include <rpc/client.h>
+#include <tinyformat.h>
+#include <util/system.h>
 
 #include <set>
 #include <stdint.h>
-
-#include <boost/algorithm/string/case_conv.hpp> // for to_lower()
-#include <univalue.h>
-
+#include <string>
+#include <string_view>
 
 class CRPCConvertParam
 {
 public:
-    std::string methodName; //! method whose params want conversion
-    int paramIdx;           //! 0-based idx of param to convert
+    std::string methodName; //!< method whose params want conversion
+    int paramIdx;           //!< 0-based idx of param to convert
+    std::string paramName;  //!< parameter name
 };
-// ***TODO***
+
+// clang-format off
+/**
+ * Specify a (method, idx, name) here if the argument is a non-string RPC
+ * argument and needs to be converted from JSON.
+ *
+ * @note Parameter indexes start from 0.
+ */
 static const CRPCConvertParam vRPCConvertParams[] =
-    {
-        {"stop", 0},
-        {"setmocktime", 0},
-        {"getaddednodeinfo", 0},
-        {"setgenerate", 0},
-        {"setgenerate", 1},
-        {"generate", 0},
-        {"getnetworkhashps", 0},
-        {"getnetworkhashps", 1},
-        {"delegatestake", 1},
-        {"delegatestake", 3},
-        {"delegatestake", 4},
-        {"delegatestake", 5},
-        {"rawdelegatestake", 1},
-        {"rawdelegatestake", 3},
-        {"rawdelegatestake", 4},
-        {"sendtoaddress", 1},
-        {"sendtoaddressix", 1},
-        {"settxfee", 0},
-        {"burn", 0},
-        {"getreceivedbyaddress", 1},
-        {"getreceivedbyaccount", 1},
-        {"listcoldutxos", 0},
-        {"listdelegators", 0},
-        {"listreceivedbyaddress", 0},
-        {"listreceivedbyaddress", 1},
-        {"listreceivedbyaddress", 2},
-        {"listreceivedbyaccount", 0},
-        {"listreceivedbyaccount", 1},
-        {"listreceivedbyaccount", 2},
-        {"getbalance", 1},
-        {"getbalance", 2},
-        {"getblockhash", 0},
-        {"waitforblockheight", 0},
-        {"waitforblockheight", 1},
-        {"waitforblock", 1},
-        {"waitforblock", 2},
-        {"waitfornewblock", 0},
-        {"waitfornewblock", 1},
-        {"move", 2},
-        {"move", 3},
-        {"sendfrom", 2},
-        {"sendfrom", 3},
-        {"listtransactions", 1},
-        {"listtransactions", 2},
-        {"listtransactions", 3},
-        {"listtransactions", 4},
-        {"listtransactions", 5},
-        {"listaccounts", 0},
-        {"listaccounts", 1},
-        {"walletpassphrase", 1},
-        {"walletpassphrase", 2},
-        {"getblocktemplate", 0},
-        {"listsinceblock", 1},
-        {"listsinceblock", 2},
-        {"sendmany", 1},
-        {"sendmany", 2},
-        {"addmultisigaddress", 0},
-        {"addmultisigaddress", 1},
-        {"createmultisig", 0},
-        {"createmultisig", 1},
-        {"listunspent", 0},
-        {"listunspent", 1},
-        {"listunspent", 2},
-        {"listunspent", 3},
-        {"getblock", 1},
-        {"getblockheader", 1},
-        {"gettransaction", 1},
-        {"getrawtransaction", 1},
-        {"createrawtransaction", 0},
-        {"createrawtransaction", 1},
-        {"createrawtransaction", 2},
-        {"signrawtransaction", 1},
-        {"signrawtransaction", 2},
-        {"sendrawtransaction", 1},
-        {"sendrawtransaction", 2},
-        {"gettxout", 1},
-        {"gettxout", 2},
-        {"lockunspent", 0},
-        {"lockunspent", 1},
-        {"importprivkey", 2},
-        {"importprivkey", 3},
-        {"importaddress", 2},
-        {"verifychain", 0},
-        {"verifychain", 1},
-        {"keypoolrefill", 0},
-        {"recoverhdwallet", 0},
-        {"recoverhdwallet", 1},
-        {"getrawmempool", 0},
-        {"estimatefee", 0},
-        {"estimatepriority", 0},
-        {"prioritisetransaction", 1},
-        {"prioritisetransaction", 2},
-        {"setban", 2},
-        {"setban", 3},
-        {"spork", 1},
-        {"preparebudget", 2},
-        {"preparebudget", 3},
-        {"preparebudget", 5},
-        {"submitbudget", 2},
-        {"submitbudget", 3},
-        {"submitbudget", 5},
-        {"submitbudget", 7},
-        // disabled until removal of the legacy 'masternode' command
-        //{"startmasternode", 1},
-        {"mnvoteraw", 1},
-        {"mnvoteraw", 4},
-        {"setstakesplitthreshold", 0},
-        {"autocombinerewards", 0},
-        {"autocombinerewards", 1},
-        {"getblockindexstats", 0},
-        {"getblockindexstats", 1},
-        {"getblockindexstats", 2},
-        {"getfeeinfo", 0},
-    };
+{
+    { "setmocktime", 0, "timestamp" },
+    { "mockscheduler", 0, "delta_time" },
+    { "utxoupdatepsbt", 1, "descriptors" },
+    { "generatetoaddress", 0, "nblocks" },
+    { "generatetoaddress", 2, "maxtries" },
+    { "generatetodescriptor", 0, "num_blocks" },
+    { "generatetodescriptor", 2, "maxtries" },
+    { "generateblock", 1, "transactions" },
+    { "generateblock", 2, "submit" },
+    { "getnetworkhashps", 0, "nblocks" },
+    { "getnetworkhashps", 1, "height" },
+    { "sendtoaddress", 1, "amount" },
+    { "sendtoaddress", 4, "subtractfeefromamount" },
+    { "sendtoaddress", 5 , "replaceable" },
+    { "sendtoaddress", 6 , "conf_target" },
+    { "sendtoaddress", 8, "avoid_reuse" },
+    { "sendtoaddress", 9, "fee_rate"},
+    { "sendtoaddress", 10, "verbose"},
+    { "sendtoaddress", 12, "changetosender" },
+    { "splitutxosforaddress", 1, "minvalue" },
+    { "splitutxosforaddress", 2, "maxvalue" },
+    { "splitutxosforaddress", 3, "maxoutputs" },
+    { "splitutxosforaddress", 4, "psbt" },
+    { "settxfee", 0, "amount" },
+    { "sethdseed", 0, "newkeypool" },
+    { "getsubsidy", 0, "height" },
+    { "getreceivedbyaddress", 1, "minconf" },
+    { "getreceivedbyaddress", 2, "include_immature_coinbase" },
+    { "getreceivedbylabel", 1, "minconf" },
+    { "getreceivedbylabel", 2, "include_immature_coinbase" },
+    { "listreceivedbyaddress", 0, "minconf" },
+    { "listreceivedbyaddress", 1, "include_empty" },
+    { "listreceivedbyaddress", 2, "include_watchonly" },
+    { "listreceivedbyaddress", 4, "include_immature_coinbase" },
+    { "listreceivedbylabel", 0, "minconf" },
+    { "listreceivedbylabel", 1, "include_empty" },
+    { "listreceivedbylabel", 2, "include_watchonly" },
+    { "listreceivedbylabel", 3, "include_immature_coinbase" },
+    { "getbalance", 1, "minconf" },
+    { "getbalance", 2, "include_watchonly" },
+    { "getbalance", 3, "avoid_reuse" },
+    { "getblockfrompeer", 1, "peer_id" },
+    { "getblockhash", 0, "height" },
+    { "waitforblockheight", 0, "height" },
+    { "waitforblockheight", 1, "timeout" },
+    { "waitforblock", 1, "timeout" },
+    { "waitfornewblock", 0, "timeout" },
+    { "listtransactions", 1, "count" },
+    { "listtransactions", 2, "skip" },
+    { "listtransactions", 3, "include_watchonly" },
+    { "walletpassphrase", 1, "timeout" },
+    { "walletpassphrase", 2, "stakingonly" },
+    { "getblocktemplate", 0, "template_request" },
+    { "listsinceblock", 1, "target_confirmations" },
+    { "listsinceblock", 2, "include_watchonly" },
+    { "listsinceblock", 3, "include_removed" },
+    { "listsinceblock", 4, "include_change" },
+    { "sendmany", 1, "amounts" },
+    { "sendmany", 2, "minconf" },
+    { "sendmany", 4, "subtractfeefrom" },
+    { "sendmany", 5 , "replaceable" },
+    { "sendmany", 6 , "conf_target" },
+    { "sendmany", 8, "fee_rate"},
+    { "sendmany", 9, "verbose" },
+    { "deriveaddresses", 1, "range" },
+    { "scanblocks", 1, "scanobjects" },
+    { "scanblocks", 2, "start_height" },
+    { "scanblocks", 3, "stop_height" },
+    { "scanblocks", 5, "options" },
+    { "scantxoutset", 1, "scanobjects" },
+    { "sendmanywithdupes", 1, "amounts" },
+    { "sendmanywithdupes", 2, "minconf" },
+    { "sendmanywithdupes", 4, "subtractfeefrom" },
+    { "sendmanywithdupes", 5, "replaceable" },
+    { "sendmanywithdupes", 6, "conf_target" },
+    { "addmultisigaddress", 0, "nrequired" },
+    { "addmultisigaddress", 1, "keys" },
+    ////////////////////////////////////////////////// // digiwage
+    { "getaddresstxids", 0, "argument"},
+    { "getaddressmempool", 0, "argument"},
+    { "getaddressdeltas", 0, "argument"},
+    { "getaddressbalance", 0, "argument"},
+    { "getaddressutxos", 0, "argument"},
+    { "getblockhashes", 0, "high"},
+    { "getblockhashes", 1, "low"},
+    { "getblockhashes", 2, "options"},
+    { "getspentinfo", 0, "argument"},
+    { "searchlogs", 0, "fromblock"},
+    { "searchlogs", 1, "toblock"},
+    { "searchlogs", 2, "addressfilter"},
+    { "searchlogs", 3, "topicfilter"},
+    { "searchlogs", 4, "minconf"},
+    { "waitforlogs", 0, "fromblock"},
+    { "waitforlogs", 1, "toblock"},
+    { "waitforlogs", 2, "filter"},
+    { "waitforlogs", 3, "minconf"},
+    { "wrc20listtransactions", 2, "fromblock"},
+    { "wrc20listtransactions", 3, "minconf"},
+    //////////////////////////////////////////////////
+    { "createmultisig", 0, "nrequired" },
+    { "createmultisig", 1, "keys" },
+    { "listunspent", 0, "minconf" },
+    { "listunspent", 1, "maxconf" },
+    { "listunspent", 2, "addresses" },
+    { "listunspent", 3, "include_unsafe" },
+    { "listunspent", 4, "query_options" },
+    { "getblock", 1, "verbosity" },
+    { "getblock", 1, "verbose" },
+    { "getblockheader", 1, "verbose" },
+    { "getchaintxstats", 0, "nblocks" },
+    { "gettransaction", 1, "include_watchonly" },
+    { "gettransaction", 2, "verbose" },
+    { "gettransaction", 3, "waitconf" },
+    { "getrawtransaction", 1, "verbosity" },
+    { "getrawtransaction", 1, "verbose" },
+    { "createrawtransaction", 0, "inputs" },
+    { "createrawtransaction", 1, "outputs" },
+    { "createrawtransaction", 2, "locktime" },
+    { "createrawtransaction", 3, "replaceable" },
+    { "decoderawtransaction", 1, "iswitness" },
+    { "signrawtransactionwithkey", 1, "privkeys" },
+    { "signrawtransactionwithkey", 2, "prevtxs" },
+    { "signrawsendertransactionwithkey", 1, "privkeys" },
+    { "signrawtransactionwithwallet", 1, "prevtxs" },
+    { "sendrawtransaction", 1, "maxfeerate" },
+    { "sendrawtransaction", 2, "maxburnamount" },
+    { "sendrawtransaction", 3, "showcontractdata" },
+    { "testmempoolaccept", 0, "rawtxs" },
+    { "testmempoolaccept", 1, "maxfeerate" },
+    { "submitpackage", 0, "package" },
+    { "combinerawtransaction", 0, "txs" },
+    { "fundrawtransaction", 1, "options" },
+    { "fundrawtransaction", 2, "iswitness" },
+    { "walletcreatefundedpsbt", 0, "inputs" },
+    { "walletcreatefundedpsbt", 1, "outputs" },
+    { "walletcreatefundedpsbt", 2, "locktime" },
+    { "walletcreatefundedpsbt", 3, "options" },
+    { "walletcreatefundedpsbt", 4, "bip32derivs" },
+    { "walletprocesspsbt", 1, "sign" },
+    { "walletprocesspsbt", 3, "bip32derivs" },
+    { "walletprocesspsbt", 4, "finalize" },
+    { "createpsbt", 0, "inputs" },
+    { "createpsbt", 1, "outputs" },
+    { "createpsbt", 2, "locktime" },
+    { "createpsbt", 3, "replaceable" },
+    { "combinepsbt", 0, "txs"},
+    { "joinpsbts", 0, "txs"},
+    { "finalizepsbt", 1, "extract"},
+    { "converttopsbt", 1, "permitsigdata"},
+    { "converttopsbt", 2, "iswitness"},
+    { "gettxout", 1, "n" },
+    { "gettxout", 2, "include_mempool" },
+    { "gettxoutproof", 0, "txids" },
+    { "gettxoutsetinfo", 1, "hash_or_height" },
+    { "gettxoutsetinfo", 2, "use_index"},
+    { "lockunspent", 0, "unlock" },
+    { "lockunspent", 1, "transactions" },
+    { "lockunspent", 2, "persistent" },
+    { "send", 0, "outputs" },
+    { "send", 1, "conf_target" },
+    { "send", 3, "fee_rate"},
+    { "send", 4, "options" },
+    { "sendall", 0, "recipients" },
+    { "sendall", 1, "conf_target" },
+    { "sendall", 3, "fee_rate"},
+    { "sendall", 4, "options" },
+    { "simulaterawtransaction", 0, "rawtxs" },
+    { "simulaterawtransaction", 1, "options" },
+    { "importprivkey", 2, "rescan" },
+    { "importaddress", 2, "rescan" },
+    { "importaddress", 3, "p2sh" },
+    { "importpubkey", 2, "rescan" },
+    { "importmulti", 0, "requests" },
+    { "importmulti", 1, "options" },
+    { "importdescriptors", 0, "requests" },
+    { "listdescriptors", 0, "private" },
+    { "verifychain", 0, "checklevel" },
+    { "verifychain", 1, "nblocks" },
+    { "getblockstats", 0, "hash_or_height" },
+    { "getblockstats", 1, "stats" },
+    { "pruneblockchain", 0, "height" },
+    { "keypoolrefill", 0, "newsize" },
+    { "getrawmempool", 0, "verbose" },
+    { "getrawmempool", 1, "mempool_sequence" },
+    { "estimatesmartfee", 0, "conf_target" },
+    { "estimaterawfee", 0, "conf_target" },
+    { "estimaterawfee", 1, "threshold" },
+    { "prioritisetransaction", 1, "dummy" },
+    { "prioritisetransaction", 2, "fee_delta" },
+    { "setban", 2, "bantime" },
+    { "setban", 3, "absolute" },
+    { "setnetworkactive", 0, "state" },
+    { "setwalletflag", 1, "value" },
+    { "getmempoolancestors", 1, "verbose" },
+    { "getmempooldescendants", 1, "verbose" },
+    { "gettxspendingprevout", 0, "outputs" },
+    { "bumpfee", 1, "options" },
+    { "psbtbumpfee", 1, "options" },
+    { "logging", 0, "include" },
+    { "logging", 1, "exclude" },
+    { "disconnectnode", 1, "nodeid" },
+    { "upgradewallet", 0, "version" },
+    { "createcontract", 1, "gaslimit" },
+    { "createcontract", 2, "gasprice" },
+    { "createcontract", 4, "broadcast" },
+    { "createcontract", 5, "changetosender" },
+    { "createcontract", 6, "psbt" },
+    { "sendtocontract", 2, "amount" },
+    { "sendtocontract", 3, "gaslimit" },
+    { "sendtocontract", 4, "gasprice" },
+    { "sendtocontract", 6, "broadcast" },
+    { "sendtocontract", 7, "changetosender" },
+    { "sendtocontract", 8, "psbt" },
+    { "removedelegationforaddress", 1, "gaslimit" },
+    { "removedelegationforaddress", 2, "gasprice" },
+    { "setdelegateforaddress", 1, "fee" },
+    { "setdelegateforaddress", 3, "gaslimit" },
+    { "setdelegateforaddress", 4, "gasprice" },
+    { "setsuperstakervaluesforaddress", 0, "params" },
+    { "wrc20approve", 4, "gaslimit" },
+    { "wrc20approve", 5, "gasprice" },
+    { "wrc20approve", 6, "checkoutputs" },
+    { "wrc20transfer", 4, "gaslimit" },
+    { "wrc20transfer", 5, "gasprice" },
+    { "wrc20transfer", 6, "checkoutputs" },
+    { "wrc20transferfrom", 5, "gaslimit" },
+    { "wrc20transferfrom", 6, "gasprice" },
+    { "wrc20transferfrom", 7, "checkoutputs" },
+    { "wrc20burn", 3, "gaslimit" },
+    { "wrc20burn", 4, "gasprice" },
+    { "wrc20burn", 5, "checkoutputs" },
+    { "wrc20burnfrom", 4, "gaslimit" },
+    { "wrc20burnfrom", 5, "gasprice" },
+    { "wrc20burnfrom", 6, "checkoutputs" },
+    { "callcontract", 3, "gaslimit" },
+    { "callcontract", 4, "amount" },
+    { "reservebalance", 0, "reserve"},
+    { "reservebalance", 1, "amount"},
+    { "listcontracts", 0, "start" },
+    { "listcontracts", 1, "maxdisplay" },
+    { "getstorage", 2, "index" },
+    { "getstorage", 1, "blocknum" },
+    // Echo with conversion (For testing only)
+    { "echojson", 0, "arg0" },
+    { "echojson", 1, "arg1" },
+    { "echojson", 2, "arg2" },
+    { "echojson", 3, "arg3" },
+    { "echojson", 4, "arg4" },
+    { "echojson", 5, "arg5" },
+    { "echojson", 6, "arg6" },
+    { "echojson", 7, "arg7" },
+    { "echojson", 8, "arg8" },
+    { "echojson", 9, "arg9" },
+    { "rescanblockchain", 0, "start_height"},
+    { "rescanblockchain", 1, "stop_height"},
+    { "createwallet", 1, "disable_private_keys"},
+    { "createwallet", 2, "blank"},
+    { "createwallet", 4, "avoid_reuse"},
+    { "createwallet", 5, "descriptors"},
+    { "createwallet", 6, "load_on_startup"},
+    { "createwallet", 7, "external_signer"},
+    { "restorewallet", 2, "load_on_startup"},
+    { "loadwallet", 1, "load_on_startup"},
+    { "unloadwallet", 1, "load_on_startup"},
+    { "getnodeaddresses", 0, "count"},
+    { "addpeeraddress", 1, "port"},
+    { "addpeeraddress", 2, "tried"},
+    { "stop", 0, "wait" },
+};
+// clang-format on
 
 class CRPCConvertTable
 {
 private:
-    std::set<std::pair<std::string, int> > members;
+    std::set<std::pair<std::string, int>> members;
+    std::set<std::pair<std::string, std::string>> membersByName;
 
 public:
     CRPCConvertTable();
 
-    bool convert(const std::string& method, int idx)
+    /** Return arg_value as UniValue, and first parse it if it is a non-string parameter */
+    UniValue ArgToUniValue(std::string_view arg_value, const std::string& method, int param_idx)
     {
-        return (members.count(std::make_pair(method, idx)) > 0);
+        return members.count({method, param_idx}) > 0 ? ParseNonRFCJSONValue(arg_value) : arg_value;
+    }
+
+    /** Return arg_value as UniValue, and first parse it if it is a non-string parameter */
+    UniValue ArgToUniValue(std::string_view arg_value, const std::string& method, const std::string& param_name)
+    {
+        return membersByName.count({method, param_name}) > 0 ? ParseNonRFCJSONValue(arg_value) : arg_value;
     }
 };
 
 CRPCConvertTable::CRPCConvertTable()
 {
-    const unsigned int n_elem =
-        (sizeof(vRPCConvertParams) / sizeof(vRPCConvertParams[0]));
-
-    for (unsigned int i = 0; i < n_elem; i++) {
-        members.insert(std::make_pair(vRPCConvertParams[i].methodName,
-            vRPCConvertParams[i].paramIdx));
+    for (const auto& cp : vRPCConvertParams) {
+        members.emplace(cp.methodName, cp.paramIdx);
+        membersByName.emplace(cp.methodName, cp.paramName);
     }
 }
 
@@ -172,30 +336,51 @@ static CRPCConvertTable rpcCvtTable;
 /** Non-RFC4627 JSON parser, accepts internal values (such as numbers, true, false, null)
  * as well as objects and arrays.
  */
-UniValue ParseNonRFCJSONValue(const std::string& strVal)
+UniValue ParseNonRFCJSONValue(std::string_view raw)
 {
-    UniValue jVal;
-    if (!jVal.read(std::string("[")+strVal+std::string("]")) ||
-        !jVal.isArray() || jVal.size()!=1)
-        throw std::runtime_error(std::string("Error parsing JSON:")+strVal);
-    return jVal[0];
+    UniValue parsed;
+    if (!parsed.read(raw)) throw std::runtime_error(tfm::format("Error parsing JSON: %s", raw));
+    return parsed;
 }
 
-/** Convert strings to command-specific RPC representation */
 UniValue RPCConvertValues(const std::string &strMethod, const std::vector<std::string> &strParams)
 {
     UniValue params(UniValue::VARR);
 
     for (unsigned int idx = 0; idx < strParams.size(); idx++) {
-        const std::string& strVal = strParams[idx];
+        std::string_view value{strParams[idx]};
+        params.push_back(rpcCvtTable.ArgToUniValue(value, strMethod, idx));
+    }
 
-        if (!rpcCvtTable.convert(strMethod, idx)) {
-            // insert string value directly
-            params.push_back(strVal);
-        } else {
-            // parse string as JSON, insert bool/number/object/etc. value
-            params.push_back(ParseNonRFCJSONValue(strVal));
+    return params;
+}
+
+UniValue RPCConvertNamedValues(const std::string &strMethod, const std::vector<std::string> &strParams)
+{
+    UniValue params(UniValue::VOBJ);
+    UniValue positional_args{UniValue::VARR};
+
+    for (std::string_view s: strParams) {
+        size_t pos = s.find('=');
+        if (pos == std::string::npos) {
+            positional_args.push_back(rpcCvtTable.ArgToUniValue(s, strMethod, positional_args.size()));
+            continue;
         }
+
+        std::string name{s.substr(0, pos)};
+        std::string_view value{s.substr(pos+1)};
+
+        // Intentionally overwrite earlier named values with later ones as a
+        // convenience for scripts and command line users that want to merge
+        // options.
+        params.pushKV(name, rpcCvtTable.ArgToUniValue(value, strMethod, name));
+    }
+
+    if (!positional_args.empty()) {
+        // Use __pushKV instead of pushKV to avoid overwriting an explicit
+        // "args" value with an implicit one. Let the RPC server handle the
+        // request as given.
+        params.__pushKV("args", positional_args);
     }
 
     return params;

@@ -1,9 +1,9 @@
-// Copyright (c) 2019 The Bitcoin Core developers
+// Copyright (c) 2019-2020 The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef DIGIWAGE_SCRIPT_KEYORIGIN_H
-#define DIGIWAGE_SCRIPT_KEYORIGIN_H
+#ifndef BITCOIN_SCRIPT_KEYORIGIN_H
+#define BITCOIN_SCRIPT_KEYORIGIN_H
 
 #include <serialize.h>
 #include <vector>
@@ -18,38 +18,32 @@ struct KeyOriginInfo
         return std::equal(std::begin(a.fingerprint), std::end(a.fingerprint), std::begin(b.fingerprint)) && a.path == b.path;
     }
 
-    ADD_SERIALIZE_METHODS;
-    template <typename Stream, typename Operation>
-    inline void SerializationOp(Stream& s, Operation ser_action, int nType, int nVersion)
+    friend bool operator<(const KeyOriginInfo& a, const KeyOriginInfo& b)
     {
-        READWRITE(FLATDATA(fingerprint));
-        READWRITE(path);
+        // Compare the fingerprints lexicographically
+        int fpr_cmp = memcmp(a.fingerprint, b.fingerprint, 4);
+        if (fpr_cmp < 0) {
+            return true;
+        } else if (fpr_cmp > 0) {
+            return false;
+        }
+        // Compare the sizes of the paths, shorter is "less than"
+        if (a.path.size() < b.path.size()) {
+            return true;
+        } else if (a.path.size() > b.path.size()) {
+            return false;
+        }
+        // Paths same length, compare them lexicographically
+        return a.path < b.path;
     }
+
+    SERIALIZE_METHODS(KeyOriginInfo, obj) { READWRITE(obj.fingerprint, obj.path); }
 
     void clear()
     {
         memset(fingerprint, 0, 4);
         path.clear();
     }
-
-    std::string pathToString() const
-    {
-        std::string keypath_str = "m";
-        for (uint32_t num : path) {
-            keypath_str += "/";
-            bool hardened = false;
-            if (num & 0x80000000) {
-                hardened = true;
-                num &= ~0x80000000;
-            }
-
-            keypath_str += std::to_string(num);
-            if (hardened) {
-                keypath_str += "'";
-            }
-        }
-        return keypath_str;
-    }
 };
 
-#endif // DIGIWAGE_SCRIPT_KEYORIGIN_H
+#endif // BITCOIN_SCRIPT_KEYORIGIN_H

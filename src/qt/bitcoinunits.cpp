@@ -1,161 +1,118 @@
-// Copyright (c) 2011-2014 The Bitcoin developers
-// Copyright (c) 2014-2015 The Dash developers
-// Copyright (c) 2015-2019 The DIGIWAGE developers
-// Distributed under the MIT/X11 software license, see the accompanying
+// Copyright (c) 2011-2021 The Bitcoin Core developers
+// Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#include "bitcoinunits.h"
-#include "chainparams.h"
-#include "primitives/transaction.h"
+#include <qt/bitcoinunits.h>
 
-#include <QSettings>
+#include <consensus/amount.h>
+
 #include <QStringList>
 
-#include <iostream>
+#include <cassert>
 
-BitcoinUnits::BitcoinUnits(QObject* parent) : QAbstractListModel(parent),
-                                              unitlist(availableUnits())
+static constexpr auto MAX_DIGITS_BTC = 17;
+
+BitcoinUnits::BitcoinUnits(QObject *parent):
+        QAbstractListModel(parent),
+        unitlist(availableUnits())
 {
 }
 
-QList<BitcoinUnits::Unit> BitcoinUnits::availableUnits()
+QList<BitcoinUnit> BitcoinUnits::availableUnits()
 {
-    QList<BitcoinUnits::Unit> unitlist;
-    unitlist.append(PIV);
-    unitlist.append(mPIV);
-    unitlist.append(uPIV);
+    QList<BitcoinUnit> unitlist;
+    unitlist.append(Unit::BTC);
+    unitlist.append(Unit::mBTC);
+    unitlist.append(Unit::uBTC);
+    unitlist.append(Unit::SAT);
     return unitlist;
 }
 
-bool BitcoinUnits::valid(int unit)
+QString BitcoinUnits::longName(Unit unit)
 {
     switch (unit) {
-    case PIV:
-    case mPIV:
-    case uPIV:
-        return true;
-    default:
-        return false;
-    }
+    case Unit::BTC: return QString("WAGE");
+    case Unit::mBTC: return QString("mWAGE");
+    case Unit::uBTC: return QString::fromUtf8("µWAGE (bits)");
+    case Unit::SAT: return QString("Satoshi (sat)");
+    } // no default case, so the compiler can warn about missing cases
+    assert(false);
 }
 
-QString BitcoinUnits::id(int unit)
+QString BitcoinUnits::shortName(Unit unit)
 {
     switch (unit) {
-    case PIV:
-        return QString("wage");
-    case mPIV:
-        return QString("mwage");
-    case uPIV:
-        return QString::fromUtf8("uwage");
-    default:
-        return QString("???");
-    }
+    case Unit::BTC: return longName(unit);
+    case Unit::mBTC: return longName(unit);
+    case Unit::uBTC: return QString("bits");
+    case Unit::SAT: return QString("sat");
+    } // no default case, so the compiler can warn about missing cases
+    assert(false);
 }
 
-QString BitcoinUnits::name(int unit)
-{
-    if (Params().NetworkID() == CBaseChainParams::MAIN) {
-        switch (unit) {
-        case PIV:
-            return QString("WAGE");
-        case mPIV:
-            return QString("mWAGE");
-        case uPIV:
-            return QString::fromUtf8("μWAGE");
-        default:
-            return QString("???");
-        }
-    } else {
-        switch (unit) {
-        case PIV:
-            return QString("tWAGE");
-        case mPIV:
-            return QString("mtWAGE");
-        case uPIV:
-            return QString::fromUtf8("μtWAGE");
-        default:
-            return QString("???");
-        }
-    }
-}
-
-QString BitcoinUnits::description(int unit)
-{
-    if (Params().NetworkID() == CBaseChainParams::MAIN) {
-        switch (unit) {
-        case PIV:
-            return QString("WAGE");
-        case mPIV:
-            return QString("Milli-WAGE (1 / 1" THIN_SP_UTF8 "000)");
-        case uPIV:
-            return QString("Micro-WAGE (1 / 1" THIN_SP_UTF8 "000" THIN_SP_UTF8 "000)");
-        default:
-            return QString("???");
-        }
-    } else {
-        switch (unit) {
-        case PIV:
-            return QString("TestWAGE");
-        case mPIV:
-            return QString("Milli-TestWAGE (1 / 1" THIN_SP_UTF8 "000)");
-        case uPIV:
-            return QString("Micro-TestWAGE (1 / 1" THIN_SP_UTF8 "000" THIN_SP_UTF8 "000)");
-        default:
-            return QString("???");
-        }
-    }
-}
-
-qint64 BitcoinUnits::factor(int unit)
+QString BitcoinUnits::description(Unit unit)
 {
     switch (unit) {
-    case PIV:
-        return 100000000;
-    case mPIV:
-        return 100000;
-    case uPIV:
-        return 100;
-    default:
-        return 100000000;
-    }
+    case Unit::BTC: return QString("DigiWages");
+    case Unit::mBTC: return QString("Milli-DigiWages (1 / 1" THIN_SP_UTF8 "000)");
+    case Unit::uBTC: return QString("Micro-DigiWages (bits) (1 / 1" THIN_SP_UTF8 "000" THIN_SP_UTF8 "000)");
+    case Unit::SAT: return QString("Satoshi (sat) (1 / 100" THIN_SP_UTF8 "000" THIN_SP_UTF8 "000)");
+    } // no default case, so the compiler can warn about missing cases
+    assert(false);
 }
 
-int BitcoinUnits::decimals(int unit)
+qint64 BitcoinUnits::factor(Unit unit)
 {
     switch (unit) {
-    case PIV:
-        return 8;
-    case mPIV:
-        return 5;
-    case uPIV:
-        return 2;
-    default:
+    case Unit::BTC: return 100'000'000;
+    case Unit::mBTC: return 100'000;
+    case Unit::uBTC: return 100;
+    case Unit::SAT: return 1;
+    } // no default case, so the compiler can warn about missing cases
+    assert(false);
+}
+
+int BitcoinUnits::decimals(Unit unit)
+{
+    switch (unit) {
+    case Unit::BTC: return 8;
+    case Unit::mBTC: return 5;
+    case Unit::uBTC: return 2;
+    case Unit::SAT: return 0;
+    } // no default case, so the compiler can warn about missing cases
+    assert(false);
+}
+
+int256_t BitcoinUnits::tokenFactor(int decimalUnits)
+{
+    if(decimalUnits == 0)
         return 0;
+    int256_t factor = 1;
+    for(int i = 0; i < decimalUnits; i++){
+        factor *= 10;
     }
+    return factor;
 }
 
-QString BitcoinUnits::format(int unit, const CAmount& nIn, bool fPlus, SeparatorStyle separators, bool cleanRemainderZeros)
+QString BitcoinUnits::format(Unit unit, const CAmount& nIn, bool fPlus, SeparatorStyle separators, bool justify)
 {
     // Note: not using straight sprintf here because we do NOT want
     // localized number formatting.
-    if (!valid(unit)){
-        return QString(); // Refuse to format invalid unit
-    }
     qint64 n = (qint64)nIn;
     qint64 coin = factor(unit);
     int num_decimals = decimals(unit);
     qint64 n_abs = (n > 0 ? n : -n);
     qint64 quotient = n_abs / coin;
-    qint64 remainder = n_abs % coin;
     QString quotient_str = QString::number(quotient);
-    QString remainder_str = QString::number(remainder).rightJustified(num_decimals, '0');
+    if (justify) {
+        quotient_str = quotient_str.rightJustified(MAX_DIGITS_BTC - num_decimals, ' ');
+    }
 
     // Use SI-style thin space separators as these are locale independent and can't be
     // confused with the decimal marker.
     QChar thin_sp(THIN_SP_CP);
     int q_size = quotient_str.size();
-    if (separators == separatorAlways || (separators == separatorStandard && q_size > 4))
+    if (separators == SeparatorStyle::ALWAYS || (separators == SeparatorStyle::STANDARD && q_size > 4))
         for (int i = 3; i < q_size; i += 3)
             quotient_str.insert(q_size - i, thin_sp);
 
@@ -164,31 +121,15 @@ QString BitcoinUnits::format(int unit, const CAmount& nIn, bool fPlus, Separator
     else if (fPlus && n > 0)
         quotient_str.insert(0, '+');
 
-    if (num_decimals <= 0)
+    if (num_decimals > 0) {
+        qint64 remainder = n_abs % coin;
+        QString remainder_str = QString::number(remainder).rightJustified(num_decimals, '0');
+        return quotient_str + QString(".") + remainder_str;
+    } else {
         return quotient_str;
-
-    if(cleanRemainderZeros) {
-        // Clean remainder
-        QString cleanRemainder = remainder_str;
-        for (int i = (remainder_str.length() - 1); i > 1; i--) {
-            if (remainder_str.at(i) == QChar('0')) {
-                cleanRemainder = cleanRemainder.left(cleanRemainder.lastIndexOf("0"));
-            } else
-                break;
-        }
-        return quotient_str + QString(".") + cleanRemainder;
     }
-
-    return quotient_str + QString(".") + remainder_str;
 }
 
-
-// TODO: Review all remaining calls to BitcoinUnits::formatWithUnit to
-// TODO: determine whether the output is used in a plain text context
-// TODO: or an HTML context (and replace with
-// TODO: BtcoinUnits::formatHtmlWithUnit in the latter case). Hopefully
-// TODO: there aren't instances where the result could be used in
-// TODO: either context.
 
 // NOTE: Using formatWithUnit in an HTML context risks wrapping
 // quantities at the thousands separator. More subtly, it also results
@@ -198,107 +139,223 @@ QString BitcoinUnits::format(int unit, const CAmount& nIn, bool fPlus, Separator
 // Please take care to use formatHtmlWithUnit instead, when
 // appropriate.
 
-QString BitcoinUnits::formatWithUnit(int unit, const CAmount& amount, bool plussign, SeparatorStyle separators)
+QString BitcoinUnits::formatWithUnit(Unit unit, const CAmount& amount, bool plussign, SeparatorStyle separators)
 {
-    return format(unit, amount, plussign, separators) + QString(" ") + name(unit);
+    return format(unit, amount, plussign, separators) + QString(" ") + shortName(unit);
 }
 
-QString BitcoinUnits::formatHtmlWithUnit(int unit, const CAmount& amount, bool plussign, SeparatorStyle separators)
+QString BitcoinUnits::formatHtmlWithUnit(Unit unit, const CAmount& amount, bool plussign, SeparatorStyle separators)
 {
     QString str(formatWithUnit(unit, amount, plussign, separators));
-    str.replace(QChar(THIN_SP_CP), QString(COMMA_HTML));
+    str.replace(QChar(THIN_SP_CP), QString(THIN_SP_HTML));
     return QString("<span style='white-space: nowrap;'>%1</span>").arg(str);
 }
 
-QString BitcoinUnits::floorWithUnit(int unit, const CAmount& amount, bool plussign, SeparatorStyle separators, bool cleanRemainderZeros)
+QString BitcoinUnits::formatPrivacy(Unit unit, const CAmount& amount, SeparatorStyle separators, bool privacy)
 {
-    QSettings settings;
-    int digits = settings.value("digits").toInt();
-
-    QString result = format(unit, amount, plussign, separators, cleanRemainderZeros);
-    if(decimals(unit) > digits) {
-        if (!cleanRemainderZeros) {
-            result.chop(decimals(unit) - digits);
-        } else {
-            int lenght = result.mid(result.indexOf("."), result.length() - 1).length() - 1;
-            if (lenght > digits) {
-                result.chop(lenght - digits);
-            }
-        }
+    assert(amount >= 0);
+    QString value;
+    if (privacy) {
+        value = format(unit, 0, false, separators, false).replace('0', '#');
+    } else {
+        value = format(unit, amount, false, separators, false);
     }
-
-    return result + QString(" ") + name(unit);
+    return value;
 }
 
-QString BitcoinUnits::floorHtmlWithUnit(int unit, const CAmount& amount, bool plussign, SeparatorStyle separators, bool cleanRemainderZeros)
+QString BitcoinUnits::formatWithPrivacy(Unit unit, const CAmount& amount, SeparatorStyle separators, bool privacy)
 {
-    QString str(floorWithUnit(unit, amount, plussign, separators, cleanRemainderZeros));
-    str.replace(QChar(THIN_SP_CP), QString(COMMA_HTML));
-    return QString("<span style='white-space: nowrap;'>%1</span>").arg(str);
+    return formatPrivacy(unit, amount, separators, privacy) + QString(" ") + shortName(unit);
 }
 
-bool BitcoinUnits::parse(int unit, const QString& value, CAmount* val_out)
+bool BitcoinUnits::parse(Unit unit, const QString& value, CAmount* val_out)
 {
-    if (!valid(unit) || value.isEmpty())
+    if (value.isEmpty()) {
         return false; // Refuse to parse invalid unit or empty string
+    }
     int num_decimals = decimals(unit);
 
     // Ignore spaces and thin spaces when parsing
-    QStringList parts = removeSpaces(value).replace(",", ".").split(".");
+    QStringList parts = removeSpaces(value).split(".");
 
-    if (parts.size() > 2) {
+    if(parts.size() > 2)
+    {
         return false; // More than one dot
     }
     QString whole = parts[0];
     QString decimals;
 
-    if (parts.size() > 1) {
+    if(parts.size() > 1)
+    {
         decimals = parts[1];
     }
-    if (decimals.size() > num_decimals) {
+    if(decimals.size() > num_decimals)
+    {
         return false; // Exceeds max precision
     }
     bool ok = false;
     QString str = whole + decimals.leftJustified(num_decimals, '0');
 
-    if (str.size() > 18) {
+    if(str.size() > 18)
+    {
         return false; // Longer numbers will exceed 63 bits
     }
     CAmount retvalue(str.toLongLong(&ok));
-    if (val_out) {
+    if(val_out)
+    {
         *val_out = retvalue;
     }
     return ok;
 }
 
-QString BitcoinUnits::getAmountColumnTitle(int unit)
+bool BitcoinUnits::parseToken(int decimal_units, const QString &value, int256_t *val_out)
 {
-    QString amountTitle = QObject::tr("Amount");
-    if (BitcoinUnits::valid(unit)) {
-        amountTitle += " (" + BitcoinUnits::name(unit) + ")";
+    if(value.isEmpty())
+        return false; // Refuse to parse empty string
+
+    // Ignore spaces and thin spaces when parsing
+    QStringList parts = removeSpaces(value).split(".");
+
+    if(parts.size() > 2)
+    {
+        return false; // More than one dot
     }
-    return amountTitle;
+    QString whole = parts[0];
+    QString decimals;
+
+    if(parts.size() > 1)
+    {
+        decimals = parts[1];
+    }
+    if(decimals.size() > decimal_units)
+    {
+        return false; // Exceeds max precision
+    }
+    bool ok = false;
+    QString str = whole + decimals.leftJustified(decimal_units, '0');
+
+    //remove leading zeros from str
+    while (str.startsWith('0'))
+    {
+        str.remove(0,1);
+    }
+
+    if(str.size() > 77)
+    {
+        return false; // Longer numbers will exceed 256 bits
+    }
+
+    int256_t retvalue;
+    try
+    {
+        retvalue = int256_t(str.toStdString());
+        ok = true;
+    }
+    catch(...)
+    {
+        ok = false;
+    }
+
+    if(val_out)
+    {
+        *val_out = retvalue;
+    }
+    return ok;
 }
 
-int BitcoinUnits::rowCount(const QModelIndex& parent) const
+QString BitcoinUnits::formatToken(int decimal_units, const int256_t& nIn, bool fPlus, SeparatorStyle separators)
+{
+    int256_t n = nIn;
+    int256_t n_abs = (n > 0 ? n : -n);
+    int256_t quotient;
+    int256_t remainder;
+    QString quotient_str;
+    QString remainder_str;
+    int256_t coin = tokenFactor(decimal_units);
+    if(coin != 0)
+    {
+        quotient = n_abs / coin;
+        remainder = n_abs % coin;
+        remainder_str = QString::fromStdString(remainder.str()).rightJustified(decimal_units, '0');
+    }
+    else
+    {
+        quotient = n_abs;
+    }
+    quotient_str = QString::fromStdString(quotient.str());
+
+    // Use SI-style thin space separators as these are locale independent and can't be
+    // confused with the decimal marker.
+    QChar thin_sp(THIN_SP_CP);
+    int q_size = quotient_str.size();
+    if (separators == SeparatorStyle::ALWAYS || (separators == SeparatorStyle::STANDARD && q_size > 4))
+        for (int i = 3; i < q_size; i += 3)
+            quotient_str.insert(q_size - i, thin_sp);
+
+    if (n < 0)
+        quotient_str.insert(0, '-');
+    else if (fPlus && n > 0)
+        quotient_str.insert(0, '+');
+    if(remainder_str.size())
+    {
+        return quotient_str + QString(".") + remainder_str;
+    }
+    return quotient_str;
+}
+
+QString BitcoinUnits::formatTokenWithUnit(const QString unit, int decimals, const int256_t &amount, bool plussign, BitcoinUnits::SeparatorStyle separators)
+{
+    return formatToken(decimals, amount, plussign, separators) + " " + unit;
+}
+
+QString BitcoinUnits::formatInt(const int64_t &nIn, bool fPlus, BitcoinUnits::SeparatorStyle separators)
+{
+    qint64 n = (qint64)nIn;
+    qint64 quotient = (n > 0 ? n : -n);
+    QString quotient_str = QString::number(quotient);
+
+    // Use SI-style thin space separators as these are locale independent and can't be
+    // confused with the decimal marker.
+    QChar thin_sp(THIN_SP_CP);
+    int q_size = quotient_str.size();
+    if (separators == SeparatorStyle::ALWAYS || (separators == SeparatorStyle::STANDARD && q_size > 4))
+        for (int i = 3; i < q_size; i += 3)
+            quotient_str.insert(q_size - i, thin_sp);
+
+    if (n < 0)
+        quotient_str.insert(0, '-');
+    else if (fPlus && n > 0)
+        quotient_str.insert(0, '+');
+
+    return quotient_str;
+}
+
+QString BitcoinUnits::getAmountColumnTitle(Unit unit)
+{
+    return QObject::tr("Amount") + " (" + shortName(unit) + ")";
+}
+
+int BitcoinUnits::rowCount(const QModelIndex &parent) const
 {
     Q_UNUSED(parent);
     return unitlist.size();
 }
 
-QVariant BitcoinUnits::data(const QModelIndex& index, int role) const
+QVariant BitcoinUnits::data(const QModelIndex &index, int role) const
 {
     int row = index.row();
-    if (row >= 0 && row < unitlist.size()) {
+    if(row >= 0 && row < unitlist.size())
+    {
         Unit unit = unitlist.at(row);
-        switch (role) {
+        switch(role)
+        {
         case Qt::EditRole:
         case Qt::DisplayRole:
-            return QVariant(name(unit));
+            return QVariant(longName(unit));
         case Qt::ToolTipRole:
             return QVariant(description(unit));
         case UnitRole:
-            return QVariant(static_cast<int>(unit));
+            return QVariant::fromValue(unit);
         }
     }
     return QVariant();
@@ -306,5 +363,42 @@ QVariant BitcoinUnits::data(const QModelIndex& index, int role) const
 
 CAmount BitcoinUnits::maxMoney()
 {
-    return Params().GetConsensus().nMaxMoneyOut;
+    return MAX_MONEY;
+}
+
+namespace {
+qint8 ToQint8(BitcoinUnit unit)
+{
+    switch (unit) {
+    case BitcoinUnit::BTC: return 0;
+    case BitcoinUnit::mBTC: return 1;
+    case BitcoinUnit::uBTC: return 2;
+    case BitcoinUnit::SAT: return 3;
+    } // no default case, so the compiler can warn about missing cases
+    assert(false);
+}
+
+BitcoinUnit FromQint8(qint8 num)
+{
+    switch (num) {
+    case 0: return BitcoinUnit::BTC;
+    case 1: return BitcoinUnit::mBTC;
+    case 2: return BitcoinUnit::uBTC;
+    case 3: return BitcoinUnit::SAT;
+    }
+    assert(false);
+}
+} // namespace
+
+QDataStream& operator<<(QDataStream& out, const BitcoinUnit& unit)
+{
+    return out << ToQint8(unit);
+}
+
+QDataStream& operator>>(QDataStream& in, BitcoinUnit& unit)
+{
+    qint8 input;
+    in >> input;
+    unit = FromQint8(input);
+    return in;
 }

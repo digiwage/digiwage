@@ -1,41 +1,33 @@
-// Copyright (c) 2019 The DIGIWAGE developers
-// Distributed under the MIT/X11 software license, see the accompanying
+// Copyright (c) 2011-2021 The Bitcoin Core developers
+// Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#include "openuridialog.h"
-#include "ui_openuridialog.h"
+#include <qt/openuridialog.h>
+#include <qt/forms/ui_openuridialog.h>
 
-#include "guiutil.h"
-#include "walletmodel.h"
-#include "qt/digiwage/qtutils.h"
+#include <qt/guiutil.h>
+#include <qt/platformstyle.h>
+#include <qt/sendcoinsrecipient.h>
+#include <qt/styleSheet.h>
 
+#include <QAbstractButton>
+#include <QLineEdit>
 #include <QUrl>
-#include <QFile>
+#include <QPushButton>
 
-OpenURIDialog::OpenURIDialog(QWidget* parent) : QDialog(parent, Qt::WindowSystemMenuHint | Qt::WindowTitleHint | Qt::WindowCloseButtonHint),
-                                                ui(new Ui::OpenURIDialog)
+OpenURIDialog::OpenURIDialog(const PlatformStyle* platformStyle, QWidget* parent) : QDialog(parent, GUIUtil::dialog_flags),
+                                                                                    ui(new Ui::OpenURIDialog),
+                                                                                    m_platform_style(platformStyle)
 {
     ui->setupUi(this);
-    this->setStyleSheet(parent->styleSheet());
-    ui->uriEdit->setPlaceholderText("digiwage:");
+    ui->pasteButton->setIcon(m_platform_style->SingleColorIcon(":/icons/editpaste"));
+    QObject::connect(ui->pasteButton, &QAbstractButton::clicked, ui->uriEdit, &QLineEdit::paste);
 
-    ui->labelSubtitle->setText("URI");
-    setCssProperty(ui->labelSubtitle, "text-title2-dialog");
-    setCssProperty(ui->frame, "container-dialog");
-    setCssProperty(ui->labelTitle, "text-title-dialog");
+    GUIUtil::handleCloseWindowShortcut(this);
 
-    setCssBtnPrimary(ui->pushButtonOK);
-    setCssBtnPrimary(ui->selectFileButton);
-    setCssProperty(ui->pushButtonCancel, "btn-dialog-cancel");
+    SetObjectStyleSheet(ui->buttonBox->button(QDialogButtonBox::Cancel), StyleSheetNames::ButtonLight);
+    SetObjectStyleSheet(ui->buttonBox->button(QDialogButtonBox::Ok), StyleSheetNames::ButtonGray);
 
-    initCssEditLine(ui->uriEdit, true);
-    connect(ui->pushButtonOK, SIGNAL(clicked()), this, SLOT(accept()));
-    connect(ui->pushButtonCancel, SIGNAL(clicked()), this, SLOT(close()));
-}
-
-void OpenURIDialog::showEvent(QShowEvent *event)
-{
-    ui->uriEdit->setFocus();
 }
 
 OpenURIDialog::~OpenURIDialog()
@@ -55,40 +47,15 @@ void OpenURIDialog::accept()
         /* Only accept value URIs */
         QDialog::accept();
     } else {
-        setCssEditLineDialog(ui->uriEdit, false, true);
+        ui->uriEdit->setValid(false);
     }
 }
 
-void OpenURIDialog::on_selectFileButton_clicked()
+void OpenURIDialog::changeEvent(QEvent* e)
 {
-    QString filename = GUIUtil::getOpenFileName(this, tr("Select payment request file to open"), "", "", NULL);
-    if (filename.isEmpty())
-        return;
-
-    QFile file(filename);
-    if(!file.exists()) {
-        inform(tr("File not found"));
-        return;
+    if (e->type() == QEvent::PaletteChange) {
+        ui->pasteButton->setIcon(m_platform_style->SingleColorIcon(":/icons/editpaste"));
     }
 
-    if (file.open(QIODevice::ReadOnly | QIODevice::Text)){
-        QByteArray r = file.readAll();
-        if (r.size() > 200) {
-            inform(tr("Parsed data too large"));
-            return;
-        }
-
-        QString str = QString::fromStdString(std::string(r.constData(), r.length()));
-        if (!str.startsWith("digiwage")) {
-            inform(tr("Invalid URI, not starting with \"digiwage\" prefix"));
-        }
-        ui->uriEdit->setText(str);
-    }
-}
-
-void OpenURIDialog::inform(const QString& str) {
-    if (!snackBar) snackBar = new SnackBar(nullptr, this);
-    snackBar->setText(str);
-    snackBar->resize(this->width(), snackBar->height());
-    openDialog(snackBar, this);
+    QDialog::changeEvent(e);
 }

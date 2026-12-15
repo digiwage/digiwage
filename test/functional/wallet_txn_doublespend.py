@@ -1,141 +1,134 @@
 #!/usr/bin/env python3
-# Copyright (c) 2014-2017 The Bitcoin Core developers
+# Copyright (c) 2014-2022 The Bitcoin Core developers
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
 """Test the wallet accounts properly when there is a double-spend conflict."""
+from decimal import Decimal
 
-from test_framework.test_framework import DigiwageTestFramework
-from test_framework.util import *
-import time
+from test_framework.test_framework import BitcoinTestFramework
+from test_framework.util import (
+    assert_equal,
+    find_output,
+    find_vout_for_address
+)
+from test_framework.digiwageconfig import INITIAL_BLOCK_REWARD
 
-class TxnMallTest(DigiwageTestFramework):
+
+class TxnMallTest(BitcoinTestFramework):
     def set_test_params(self):
-        self.num_nodes = 4
-        self.setup_clean_chain = True
+        self.num_nodes = 3
+        self.supports_cli = False
+
+    def skip_test_if_missing_module(self):
+        self.skip_if_no_wallet()
 
     def add_options(self, parser):
-        parser.add_option("--mineblock", dest="mine_block", default=False, action="store_true",
-                          help="Test double-spend of 1-confirmed transaction")
+        self.add_wallet_options(parser)
+        parser.add_argument("--mineblock", dest="mine_block", default=False, action="store_true",
+                            help="Test double-spend of 1-confirmed transaction")
 
     def setup_network(self):
+        # Start with split network:
         super().setup_network()
-        # Stay below the PoS transition. Give the initial distribution to node 3,
-        # and node 0 sixty mature ordinary rewards plus ten immature rewards.
-        self.nodes[3].generate(1)
-        self.sync_all()
-        self.nodes[0].generate(70)
-        self.sync_all()
-        assert_equal(self.nodes[0].getblockcount(), 71)
-        # Label the reserved mining key after mining, as in the legacy test.
-        for node in self.nodes:
-            node.getnewaddress("")
-        self.split_network()
+        self.disconnect_nodes(1, 2)
+
+    def spend_txid(self, txid, vout, outputs):
+        inputs = [{"txid": txid, "vout": vout}]
+        tx = self.nodes[0].createrawtransaction(inputs, outputs)
+        tx = self.nodes[0].fundrawtransaction(tx)
+        tx = self.nodes[0].signrawtransactionwithwallet(tx['hex'])
+        return self.nodes[0].sendrawtransaction(tx['hex'])
 
     def run_test(self):
-        starting_balance = 60 * REGTEST_POW_REWARD
-        assert_equal(self.nodes[0].getbalance(), starting_balance)
-        assert_equal(self.nodes[0].getbalance(""), starting_balance)
-        assert_equal(self.nodes[1].getbalance(), 0)
-        assert_equal(self.nodes[2].getbalance(), 0)
-        assert_equal(self.nodes[3].getbalance(), REGTEST_FIRST_COINBASE)
+        # All nodes should start with 1,250 BTC:
+        starting_balance = 25*INITIAL_BLOCK_REWARD
 
-        # Assign coins to foo and bar accounts:
-        node0_address_foo = self.nodes[0].getnewaddress("foo")
-        fund_foo_txid = self.nodes[0].sendfrom("", node0_address_foo, (1219 * 5))
+        # All nodes should be out of IBD.
+        # If the nodes are not all out of IBD, that can interfere with
+        # blockchain sync later in the test when nodes are connected, due to
+        # timing issues.
+        for n in self.nodes:
+            assert n.getblockchaininfo()["initialblockdownload"] == False
+
+        for i in range(3):
+            assert_equal(self.nodes[i].getbalance(), starting_balance)
+        spend_from_foo = starting_balance - INITIAL_BLOCK_REWARD*5
+        spend_from_bar = INITIAL_BLOCK_REWARD*5 - 100
+        spend_from_doublespend = spend_from_foo + spend_from_bar - 8
+
+        # Assign coins to foo and bar addresses:
+        node0_address_foo = self.nodes[0].getnewaddress()
+        fund_foo_txid = self.nodes[0].sendtoaddress(node0_address_foo, spend_from_foo)
         fund_foo_tx = self.nodes[0].gettransaction(fund_foo_txid)
+        self.nodes[0].lockunspent(False, [{"txid":fund_foo_txid, "vout": find_vout_for_address(self.nodes[0], fund_foo_txid, node0_address_foo)}])
 
-        node0_address_bar = self.nodes[0].getnewaddress("bar")
-        fund_bar_txid = self.nodes[0].sendfrom("", node0_address_bar, (29 * 5))
+        node0_address_bar = self.nodes[0].getnewaddress()
+        fund_bar_txid = self.nodes[0].sendtoaddress(node0_address_bar, spend_from_bar)
         fund_bar_tx = self.nodes[0].gettransaction(fund_bar_txid)
 
-        assert_equal(self.nodes[0].getbalance(""),
-                     starting_balance - (1219 * 5) - (29 * 5) + fund_foo_tx["fee"] + fund_bar_tx["fee"])
+        assert_equal(self.nodes[0].getbalance(),
+                     starting_balance + fund_foo_tx["fee"] + fund_bar_tx["fee"])
 
         # Coins are sent to node1_address
-        node1_address = self.nodes[1].getnewaddress("from0")
+        node1_address = self.nodes[1].getnewaddress()
 
-        # First: use raw transaction API to send 6200 WAGE to node1_address,
+        # First: use raw transaction API to send 1240 BTC to node1_address,
         # but don't broadcast:
         doublespend_fee = Decimal('-.02')
         rawtx_input_0 = {}
         rawtx_input_0["txid"] = fund_foo_txid
-        rawtx_input_0["vout"] = find_output(self.nodes[0], fund_foo_txid, (1219 * 5))
+        rawtx_input_0["vout"] = find_output(self.nodes[0], fund_foo_txid, spend_from_foo)
         rawtx_input_1 = {}
         rawtx_input_1["txid"] = fund_bar_txid
-        rawtx_input_1["vout"] = find_output(self.nodes[0], fund_bar_txid, (29 * 5))
+        rawtx_input_1["vout"] = find_output(self.nodes[0], fund_bar_txid, spend_from_bar)
         inputs = [rawtx_input_0, rawtx_input_1]
         change_address = self.nodes[0].getnewaddress()
         outputs = {}
-        outputs[node1_address] = float(1240 * 5)
-        outputs[change_address] = float((1248 * 5) - (1240 * 5) + doublespend_fee)
+        outputs[node1_address] = spend_from_doublespend
+        outputs[change_address] = spend_from_foo + spend_from_bar - spend_from_doublespend + doublespend_fee
         rawtx = self.nodes[0].createrawtransaction(inputs, outputs)
-        doublespend = self.nodes[0].signrawtransaction(rawtx)
+        doublespend = self.nodes[0].signrawtransactionwithwallet(rawtx)
         assert_equal(doublespend["complete"], True)
 
-        # sendfrom checks an account balance, but coin selection is wallet-wide.
-        # Restrict selection to the two outputs we actually intend to conflict with.
-        def spend_only(account, outpoint, amount):
-            node = self.nodes[0]
-            available = [{'txid': u['txid'], 'vout': u['vout']}
-                         for u in node.listunspent(0) if u['spendable']]
-            assert outpoint in available
-            others = [u for u in available if u != outpoint]
-            assert_equal(node.lockunspent(False, others), True)
-            try:
-                txid = node.sendfrom(account, node1_address, amount, 0)
-                vin = node.getrawtransaction(txid, 1)['vin']
-                assert_equal([{'txid': i['txid'], 'vout': i['vout']} for i in vin], [outpoint])
-                return txid
-            finally:
-                assert_equal(node.lockunspent(True), True)
-
-        txid1 = spend_only("foo", rawtx_input_0, 40 * 5)
-        txid2 = spend_only("bar", rawtx_input_1, 20 * 5)
+        # Create two spends using 1 50 BTC coin each
+        txid1 = self.nodes[0].sendtoaddress(node1_address, (INITIAL_BLOCK_REWARD/5) * 4)
+        txid2 = self.nodes[0].sendtoaddress(node1_address, (INITIAL_BLOCK_REWARD/5) * 2)
 
         # Have node0 mine a block:
         if (self.options.mine_block):
-            self.nodes[0].generate(1)
-            sync_blocks(self.nodes[0:2])
+            self.generate(self.nodes[0], 1, sync_fun=lambda: self.sync_blocks(self.nodes[0:2]))
 
         tx1 = self.nodes[0].gettransaction(txid1)
         tx2 = self.nodes[0].gettransaction(txid2)
 
-        # Node0's balance includes any newly matured PoW reward, less the
-        # two payments and transaction fees.
+        # Node0's balance should be starting balance, plus 50BTC for another
+        # matured block, minus 40, minus 20, and minus transaction fees:
         expected = starting_balance + fund_foo_tx["fee"] + fund_bar_tx["fee"]
-        if self.options.mine_block: expected += REGTEST_POW_REWARD
+        if self.options.mine_block:
+            expected += INITIAL_BLOCK_REWARD
         expected += tx1["amount"] + tx1["fee"]
         expected += tx2["amount"] + tx2["fee"]
         assert_equal(self.nodes[0].getbalance(), expected)
 
-        # foo and bar accounts should be debited:
-        assert_equal(self.nodes[0].getbalance("foo", 0), (1219 * 5)+tx1["amount"]+tx1["fee"])
-        assert_equal(self.nodes[0].getbalance("bar", 0), (29 * 5)+tx2["amount"]+tx2["fee"])
-
         if self.options.mine_block:
-            assert_equal(tx1["bcconfirmations"], 1)
-            assert_equal(tx2["bcconfirmations"], 1)
-            # Node1's "from0" balance should be both transaction amounts:
-            assert_equal(self.nodes[1].getbalance("from0"), -(tx1["amount"]+tx2["amount"]))
+            assert_equal(tx1["confirmations"], 1)
+            assert_equal(tx2["confirmations"], 1)
+            # Node1's balance should be both transaction amounts:
+            assert_equal(self.nodes[1].getbalance(), starting_balance - tx1["amount"] - tx2["amount"])
         else:
-            assert_equal(tx1["bcconfirmations"], 0)
-            assert_equal(tx2["bcconfirmations"], 0)
+            assert_equal(tx1["confirmations"], 0)
+            assert_equal(tx2["confirmations"], 0)
 
         # Now give doublespend and its parents to miner:
         self.nodes[2].sendrawtransaction(fund_foo_tx["hex"])
         self.nodes[2].sendrawtransaction(fund_bar_tx["hex"])
         doublespend_txid = self.nodes[2].sendrawtransaction(doublespend["hex"])
-
-        # mine a block...
-        self.nodes[2].generate(1)
+        # ... mine a block...
+        self.generate(self.nodes[2], 1, sync_fun=self.no_op)
 
         # Reconnect the split network, and sync chain:
-        connect_nodes(self.nodes[1], 2)
-        connect_nodes(self.nodes[0], 2)
-        connect_nodes(self.nodes[2], 0)
-        connect_nodes(self.nodes[2], 1)
-        self.nodes[2].generate(1)  # Mine another block to make sure we sync
-        sync_blocks(self.nodes)
+        self.connect_nodes(1, 2)
+        self.generate(self.nodes[2], 1)  # Mine another block to make sure we sync
         assert_equal(self.nodes[0].gettransaction(doublespend_txid)["confirmations"], 2)
 
         # Re-fetch transaction info:
@@ -143,30 +136,26 @@ class TxnMallTest(DigiwageTestFramework):
         tx2 = self.nodes[0].gettransaction(txid2)
 
         # Both transactions should be conflicted
-        assert_equal(tx1["bcconfirmations"], -2)
-        assert_equal(tx2["bcconfirmations"], -2)
+        assert_equal(tx1["confirmations"], -2)
+        assert_equal(tx2["confirmations"], -2)
 
-        # Node0's total balance includes two newly matured rewards, less
-        # the winning double-spend payment and fees.
-        expected = starting_balance + 2 * REGTEST_POW_REWARD - (1240 * 5) + fund_foo_tx["fee"] + fund_bar_tx["fee"] + doublespend_fee
+        # Node0's total balance should be starting balance, plus 100BTC for
+        # two more matured blocks, minus 1240 for the double-spend, plus fees (which are
+        # negative):
+        expected = starting_balance + 2*INITIAL_BLOCK_REWARD - spend_from_doublespend + fund_foo_tx["fee"] + fund_bar_tx["fee"] + doublespend_fee
         assert_equal(self.nodes[0].getbalance(), expected)
+
         assert_equal(self.nodes[0].getbalance("*"), expected)
 
         # Final "" balance is starting_balance - amount moved to accounts - doublespend + subsidies +
         # fees (which are negative)
-        assert_equal(self.nodes[0].getbalance("foo"), (1219 * 5))
-        #assert_equal(self.nodes[0].getbalance("bar"), (29 * 5))
-        #assert_equal(self.nodes[0].getbalance(""), starting_balance
-        #                                                      -(1219 * 5)
-        #                                                      -  (29 * 5)
-        #                                                      -(1240 * 5)
-        #                                                      + 500
-        #                                                      + fund_foo_tx["fee"]
-        #                                                      + fund_bar_tx["fee"]
-        #                                                      + doublespend_fee)
+        assert_equal(self.nodes[0].getbalance(), starting_balance
+                                                              - spend_from_doublespend
+                                                              + 2*INITIAL_BLOCK_REWARD
+                                                              + fund_foo_tx["fee"]
+                                                              + fund_bar_tx["fee"]
+                                                              + doublespend_fee)
 
-        # Node1's "from0" account balance should be just the doublespend:
-        assert_equal(self.nodes[1].getbalance("from0"), (1240 * 5))
 
 if __name__ == '__main__':
     TxnMallTest().main()

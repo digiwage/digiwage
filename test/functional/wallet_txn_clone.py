@@ -1,121 +1,136 @@
 #!/usr/bin/env python3
-# Copyright (c) 2014-2016 The Bitcoin Core developers
+# Copyright (c) 2014-2022 The Bitcoin Core developers
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
 """Test the wallet accounts properly when there are cloned transactions with malleated scriptsigs."""
 
-from test_framework.test_framework import DigiwageTestFramework
-from test_framework.util import *
-from test_framework.messages import CTransaction, FromHex, ToHex
+from test_framework.test_framework import BitcoinTestFramework
+from test_framework.util import (
+    assert_equal,
+    find_vout_for_address
+)
+from test_framework.messages import (
+    COIN,
+    tx_from_hex,
+)
+from test_framework.digiwageconfig import *
 
-class TxnMallTest(DigiwageTestFramework):
+
+class TxnMallTest(BitcoinTestFramework):
     def set_test_params(self):
-        self.num_nodes = 4
-        self.setup_clean_chain = True
+        self.num_nodes = 3
+        self.supports_cli = False
+
+    def skip_test_if_missing_module(self):
+        self.skip_if_no_wallet()
 
     def add_options(self, parser):
-        parser.add_option("--mineblock", dest="mine_block", default=False, action="store_true",
-                          help="Test double-spend of 1-confirmed transaction")
+        self.add_wallet_options(parser)
+        parser.add_argument("--mineblock", dest="mine_block", default=False, action="store_true",
+                            help="Test double-spend of 1-confirmed transaction")
+        parser.add_argument("--segwit", dest="segwit", default=False, action="store_true",
+                            help="Test behaviour with SegWit txn (which should fail)")
 
     def setup_network(self):
+        # Start with split network:
         super().setup_network()
-        # Stay below the PoS transition. Give the initial distribution to node 3,
-        # and node 0 sixty mature ordinary rewards plus ten immature rewards.
-        self.nodes[3].generate(1)
-        self.sync_all()
-        self.nodes[0].generate(70)
-        self.sync_all()
-        assert_equal(self.nodes[0].getblockcount(), 71)
-        # Label the reserved mining key after mining, as in the legacy test.
-        for node in self.nodes:
-            node.getnewaddress("")
-        self.split_network()
+        self.disconnect_nodes(1, 2)
+
+    def spend_txid(self, txid, vout, outputs):
+        inputs = [{"txid": txid, "vout": vout}]
+        tx = self.nodes[0].createrawtransaction(inputs, outputs)
+        tx = self.nodes[0].fundrawtransaction(tx)
+        tx = self.nodes[0].signrawtransactionwithwallet(tx['hex'])
+        return self.nodes[0].sendrawtransaction(tx['hex'])
 
     def run_test(self):
-        starting_balance = 60 * REGTEST_POW_REWARD
-        assert_equal(self.nodes[0].getbalance(), starting_balance)
-        assert_equal(self.nodes[0].getbalance(""), starting_balance)
-        assert_equal(self.nodes[1].getbalance(), 0)
-        assert_equal(self.nodes[2].getbalance(), 0)
-        assert_equal(self.nodes[3].getbalance(), REGTEST_FIRST_COINBASE)
+        if self.options.segwit:
+            output_type = "p2sh-segwit"
+        else:
+            output_type = "legacy"
 
-        # Assign coins to foo and bar accounts:
-        self.nodes[0].settxfee(.001)
+        # All nodes should start with 1,250 BTC:
+        starting_balance = 25*INITIAL_BLOCK_REWARD
+        for i in range(3):
+            assert_equal(self.nodes[i].getbalance(), starting_balance)
 
-        node0_address_foo = self.nodes[0].getnewaddress("foo")
-        fund_foo_txid = self.nodes[0].sendfrom("", node0_address_foo, (1219 *5))
-        fund_foo_tx = self.nodes[0].gettransaction(fund_foo_txid)
+        self.nodes[0].settxfee(.01)
 
-        node0_address_bar = self.nodes[0].getnewaddress("bar")
-        fund_bar_txid = self.nodes[0].sendfrom("", node0_address_bar, (29 *5))
-        fund_bar_tx = self.nodes[0].gettransaction(fund_bar_txid)
+        node0_address1 = self.nodes[0].getnewaddress(address_type=output_type)
+        node0_txid1 = self.nodes[0].sendtoaddress(node0_address1, 487600)
+        node0_tx1 = self.nodes[0].gettransaction(node0_txid1)
+        self.nodes[0].lockunspent(False, [{"txid":node0_txid1, "vout": find_vout_for_address(self.nodes[0], node0_txid1, node0_address1)}])
 
-        assert_equal(self.nodes[0].getbalance(""),
-                     starting_balance - (1219 * 5) - (29 * 5) + fund_foo_tx["fee"] + fund_bar_tx["fee"])
+        node0_address2 = self.nodes[0].getnewaddress(address_type=output_type)
+        node0_txid2 = self.nodes[0].sendtoaddress(node0_address2, 11600)
+        node0_tx2 = self.nodes[0].gettransaction(node0_txid2)
+
+        assert_equal(self.nodes[0].getbalance(),
+                     starting_balance + node0_tx1["fee"] + node0_tx2["fee"])
 
         # Coins are sent to node1_address
-        node1_address = self.nodes[1].getnewaddress("from0")
+        node1_address = self.nodes[1].getnewaddress(output_type)
 
         # Send tx1, and another transaction tx2 that won't be cloned
-        txid1 = self.nodes[0].sendfrom("foo", node1_address, (40 * 5), 0)
-        txid2 = self.nodes[0].sendfrom("bar", node1_address, (20 * 5), 0)
+        txid1 = self.spend_txid(node0_txid1, find_vout_for_address(self.nodes[0], node0_txid1, node0_address1), {node1_address: 16000})
+        txid2 = self.spend_txid(node0_txid2, find_vout_for_address(self.nodes[0], node0_txid2, node0_address2), {node1_address: 8000})
 
         # Construct a clone of tx1, to be malleated
-        original = FromHex(CTransaction(), self.nodes[0].getrawtransaction(txid1))
-        for txin in original.vin:
-            txin.scriptSig = b""
-        clone_raw = ToHex(original)
+        rawtx1 = self.nodes[0].getrawtransaction(txid1, 1)
+        clone_inputs = [{"txid": rawtx1["vin"][0]["txid"], "vout": rawtx1["vin"][0]["vout"], "sequence": rawtx1["vin"][0]["sequence"]}]
+        clone_outputs = {rawtx1["vout"][0]["scriptPubKey"]["address"]: rawtx1["vout"][0]["value"],
+                         rawtx1["vout"][1]["scriptPubKey"]["address"]: rawtx1["vout"][1]["value"]}
+        clone_locktime = rawtx1["locktime"]
+        clone_raw = self.nodes[0].createrawtransaction(clone_inputs, clone_outputs, clone_locktime)
+
+        # createrawtransaction randomizes the order of its outputs, so swap them if necessary.
+        clone_tx = tx_from_hex(clone_raw)
+        if (rawtx1["vout"][0]["value"] == 40 and clone_tx.vout[0].nValue != 40*COIN or rawtx1["vout"][0]["value"] != 40 and clone_tx.vout[0].nValue == 40*COIN):
+            (clone_tx.vout[0], clone_tx.vout[1]) = (clone_tx.vout[1], clone_tx.vout[0])
 
         # Use a different signature hash type to sign.  This creates an equivalent but malleated clone.
         # Don't send the clone anywhere yet
-        tx1_clone = self.nodes[0].signrawtransaction(clone_raw, None, None, "ALL|ANYONECANPAY")
+        tx1_clone = self.nodes[0].signrawtransactionwithwallet(clone_tx.serialize().hex(), None, "ALL|ANYONECANPAY")
         assert_equal(tx1_clone["complete"], True)
 
         # Have node0 mine a block, if requested:
         if (self.options.mine_block):
-            self.nodes[0].generate(1)
-            sync_blocks(self.nodes[0:2])
+            self.generate(self.nodes[0], 1, sync_fun=lambda: self.sync_blocks(self.nodes[0:2]))
 
         tx1 = self.nodes[0].gettransaction(txid1)
         tx2 = self.nodes[0].gettransaction(txid2)
 
-        # Node0's balance includes any newly matured PoW reward, less the
-        # two payments and transaction fees.
-        expected = starting_balance + fund_foo_tx["fee"] + fund_bar_tx["fee"]
-        if self.options.mine_block: expected += REGTEST_POW_REWARD
+        # Node0's balance should be starting balance, plus 50BTC for another
+        # matured block, minus tx1 and tx2 amounts, and minus transaction fees:
+        expected = starting_balance + node0_tx1["fee"] + node0_tx2["fee"]
+        if self.options.mine_block:
+            expected += INITIAL_BLOCK_REWARD
         expected += tx1["amount"] + tx1["fee"]
         expected += tx2["amount"] + tx2["fee"]
         assert_equal(self.nodes[0].getbalance(), expected)
 
-        # foo and bar accounts should be debited:
-        assert_equal(self.nodes[0].getbalance("foo", 0), (1219 * 5) + tx1["amount"] + tx1["fee"])
-        assert_equal(self.nodes[0].getbalance("bar", 0), (29 * 5) + tx2["amount"] + tx2["fee"])
-
         if self.options.mine_block:
             assert_equal(tx1["confirmations"], 1)
             assert_equal(tx2["confirmations"], 1)
-            # Node1's "from0" balance should be both transaction amounts:
-            assert_equal(self.nodes[1].getbalance("from0"), -(tx1["amount"] + tx2["amount"]))
         else:
             assert_equal(tx1["confirmations"], 0)
             assert_equal(tx2["confirmations"], 0)
 
         # Send clone and its parent to miner
-        self.nodes[2].sendrawtransaction(fund_foo_tx["hex"])
+        self.nodes[2].sendrawtransaction(node0_tx1["hex"])
         txid1_clone = self.nodes[2].sendrawtransaction(tx1_clone["hex"])
-        # mine a block...
-        self.nodes[2].generate(1)
+        if self.options.segwit:
+            assert_equal(txid1, txid1_clone)
+            return
+
+        # ... mine a block...
+        self.generate(self.nodes[2], 1, sync_fun=self.no_op)
 
         # Reconnect the split network, and sync chain:
-        connect_nodes(self.nodes[1], 2)
-        connect_nodes(self.nodes[0], 2)
-        connect_nodes(self.nodes[2], 0)
-        connect_nodes(self.nodes[2], 1)
-
-        self.nodes[2].sendrawtransaction(fund_bar_tx["hex"])
+        self.connect_nodes(1, 2)
+        self.nodes[2].sendrawtransaction(node0_tx2["hex"])
         self.nodes[2].sendrawtransaction(tx2["hex"])
-        self.nodes[2].generate(1)  # Mine another block to make sure we sync
-        sync_blocks(self.nodes)
+        self.generate(self.nodes[2], 1)  # Mine another block to make sure we sync
 
         # Re-fetch transaction info:
         tx1 = self.nodes[0].gettransaction(txid1)
@@ -127,30 +142,13 @@ class TxnMallTest(DigiwageTestFramework):
         assert_equal(tx1_clone["confirmations"], 2)
         assert_equal(tx2["confirmations"], 1)
 
-        # Two rewards mature on the winning chain; the orphaned branch
-        # contributes no additional matured reward.
-        expected += 2 * REGTEST_POW_REWARD
+        # Check node0's total balance; should be same as before the clone, + 100 BTC for 2 matured,
+        # less possible orphaned matured subsidy
+        expected += 2*INITIAL_BLOCK_REWARD
         if (self.options.mine_block):
-            expected -= REGTEST_POW_REWARD
+            expected -= INITIAL_BLOCK_REWARD
         assert_equal(self.nodes[0].getbalance(), expected)
-        assert_equal(self.nodes[0].getbalance("*", 0), expected)
 
-        # Check node0's individual account balances.
-        # "foo" should have been debited by the equivalent clone of tx1
-        assert_equal(self.nodes[0].getbalance("foo"), (1219 * 5) + tx1["amount"] + tx1["fee"])
-        # "bar" should have been debited by (possibly unconfirmed) tx2
-        assert_equal(self.nodes[0].getbalance("bar", 0), (29 * 5) + tx2["amount"] + tx2["fee"])
-        # "" should have starting balance, less funding txes, plus subsidies
-        assert_equal(self.nodes[0].getbalance("", 0), starting_balance
-                                                                - (1219 * 5)
-                                                                + fund_foo_tx["fee"]
-                                                                -   (29 * 5)
-                                                                + fund_bar_tx["fee"]
-                                                                + 2 * REGTEST_POW_REWARD)
-
-        # Node1's "from0" account balance
-        assert_equal(self.nodes[1].getbalance("from0", 0), -(tx1["amount"] + tx2["amount"]))
 
 if __name__ == '__main__':
     TxnMallTest().main()
-

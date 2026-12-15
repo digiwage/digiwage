@@ -1,0 +1,11 @@
+--- a/qtbase/mkspecs/features/android/default_pre.prf
++++ b/qtbase/mkspecs/features/android/default_pre.prf
+@@ -76,6 +76,8 @@
+ else: equals(QT_ARCH, arm64-v8a): CROSS_COMPILE = $$NDK_LLVM_PATH/bin/aarch64-linux-android-
+ else: CROSS_COMPILE = $$NDK_LLVM_PATH/bin/arm-linux-androideabi-
+ 
++QMAKE_RANLIB            = $$NDK_LLVM_PATH/bin/llvm-ranlib
++
+ QMAKE_LFLAGS            =
+ 
+ QMAKE_LIBS_PRIVATE      = -llog -lz -lm -ldl -lc

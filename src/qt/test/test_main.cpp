@@ -1,25 +1,31 @@
-// Copyright (c) 2009-2014 The Bitcoin developers
-// Copyright (c) 2014-2015 The Dash developers
-// Copyright (c) 2015-2019 The DIGIWAGE developers
+// Copyright (c) 2009-2022 The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #if defined(HAVE_CONFIG_H)
-#include "config/digiwage-config.h"
+#include <config/bitcoin-config.h>
 #endif
 
-#include "util.h"
-#include "uritests.h"
+#include <interfaces/init.h>
+#include <interfaces/node.h>
+#include <qt/bitcoin.h>
+#include <qt/test/apptests.h>
+#include <qt/test/optiontests.h>
+#include <qt/test/rpcnestedtests.h>
+#include <qt/test/uritests.h>
+#include <test/util/setup_common.h>
 
 #ifdef ENABLE_WALLET
-#include "paymentservertests.h"
-#endif
+#include <qt/test/addressbooktests.h>
+#include <qt/test/wallettests.h>
+#endif // ENABLE_WALLET
 
-#include <QCoreApplication>
+#include <QApplication>
+#include <QDebug>
 #include <QObject>
 #include <QTest>
 
-#include <openssl/ssl.h>
+#include <functional>
 
 #if defined(QT_STATICPLUGIN)
 #include <QtPlugin>
@@ -32,32 +38,77 @@ Q_IMPORT_PLUGIN(QXcbIntegrationPlugin);
 Q_IMPORT_PLUGIN(QWindowsIntegrationPlugin);
 #elif defined(QT_QPA_PLATFORM_COCOA)
 Q_IMPORT_PLUGIN(QCocoaIntegrationPlugin);
+#elif defined(QT_QPA_PLATFORM_ANDROID)
+Q_IMPORT_PLUGIN(QAndroidPlatformIntegrationPlugin)
 #endif
 #endif
 
-extern void noui_connect();
+const std::function<void(const std::string&)> G_TEST_LOG_FUN{};
+
+const std::function<std::vector<const char*>()> G_TEST_COMMAND_LINE_ARGUMENTS{};
 
 // This is all you need to run all the tests
-int main(int argc, char *argv[])
+int main(int argc, char* argv[])
 {
-    SetupEnvironment();
-    bool fInvalid = false;
+    // Initialize persistent globals with the testing setup state for sanity.
+    // E.g. -datadir in gArgs is set to a temp directory dummy value (instead
+    // of defaulting to the default datadir), or globalChainParams is set to
+    // regtest params.
+    //
+    // All tests must use their own testing setup (if needed).
+    fs::create_directories([] {
+        BasicTestingSetup dummy{CBaseChainParams::UNITTEST};
+        return gArgs.GetDataDirNet() / "blocks";
+    }());
 
-    // Don't remove this, it's needed to access
-    // QCoreApplication:: in the tests
-    QCoreApplication app(argc, argv);
-    app.setApplicationName("DIGIWAGE-Qt-test");
+    std::unique_ptr<interfaces::Init> init = interfaces::MakeGuiInit(argc, argv);
+    gArgs.ForceSetArg("-listen", "0");
+    gArgs.ForceSetArg("-listenonion", "0");
+    gArgs.ForceSetArg("-discover", "0");
+    gArgs.ForceSetArg("-dnsseed", "0");
+    gArgs.ForceSetArg("-fixedseeds", "0");
+    gArgs.ForceSetArg("-upnp", "0");
+    gArgs.ForceSetArg("-natpmp", "0");
 
-    SSL_library_init();
+    // Prefer the "minimal" platform for the test instead of the normal default
+    // platform ("xcb", "windows", or "cocoa") so tests can't unintentionally
+    // interfere with any background GUIs and don't require extra resources.
+    #if defined(WIN32)
+        if (getenv("QT_QPA_PLATFORM") == nullptr) _putenv_s("QT_QPA_PLATFORM", "minimal");
+    #else
+        setenv("QT_QPA_PLATFORM", "minimal", 0 /* overwrite */);
+    #endif
+
+    BitcoinApplication app;
+    app.setApplicationName("DigiWage-Qt-test");
+    app.createNode(*init);
+
+    int num_test_failures{0};
+
+    AppTests app_tests(app);
+    num_test_failures += QTest::qExec(&app_tests);
+
+    OptionTests options_tests(app.node());
+    num_test_failures += QTest::qExec(&options_tests);
 
     URITests test1;
-    if (QTest::qExec(&test1) != 0)
-        fInvalid = true;
+    num_test_failures += QTest::qExec(&test1);
+
+    RPCNestedTests test3(app.node());
+    num_test_failures += QTest::qExec(&test3);
+
 #ifdef ENABLE_WALLET
-    PaymentServerTests test2;
-    if (QTest::qExec(&test2) != 0)
-        fInvalid = true;
+    WalletTests test5(app.node());
+    num_test_failures += QTest::qExec(&test5);
+
+    AddressBookTests test6(app.node());
+    num_test_failures += QTest::qExec(&test6);
 #endif
 
-    return fInvalid;
+    if (num_test_failures) {
+        qWarning("\nFailed tests: %d\n", num_test_failures);
+    } else {
+        qDebug("\nAll tests passed.\n");
+    }
+    return num_test_failures;
 }

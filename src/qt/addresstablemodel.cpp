@@ -1,148 +1,94 @@
-// Copyright (c) 2011-2014 The Bitcoin developers
-// Copyright (c) 2014-2015 The Dash developers
-// Copyright (c) 2015-2020 The DIGIWAGE developers
-// Distributed under the MIT/X11 software license, see the accompanying
+// Copyright (c) 2011-2022 The Bitcoin Core developers
+// Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#include "addresstablemodel.h"
-#include "addressbook.h"
+#include <qt/addresstablemodel.h>
 
-#include "guiutil.h"
-#include "walletmodel.h"
+#include <qt/guiutil.h>
+#include <qt/walletmodel.h>
 
-#include "base58.h"
-#include "wallet/wallet.h"
-#include "askpassphrasedialog.h"
+#include <key_io.h>
+#include <wallet/types.h>
+#include <wallet/wallet.h>
 
 #include <algorithm>
 
-#include <QDebug>
 #include <QFont>
+#include <QDebug>
 
 const QString AddressTableModel::Send = "S";
 const QString AddressTableModel::Receive = "R";
-const QString AddressTableModel::Delegators = "D";
-const QString AddressTableModel::ColdStaking = "C";
-const QString AddressTableModel::ColdStakingSend = "T";
 
-struct AddressTableEntry {
+struct AddressTableEntry
+{
     enum Type {
         Sending,
         Receiving,
-        Delegators,
-        ColdStaking,
-        ColdStakingSend,
         Hidden /* QSortFilterProxyModel will filter these out */
     };
 
     Type type;
     QString label;
     QString address;
-    uint creationTime;
 
-    AddressTableEntry() {}
-    AddressTableEntry(Type type, const QString& label, const QString& address, const uint _creationTime) : type(type), label(label), address(address), creationTime(_creationTime) {}
+    AddressTableEntry() = default;
+    AddressTableEntry(Type _type, const QString &_label, const QString &_address):
+        type(_type), label(_label), address(_address) {}
 };
 
-struct AddressTableEntryLessThan {
-    bool operator()(const AddressTableEntry& a, const AddressTableEntry& b) const
+struct AddressTableEntryLessThan
+{
+    bool operator()(const AddressTableEntry &a, const AddressTableEntry &b) const
     {
         return a.address < b.address;
     }
-    bool operator()(const AddressTableEntry& a, const QString& b) const
+    bool operator()(const AddressTableEntry &a, const QString &b) const
     {
         return a.address < b;
     }
-    bool operator()(const QString& a, const AddressTableEntry& b) const
+    bool operator()(const QString &a, const AddressTableEntry &b) const
     {
         return a < b.address;
     }
 };
 
 /* Determine address type from address purpose */
-static AddressTableEntry::Type translateTransactionType(const QString& strPurpose, bool isMine)
+static AddressTableEntry::Type translateTransactionType(wallet::AddressPurpose purpose, bool isMine)
 {
-    AddressTableEntry::Type addressType = AddressTableEntry::Hidden;
-    // "refund" addresses aren't shown, and change addresses aren't in mapAddressBook at all.
-    if (strPurpose ==  QString::fromStdString(AddressBook::AddressBookPurpose::SEND))
-        addressType = AddressTableEntry::Sending;
-    else if (strPurpose ==  QString::fromStdString(AddressBook::AddressBookPurpose::RECEIVE))
-        addressType = AddressTableEntry::Receiving;
-    else if (strPurpose == QString::fromStdString(AddressBook::AddressBookPurpose::DELEGATOR)
-            || strPurpose == QString::fromStdString(AddressBook::AddressBookPurpose::DELEGABLE))
-        addressType = AddressTableEntry::Delegators;
-    else if (strPurpose == QString::fromStdString(AddressBook::AddressBookPurpose::COLD_STAKING))
-        addressType = AddressTableEntry::ColdStaking;
-    else if (strPurpose == QString::fromStdString(AddressBook::AddressBookPurpose::COLD_STAKING_SEND))
-        addressType = AddressTableEntry::ColdStakingSend;
-    else if (strPurpose == "unknown" || strPurpose == "") // if purpose not set, guess
-        addressType = (isMine ? AddressTableEntry::Receiving : AddressTableEntry::Sending);
-    return addressType;
-}
-
-static QString translateTypeToString(AddressTableEntry::Type type)
-{
-    switch (type) {
-        case AddressTableEntry::Sending:
-            return QObject::tr("Contact");
-        case AddressTableEntry::Receiving:
-            return QObject::tr("Receiving");
-        case AddressTableEntry::Delegators:
-            return QObject::tr("Delegator");
-        case AddressTableEntry::ColdStaking:
-            return QObject::tr("Cold Staking");
-        case AddressTableEntry::ColdStakingSend:
-            return QObject::tr("Cold Staking Contact");
-        case AddressTableEntry::Hidden:
-            return QObject::tr("Hidden");
-        default:
-            return QObject::tr("Unknown");
+    // "refund" addresses aren't shown, and change addresses aren't returned by getAddresses at all.
+    switch (purpose) {
+    case wallet::AddressPurpose::SEND: return AddressTableEntry::Sending;
+    case wallet::AddressPurpose::RECEIVE: return AddressTableEntry::Receiving;
+    case wallet::AddressPurpose::REFUND: return AddressTableEntry::Hidden;
+    // No default case to allow for compiler to warn
     }
+    assert(false);
 }
 
 // Private implementation
 class AddressTablePriv
 {
 public:
-    CWallet* wallet;
     QList<AddressTableEntry> cachedAddressTable;
-    int sendNum = 0;
-    int recvNum = 0;
-    int dellNum = 0;
-    int coldSendNum = 0;
-    AddressTableModel* parent;
+    AddressTableModel *parent;
 
-    AddressTablePriv(CWallet* wallet, AddressTableModel* parent) : wallet(wallet), parent(parent) {}
+    explicit AddressTablePriv(AddressTableModel *_parent):
+        parent(_parent) {}
 
-    void refreshAddressTable()
+    void refreshAddressTable(interfaces::Wallet& wallet, bool pk_hash_only = false)
     {
         cachedAddressTable.clear();
         {
-            LOCK(wallet->cs_wallet);
-            for (const PAIRTYPE(CTxDestination, AddressBook::CAddressBookData) & item : wallet->mapAddressBook) {
-
-                const CChainParams::Base58Type addrType =
-                        AddressBook::IsColdStakingPurpose(item.second.purpose) ?
-                        CChainParams::STAKING_ADDRESS : CChainParams::PUBKEY_ADDRESS;
-                const CBitcoinAddress address = CBitcoinAddress(item.first, addrType);
-
-                bool fMine = IsMine(*wallet, address.Get());
+            for (const auto& address : wallet.getAddresses())
+            {
+                if (pk_hash_only && !std::holds_alternative<PKHash>(address.dest)) {
+                    continue;
+                }
                 AddressTableEntry::Type addressType = translateTransactionType(
-                    QString::fromStdString(item.second.purpose), fMine);
-                const std::string& strName = item.second.name;
-
-                uint creationTime = 0;
-                if(item.second.isReceivePurpose())
-                    creationTime = static_cast<uint>(wallet->GetKeyCreationTime(address));
-
-                updatePurposeCachedCounted(item.second.purpose, true);
-                cachedAddressTable.append(
-                        AddressTableEntry(addressType,
-                                          QString::fromStdString(strName),
-                                          QString::fromStdString(address.ToString()),
-                                          creationTime
-                        )
-                );
+                        address.purpose, address.is_mine);
+                cachedAddressTable.append(AddressTableEntry(addressType,
+                                  QString::fromStdString(address.name),
+                                  QString::fromStdString(EncodeDestination(address.dest))));
             }
         }
         // std::lower_bound() and std::upper_bound() require our cachedAddressTable list to be sorted in asc order
@@ -151,25 +97,7 @@ public:
         std::sort(cachedAddressTable.begin(), cachedAddressTable.end(), AddressTableEntryLessThan());
     }
 
-    void updatePurposeCachedCounted(std::string purpose, bool add) {
-        int *var = nullptr;
-        if (purpose == AddressBook::AddressBookPurpose::RECEIVE) {
-            var = &recvNum;
-        } else if (purpose == AddressBook::AddressBookPurpose::SEND) {
-            var = &sendNum;
-        } else if (purpose == AddressBook::AddressBookPurpose::COLD_STAKING_SEND) {
-            var = &coldSendNum;
-        } else if (purpose == AddressBook::AddressBookPurpose::DELEGABLE || purpose == AddressBook::AddressBookPurpose::DELEGATOR) {
-            var = &dellNum;
-        } else {
-            return;
-        }
-        if (var != nullptr) {
-            if (add) (*var)++; else (*var)--;
-        }
-    }
-
-    void updateEntry(const QString& address, const QString& label, bool isMine, const QString& purpose, int status)
+    void updateEntry(const QString &address, const QString &label, bool isMine, wallet::AddressPurpose purpose, int status)
     {
         // Find address / label in model
         QList<AddressTableEntry>::iterator lower = std::lower_bound(
@@ -181,46 +109,38 @@ public:
         bool inModel = (lower != upper);
         AddressTableEntry::Type newEntryType = translateTransactionType(purpose, isMine);
 
-        switch (status) {
-        case CT_NEW: {
-            if (inModel) {
-                qWarning() << "AddressTablePriv::updateEntry : Warning: Got CT_NEW, but entry is already in model";
+        switch(status)
+        {
+        case CT_NEW:
+            if(inModel)
+            {
+                qWarning() << "AddressTablePriv::updateEntry: Warning: Got CT_NEW, but entry is already in model";
                 break;
             }
-            uint creationTime = 0;
-
-            std::string stdPurpose = purpose.toStdString();
-            if (stdPurpose == AddressBook::AddressBookPurpose::RECEIVE)
-                creationTime = static_cast<uint>(wallet->GetKeyCreationTime(CBitcoinAddress(address.toStdString())));
-
-            updatePurposeCachedCounted(stdPurpose, true);
-
             parent->beginInsertRows(QModelIndex(), lowerIndex, lowerIndex);
-            cachedAddressTable.insert(lowerIndex, AddressTableEntry(newEntryType, label, address, creationTime));
+            cachedAddressTable.insert(lowerIndex, AddressTableEntry(newEntryType, label, address));
             parent->endInsertRows();
             break;
-        }
-        case CT_UPDATED: {
-            if (!inModel) {
-                qWarning() << "AddressTablePriv::updateEntry : Warning: Got CT_UPDATED, but entry is not in model";
+        case CT_UPDATED:
+            if(!inModel)
+            {
+                qWarning() << "AddressTablePriv::updateEntry: Warning: Got CT_UPDATED, but entry is not in model";
                 break;
             }
             lower->type = newEntryType;
             lower->label = label;
             parent->emitDataChanged(lowerIndex);
             break;
-        }
-        case CT_DELETED: {
-            if (!inModel) {
-                qWarning() << "AddressTablePriv::updateEntry : Warning: Got CT_DELETED, but entry is not in model";
+        case CT_DELETED:
+            if(!inModel)
+            {
+                qWarning() << "AddressTablePriv::updateEntry: Warning: Got CT_DELETED, but entry is not in model";
                 break;
             }
-            parent->beginRemoveRows(QModelIndex(), lowerIndex, upperIndex - 1);
+            parent->beginRemoveRows(QModelIndex(), lowerIndex, upperIndex-1);
             cachedAddressTable.erase(lower, upper);
             parent->endRemoveRows();
-            updatePurposeCachedCounted(purpose.toStdString(), false);
             break;
-            }
         }
     }
 
@@ -229,37 +149,25 @@ public:
         return cachedAddressTable.size();
     }
 
-    int sizeSend(){
-        return sendNum;
-    }
-
-    int sizeRecv(){
-        return recvNum;
-    }
-
-    int sizeDell(){
-        return dellNum;
-    }
-
-    int SizeColdSend() {
-        return coldSendNum;
-    }
-
-    AddressTableEntry* index(int idx)
+    AddressTableEntry *index(int idx)
     {
-        if (idx >= 0 && idx < cachedAddressTable.size()) {
+        if(idx >= 0 && idx < cachedAddressTable.size())
+        {
             return &cachedAddressTable[idx];
-        } else {
-            return 0;
+        }
+        else
+        {
+            return nullptr;
         }
     }
 };
 
-AddressTableModel::AddressTableModel(CWallet* wallet, WalletModel* parent) : QAbstractTableModel(parent), walletModel(parent), wallet(wallet), priv(0)
+AddressTableModel::AddressTableModel(WalletModel *parent, bool pk_hash_only) :
+    QAbstractTableModel(parent), walletModel(parent)
 {
-    columns << tr("Label") << tr("Address") << tr("Date") << tr("Type");;
-    priv = new AddressTablePriv(wallet, this);
-    priv->refreshAddressTable();
+    columns << tr("Label") << tr("Address");
+    priv = new AddressTablePriv(this);
+    priv->refreshAddressTable(parent->wallet(), pk_hash_only);
 }
 
 AddressTableModel::~AddressTableModel()
@@ -267,42 +175,32 @@ AddressTableModel::~AddressTableModel()
     delete priv;
 }
 
-int AddressTableModel::rowCount(const QModelIndex& parent) const
+int AddressTableModel::rowCount(const QModelIndex &parent) const
 {
-    Q_UNUSED(parent);
+    if (parent.isValid()) {
+        return 0;
+    }
     return priv->size();
 }
 
-int AddressTableModel::columnCount(const QModelIndex& parent) const
+int AddressTableModel::columnCount(const QModelIndex &parent) const
 {
-    Q_UNUSED(parent);
+    if (parent.isValid()) {
+        return 0;
+    }
     return columns.length();
 }
 
-int AddressTableModel::sizeSend() const{
-    return priv->sizeSend();
-}
-int AddressTableModel::sizeRecv() const{
-    return priv->sizeRecv();
-}
-
-int AddressTableModel::sizeDell() const {
-    return priv->sizeDell();
-}
-
-int AddressTableModel::sizeColdSend() const {
-    return priv->SizeColdSend();
-}
-
-QVariant AddressTableModel::data(const QModelIndex& index, int role) const
+QVariant AddressTableModel::data(const QModelIndex &index, int role) const
 {
-    if (!index.isValid())
+    if(!index.isValid())
         return QVariant();
 
-    AddressTableEntry* rec = static_cast<AddressTableEntry*>(index.internalPointer());
+    AddressTableEntry *rec = static_cast<AddressTableEntry*>(index.internalPointer());
 
+    const auto column = static_cast<ColumnIndex>(index.column());
     if (role == Qt::DisplayRole || role == Qt::EditRole) {
-        switch (index.column()) {
+        switch (column) {
         case Label:
             if (rec->label.isEmpty() && role == Qt::DisplayRole) {
                 return tr("(no label)");
@@ -311,80 +209,80 @@ QVariant AddressTableModel::data(const QModelIndex& index, int role) const
             }
         case Address:
             return rec->address;
-        case Date:
-            return rec->creationTime;
-        case Type:
-            return translateTypeToString(rec->type);
-        }
+        } // no default case, so the compiler can warn about missing cases
+        assert(false);
     } else if (role == Qt::FontRole) {
-        QFont font;
-        if (index.column() == Address) {
-            font = GUIUtil::bitcoinAddressFont();
-        }
-        return font;
+        switch (column) {
+        case Label:
+            return QFont();
+        case Address:
+            return GUIUtil::fixedPitchFont();
+        } // no default case, so the compiler can warn about missing cases
+        assert(false);
     } else if (role == TypeRole) {
-        switch (rec->type) {
-            case AddressTableEntry::Sending:
-                return Send;
-            case AddressTableEntry::Receiving:
-                return Receive;
-            case AddressTableEntry::Delegators:
-                return Delegators;
-            case AddressTableEntry::ColdStaking:
-                return ColdStaking;
-            case AddressTableEntry::ColdStakingSend:
-                return ColdStakingSend;
-            default:
-                break;
-        }
+        switch(rec->type)
+        {
+        case AddressTableEntry::Sending:
+            return Send;
+        case AddressTableEntry::Receiving:
+            return Receive;
+        case AddressTableEntry::Hidden:
+            return {};
+        } // no default case, so the compiler can warn about missing cases
+        assert(false);
     }
     return QVariant();
 }
 
-bool AddressTableModel::setData(const QModelIndex& index, const QVariant& value, int role)
+bool AddressTableModel::setData(const QModelIndex &index, const QVariant &value, int role)
 {
-    if (!index.isValid())
+    if(!index.isValid())
         return false;
-    AddressTableEntry* rec = static_cast<AddressTableEntry*>(index.internalPointer());
-    std::string strPurpose = (rec->type == AddressTableEntry::Sending ?
-                                AddressBook::AddressBookPurpose::SEND :
-                                AddressBook::AddressBookPurpose::RECEIVE);
+    AddressTableEntry *rec = static_cast<AddressTableEntry*>(index.internalPointer());
+    wallet::AddressPurpose purpose = rec->type == AddressTableEntry::Sending ? wallet::AddressPurpose::SEND : wallet::AddressPurpose::RECEIVE;
     editStatus = OK;
 
-    if (role == Qt::EditRole) {
-        LOCK(wallet->cs_wallet); /* For SetAddressBook / DelAddressBook */
-        CTxDestination curAddress = CBitcoinAddress(rec->address.toStdString()).Get();
-        if (index.column() == Label) {
+    if(role == Qt::EditRole)
+    {
+        CTxDestination curAddress = DecodeDestination(rec->address.toStdString());
+        if(index.column() == Label)
+        {
             // Do nothing, if old label == new label
-            if (rec->label == value.toString()) {
+            if(rec->label == value.toString())
+            {
                 editStatus = NO_CHANGES;
                 return false;
             }
-            wallet->SetAddressBook(curAddress, value.toString().toStdString(), strPurpose);
-        } else if (index.column() == Address) {
-            CTxDestination newAddress = CBitcoinAddress(value.toString().toStdString()).Get();
+            walletModel->wallet().setAddressBook(curAddress, value.toString().toStdString(), purpose);
+        } else if(index.column() == Address) {
+            CTxDestination newAddress = DecodeDestination(value.toString().toStdString());
             // Refuse to set invalid address, set error status and return false
-            if (boost::get<CNoDestination>(&newAddress)) {
+            if(std::get_if<CNoDestination>(&newAddress))
+            {
                 editStatus = INVALID_ADDRESS;
                 return false;
             }
             // Do nothing, if old address == new address
-            else if (newAddress == curAddress) {
+            else if(newAddress == curAddress)
+            {
                 editStatus = NO_CHANGES;
                 return false;
             }
             // Check for duplicate addresses to prevent accidental deletion of addresses, if you try
             // to paste an existing address over another address (with a different label)
-            else if (wallet->mapAddressBook.count(newAddress)) {
+            if (walletModel->wallet().getAddress(
+                    newAddress, /* name= */ nullptr, /* is_mine= */ nullptr, /* purpose= */ nullptr))
+            {
                 editStatus = DUPLICATE_ADDRESS;
                 return false;
             }
             // Double-check that we're not overwriting a receiving address
-            else if (rec->type == AddressTableEntry::Sending) {
+            else if(rec->type == AddressTableEntry::Sending)
+            {
                 // Remove old entry
-                wallet->DelAddressBook(curAddress);
+                walletModel->wallet().delAddressBook(curAddress);
                 // Add new entry with new address
-                wallet->SetAddressBook(newAddress, rec->label.toStdString(), strPurpose);
+                walletModel->wallet().setAddressBook(newAddress, value.toString().toStdString(), purpose);
             }
         }
         return true;
@@ -394,190 +292,179 @@ bool AddressTableModel::setData(const QModelIndex& index, const QVariant& value,
 
 QVariant AddressTableModel::headerData(int section, Qt::Orientation orientation, int role) const
 {
-    if (orientation == Qt::Horizontal) {
-        if (role == Qt::DisplayRole && section < columns.size()) {
+    if(orientation == Qt::Horizontal)
+    {
+        if(role == Qt::DisplayRole && section < columns.size())
+        {
             return columns[section];
         }
     }
     return QVariant();
 }
 
-Qt::ItemFlags AddressTableModel::flags(const QModelIndex& index) const
+Qt::ItemFlags AddressTableModel::flags(const QModelIndex &index) const
 {
-    if (!index.isValid())
-        return 0;
-    AddressTableEntry* rec = static_cast<AddressTableEntry*>(index.internalPointer());
+    if (!index.isValid()) return Qt::NoItemFlags;
+
+    AddressTableEntry *rec = static_cast<AddressTableEntry*>(index.internalPointer());
 
     Qt::ItemFlags retval = Qt::ItemIsSelectable | Qt::ItemIsEnabled;
     // Can edit address and label for sending addresses,
     // and only label for receiving addresses.
-    if (rec->type == AddressTableEntry::Sending ||
-        (rec->type == AddressTableEntry::Receiving && index.column() == Label)) {
+    if(rec->type == AddressTableEntry::Sending ||
+      (rec->type == AddressTableEntry::Receiving && index.column()==Label))
+    {
         retval |= Qt::ItemIsEditable;
     }
     return retval;
 }
 
-QModelIndex AddressTableModel::index(int row, int column, const QModelIndex& parent) const
+QModelIndex AddressTableModel::index(int row, int column, const QModelIndex &parent) const
 {
     Q_UNUSED(parent);
-    AddressTableEntry* data = priv->index(row);
-    if (data) {
+    AddressTableEntry *data = priv->index(row);
+    if(data)
+    {
         return createIndex(row, column, priv->index(row));
-    } else {
+    }
+    else
+    {
         return QModelIndex();
     }
 }
 
-void AddressTableModel::updateEntry(const QString& address,
-    const QString& label,
-    bool isMine,
-    const QString& purpose,
-    int status)
+void AddressTableModel::updateEntry(const QString &address,
+        const QString &label, bool isMine, wallet::AddressPurpose purpose, int status)
 {
-    // Update address book model from DIGIWAGE core
+    // Update address book model from Bitcoin core
     priv->updateEntry(address, label, isMine, purpose, status);
 }
 
-
-QString AddressTableModel::addRow(const QString& type, const QString& label, const QString& address)
+QString AddressTableModel::addRow(const QString &type, const QString &label, const QString &address, const OutputType address_type)
 {
     std::string strLabel = label.toStdString();
     std::string strAddress = address.toStdString();
 
     editStatus = OK;
 
-    if (type == Send) {
-        if (!walletModel->validateAddress(address)) {
+    if(type == Send)
+    {
+        if(!walletModel->validateAddress(address))
+        {
             editStatus = INVALID_ADDRESS;
             return QString();
         }
         // Check for duplicate addresses
         {
-            LOCK(wallet->cs_wallet);
-            if (wallet->mapAddressBook.count(CBitcoinAddress(strAddress).Get())) {
+            if (walletModel->wallet().getAddress(
+                    DecodeDestination(strAddress), /* name= */ nullptr, /* is_mine= */ nullptr, /* purpose= */ nullptr))
+            {
                 editStatus = DUPLICATE_ADDRESS;
                 return QString();
             }
         }
-    } else if (type == Receive) {
+
+        // Add entry
+        walletModel->wallet().setAddressBook(DecodeDestination(strAddress), strLabel, wallet::AddressPurpose::SEND);
+    }
+    else if(type == Receive)
+    {
         // Generate a new address to associate with given label
-        CPubKey newKey;
-        if (!wallet->GetKeyFromPool(newKey, false)) {
+        auto op_dest = walletModel->wallet().getNewDestination(address_type, strLabel);
+        if (!op_dest) {
             WalletModel::UnlockContext ctx(walletModel->requestUnlock());
             if (!ctx.isValid()) {
                 // Unlock wallet failed or was cancelled
                 editStatus = WALLET_UNLOCK_FAILURE;
                 return QString();
             }
-            if (!wallet->GetKeyFromPool(newKey, false)) {
+            op_dest = walletModel->wallet().getNewDestination(address_type, strLabel);
+            if (!op_dest) {
                 editStatus = KEY_GENERATION_FAILURE;
                 return QString();
             }
         }
-        strAddress = CBitcoinAddress(newKey.GetID()).ToString();
-    } else {
-        return QString();
+        strAddress = EncodeDestination(*op_dest);
     }
-
-    // Add entry
+    else
     {
-        LOCK(wallet->cs_wallet);
-        wallet->SetAddressBook(CBitcoinAddress(strAddress).Get(), strLabel,
-            (type == Send ? AddressBook::AddressBookPurpose::SEND : AddressBook::AddressBookPurpose::RECEIVE));
+        return QString();
     }
     return QString::fromStdString(strAddress);
 }
 
-bool AddressTableModel::removeRows(int row, int count, const QModelIndex& parent)
+bool AddressTableModel::removeRows(int row, int count, const QModelIndex &parent)
 {
     Q_UNUSED(parent);
-    AddressTableEntry* rec = priv->index(row);
-    if (count != 1 || !rec || rec->type == AddressTableEntry::Receiving || rec->type == AddressTableEntry::ColdStaking) {
+    AddressTableEntry *rec = priv->index(row);
+    if(count != 1 || !rec || rec->type == AddressTableEntry::Receiving)
+    {
         // Can only remove one row at a time, and cannot remove rows not in model.
         // Also refuse to remove receiving addresses.
         return false;
     }
-    const CChainParams::Base58Type addrType = (rec->type == AddressTableEntry::ColdStakingSend) ? CChainParams::STAKING_ADDRESS : CChainParams::PUBKEY_ADDRESS;
-    {
-        LOCK(wallet->cs_wallet);
-        return wallet->DelAddressBook(CBitcoinAddress(rec->address.toStdString()).Get(), addrType);
-    }
+    walletModel->wallet().delAddressBook(DecodeDestination(rec->address.toStdString()));
+    return true;
 }
 
-/* Look up label for address in address book, if not found return empty string.
- */
-QString AddressTableModel::labelForAddress(const QString& address) const
+QString AddressTableModel::labelForAddress(const QString &address, bool cached) const
 {
-    // TODO: Check why do we have empty addresses..
-    if (!address.isEmpty()) {
+    if(cached)
+    {
+        // Find address / label in model
+        QList<AddressTableEntry>::iterator lower = std::lower_bound(
+            priv->cachedAddressTable.begin(), priv->cachedAddressTable.end(), address, AddressTableEntryLessThan());
+        QList<AddressTableEntry>::iterator upper = std::upper_bound(
+            priv->cachedAddressTable.begin(), priv->cachedAddressTable.end(), address, AddressTableEntryLessThan());
+        bool inModel = (lower != upper);
+        if(inModel)
         {
-            LOCK(wallet->cs_wallet);
-            CBitcoinAddress address_parsed(address.toStdString());
-            std::map<CTxDestination, AddressBook::CAddressBookData>::iterator mi = wallet->mapAddressBook.find(address_parsed.Get());
-            if (mi != wallet->mapAddressBook.end()) {
-                return QString::fromStdString(mi->second.name);
-            }
+            return lower->label;
+        }
+    }
+    else
+    {
+        std::string name;
+        if (getAddressData(address, &name, /* purpose= */ nullptr)) {
+            return QString::fromStdString(name);
         }
     }
     return QString();
 }
 
-/* Look up purpose for address in address book
- */
-std::string AddressTableModel::purposeForAddress(const std::string& address) const
+std::optional<wallet::AddressPurpose> AddressTableModel::purposeForAddress(const QString &address) const
 {
-    return wallet->purposeForAddress(CBitcoinAddress(address).Get());
+    wallet::AddressPurpose purpose;
+    if (getAddressData(address, /* name= */ nullptr, &purpose)) {
+        return purpose;
+    }
+    return std::nullopt;
 }
 
-int AddressTableModel::lookupAddress(const QString& address) const
+bool AddressTableModel::getAddressData(const QString &address,
+        std::string* name,
+        wallet::AddressPurpose* purpose) const {
+    CTxDestination destination = DecodeDestination(address.toStdString());
+    return walletModel->wallet().getAddress(destination, name, /* is_mine= */ nullptr, purpose);
+}
+
+int AddressTableModel::lookupAddress(const QString &address) const
 {
     QModelIndexList lst = match(index(0, Address, QModelIndex()),
-        Qt::EditRole, address, 1, Qt::MatchExactly);
-    if (lst.isEmpty()) {
+                                Qt::EditRole, address, 1, Qt::MatchExactly);
+    if(lst.isEmpty())
+    {
         return -1;
-    } else {
+    }
+    else
+    {
         return lst.at(0).row();
     }
 }
 
-bool AddressTableModel::isWhitelisted(const std::string& address) const
-{
-    return purposeForAddress(address).compare(AddressBook::AddressBookPurpose::DELEGATOR) == 0;
-}
-
-/**
- * Return last created unused address --> TODO: complete "unused" and "last".. basically everything..
- * @return
- */
-QString AddressTableModel::getAddressToShow() const{
-    QString addressStr;
-    LOCK(wallet->cs_wallet);
-    if(!wallet->mapAddressBook.empty()) {
-        for (auto it = wallet->mapAddressBook.rbegin(); it != wallet->mapAddressBook.rend(); ++it ) {
-            if (it->second.purpose == AddressBook::AddressBookPurpose::RECEIVE) {
-                const CBitcoinAddress &address = it->first;
-                if (address.IsValid() && IsMine(*wallet, address.Get())) {
-                    addressStr = QString::fromStdString(address.ToString());
-                }
-            }
-        }
-    } else {
-        // For some reason we don't have any address in our address book, let's create one
-        CBitcoinAddress newAddress;
-        if (walletModel->getNewAddress(newAddress, "Default").result) {
-            addressStr = QString::fromStdString(newAddress.ToString());
-        }
-    }
-    return addressStr;
-}
+OutputType AddressTableModel::GetDefaultAddressType() const { return walletModel->wallet().getDefaultAddressType(); };
 
 void AddressTableModel::emitDataChanged(int idx)
 {
-    Q_EMIT dataChanged(index(idx, 0, QModelIndex()), index(idx, columns.length() - 1, QModelIndex()));
-}
-
-void AddressTableModel::notifyChange(const QModelIndex &_index) {
-    int idx = _index.row();
-    emitDataChanged(idx);
+    Q_EMIT dataChanged(index(idx, 0, QModelIndex()), index(idx, columns.length()-1, QModelIndex()));
 }

@@ -1,13 +1,14 @@
-// Copyright (c) 2011-2013 The Bitcoin developers
-// Copyright (c) 2017-2019 The DIGIWAGE developers
-// Distributed under the MIT/X11 software license, see the accompanying
+// Copyright (c) 2011-2022 The Bitcoin Core developers
+// Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #ifndef BITCOIN_QT_TRAFFICGRAPHWIDGET_H
 #define BITCOIN_QT_TRAFFICGRAPHWIDGET_H
 
-#include <QQueue>
 #include <QWidget>
+#include <QQueue>
+
+#include <chrono>
 
 class ClientModel;
 
@@ -21,29 +22,29 @@ class TrafficGraphWidget : public QWidget
     Q_OBJECT
 
 public:
-    explicit TrafficGraphWidget(QWidget* parent = 0);
-    void setClientModel(ClientModel* model);
-    int getGraphRangeMins() const;
+    explicit TrafficGraphWidget(QWidget *parent = nullptr);
+    void setClientModel(ClientModel *model);
+    std::chrono::minutes getGraphRange() const;
 
 protected:
-    void paintEvent(QPaintEvent*);
+    void paintEvent(QPaintEvent *) override;
 
 public Q_SLOTS:
     void updateRates();
-    void setGraphRangeMins(int mins);
+    void setGraphRange(std::chrono::minutes new_range);
     void clear();
 
 private:
-    void paintPath(QPainterPath& path, QQueue<float>& samples);
+    void paintPath(QPainterPath &path, QQueue<float> &samples);
 
-    QTimer* timer;
-    float fMax;
-    int nMins;
+    QTimer* timer{nullptr};
+    float fMax{0.0f};
+    std::chrono::minutes m_range{0};
     QQueue<float> vSamplesIn;
     QQueue<float> vSamplesOut;
-    quint64 nLastBytesIn;
-    quint64 nLastBytesOut;
-    ClientModel* clientModel;
+    quint64 nLastBytesIn{0};
+    quint64 nLastBytesOut{0};
+    ClientModel* clientModel{nullptr};
 };
 
 #endif // BITCOIN_QT_TRAFFICGRAPHWIDGET_H

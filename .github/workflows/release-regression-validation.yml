@@ -1,0 +1,103 @@
+name: DigiWage v3.0.0 consolidated regression validation
+
+on:
+  push:
+    branches:
+      - release-v3.0.0-regression-validation
+
+permissions:
+  contents: read
+
+jobs:
+  consolidated-regression:
+    name: All Core unit suites individually
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Install Base Toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential libtool autotools-dev automake pkg-config \
+            bsdmainutils python3 cmake curl zip unzip
+
+      - name: Pre-fetch missing dependency sources
+        run: |
+          if [ -d "depends" ]; then
+            mkdir -p depends/sources
+            if [ ! -f "depends/sources/gmp-6.2.1.tar.xz" ]; then
+              curl -fsSL https://ftp.gnu.org/gnu/gmp/gmp-6.2.1.tar.xz \
+                -o depends/sources/gmp-6.2.1.tar.xz || \
+              curl -fsSL https://gmplib.org/download/gmp/gmp-6.2.1.tar.xz \
+                -o depends/sources/gmp-6.2.1.tar.xz
+            fi
+          fi
+
+      - name: Build In-Tree Dependencies
+        run: |
+          cd depends
+          make -j"$(nproc)" HOST="x86_64-pc-linux-gnu" NO_QT=1 NO_UPNP=1 NO_NATPMP=1
+
+      - name: Autogen & Configure
+        run: |
+          ./autogen.sh
+          DEPENDS_PREFIX="$PWD/depends/x86_64-pc-linux-gnu"
+          export CONFIG_SITE="$DEPENDS_PREFIX/share/config.site"
+          ./configure --prefix="$DEPENDS_PREFIX" \
+                      --disable-maintainer-mode \
+                      --disable-dependency-tracking \
+                      --enable-static \
+                      --disable-shared \
+                      --with-gui=no
+
+      - name: Compile test binary
+        working-directory: src
+        run: |
+          make -j"$(nproc)" test/test_digiwage
+
+      - name: Run all discovered suites individually
+        working-directory: src
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p regression-evidence
+          git rev-parse HEAD > regression-evidence/source-commit.txt
+          ./test/test_digiwage --list_content > regression-evidence/discovery.txt 2>&1
+          grep -oP '^\S+(?=\*)' regression-evidence/discovery.txt | sort -u > regression-evidence/suites.txt
+          test -s regression-evidence/suites.txt
+          REQUIRED="Evmone_tests bloom_tests blockfilter_tests coinstatsindex_tests constantinoplefork_tests delegations_tests denialofservice_tests descriptor_tests dgp_tests interfaces_tests key_io_tests key_tests merkleblock_tests miner_tests psbt_wallet_tests script_parse_tests script_tests spend_tests txindex_tests txpackage_tests txvalidation_tests txvalidationcache_tests validation_block_tests validation_chainstate_tests validation_chainstatemanager_tests validation_tests wallet_tests digiwage_hardening_tests digiwage_header_tests"
+          FAIL=0
+          for suite in $REQUIRED; do
+            if ! grep -Fxq "$suite" regression-evidence/suites.txt; then
+              printf '%s\tNOT_DISCOVERED\n' "$suite" >> regression-evidence/results.tsv
+              FAIL=1
+            fi
+          done
+          while IFS= read -r suite; do
+            [[ "$suite" =~ ^[A-Za-z0-9_]+$ ]] || exit 2
+            if timeout 600 ./test/test_digiwage --run_test="$suite" > "regression-evidence/$suite.log" 2>&1; then
+              printf '%s\tPASS\n' "$suite" >> regression-evidence/results.tsv
+            else
+              rc=$?
+              printf '%s\tNONPASS_EXIT_%s\n' "$suite" "$rc" >> regression-evidence/results.tsv
+              FAIL=1
+            fi
+          done < regression-evidence/suites.txt
+          cat regression-evidence/results.tsv
+          cat regression-evidence/results.tsv >> "$GITHUB_STEP_SUMMARY"
+          exit "$FAIL"
+
+      - name: Preserve consolidated regression evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: consolidated-regression-evidence
+          path: src/regression-evidence/
+          if-no-files-found: error
+          retention-days: 30

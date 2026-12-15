@@ -1,13 +1,11 @@
-// Copyright (c) 2011-2013 The Bitcoin developers
-// Copyright (c) 2017-2020 The DIGIWAGE developers
-// Distributed under the MIT/X11 software license, see the accompanying
+// Copyright (c) 2011-2021 The Bitcoin Core developers
+// Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #ifndef BITCOIN_QT_COINCONTROLDIALOG_H
 #define BITCOIN_QT_COINCONTROLDIALOG_H
 
-#include "amount.h"
-#include "qt/digiwage/snackbar.h"
+#include <consensus/amount.h>
 
 #include <QAbstractButton>
 #include <QAction>
@@ -18,84 +16,88 @@
 #include <QString>
 #include <QTreeWidgetItem>
 
+class PlatformStyle;
 class WalletModel;
 
-class MultisigDialog;
+namespace wallet {
 class CCoinControl;
-class CTxMemPool;
+} // namespace wallet
 
-namespace Ui
-{
-class CoinControlDialog;
+namespace Ui {
+    class CoinControlDialog;
 }
+
+#define ASYMP_UTF8 "\xE2\x89\x88"
 
 class CCoinControlWidgetItem : public QTreeWidgetItem
 {
 public:
     explicit CCoinControlWidgetItem(QTreeWidget *parent, int type = Type) : QTreeWidgetItem(parent, type) {}
-    explicit CCoinControlWidgetItem(int type = Type) : QTreeWidgetItem(type) {}
     explicit CCoinControlWidgetItem(QTreeWidgetItem *parent, int type = Type) : QTreeWidgetItem(parent, type) {}
 
-    bool operator<(const QTreeWidgetItem &other) const;
+    bool operator<(const QTreeWidgetItem &other) const override;
 };
+
 
 class CoinControlDialog : public QDialog
 {
     Q_OBJECT
 
 public:
-    explicit CoinControlDialog(QWidget* parent = nullptr, bool fMultisigEnabled = false);
+    explicit CoinControlDialog(wallet::CCoinControl& coin_control, WalletModel* model, const PlatformStyle *platformStyle, QWidget *parent = nullptr);
     ~CoinControlDialog();
 
-    void setModel(WalletModel* model);
-    void updateDialogLabels();
-    void updateView();
-    void refreshDialog();
-
     // static because also called from sendcoinsdialog
-    static void updateLabels(WalletModel*, QDialog*);
-    static QString getPriorityLabel(double dPriority, double mempoolEstimatePriority);
+    static void updateLabels(wallet::CCoinControl& m_coin_control, WalletModel*, QDialog*);
 
     static QList<CAmount> payAmounts;
-    static CCoinControl* coinControl;
-    static int nSplitBlockDummy;
+    static bool fSubtractFeeFromAmount;
+
+protected:
+    void changeEvent(QEvent* e) override;
 
 private:
-    Ui::CoinControlDialog* ui;
-    SnackBar *snackBar = nullptr;
-    WalletModel* model;
+    Ui::CoinControlDialog *ui;
+    wallet::CCoinControl& m_coin_control;
+    WalletModel *model;
     int sortColumn;
     Qt::SortOrder sortOrder;
-    bool fMultisigEnabled;
-    bool fSelectAllToggled{true};     // false when pushButtonSelectAll text is "Unselect All"
 
-    QMenu* contextMenu;
-    QTreeWidgetItem* contextMenuItem;
-    QAction* copyTransactionHashAction;
-    QAction* lockAction;
-    QAction* unlockAction;
+    QMenu *contextMenu;
+    QTreeWidgetItem *contextMenuItem;
+    QAction* m_copy_transaction_outpoint_action;
+    QAction *lockAction;
+    QAction *unlockAction;
+
+    const PlatformStyle *platformStyle;
 
     void sortView(int, Qt::SortOrder);
-    void inform(const QString& text);
+    void updateView();
 
-    enum {
-        COLUMN_CHECKBOX,
+    enum
+    {
+        COLUMN_CHECKBOX = 0,
         COLUMN_AMOUNT,
         COLUMN_LABEL,
         COLUMN_ADDRESS,
         COLUMN_DATE,
         COLUMN_CONFIRMATIONS,
-        COLUMN_TXHASH,
-        COLUMN_VOUT_INDEX,
     };
+
+    enum
+    {
+        TxHashRole = Qt::UserRole,
+        VOutRole
+    };
+
     friend class CCoinControlWidgetItem;
 
 private Q_SLOTS:
-    void showMenu(const QPoint&);
+    void showMenu(const QPoint &);
     void copyAmount();
     void copyLabel();
     void copyAddress();
-    void copyTransactionHash();
+    void copyTransactionOutpoint();
     void lockCoin();
     void unlockCoin();
     void clipboardQuantity();
@@ -109,8 +111,8 @@ private Q_SLOTS:
     void radioListMode(bool);
     void viewItemChanged(QTreeWidgetItem*, int);
     void headerSectionClicked(int);
+    void buttonBoxClicked(QAbstractButton*);
     void buttonSelectAllClicked();
-    void buttonToggleLockClicked();
     void updateLabelLocked();
 };
 

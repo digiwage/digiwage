@@ -1,21 +1,38 @@
-// Copyright (c) 2011-2013 The Bitcoin developers
-// Copyright (c) 2017-2019 The DIGIWAGE developers
-// Distributed under the MIT/X11 software license, see the accompanying
+// Copyright (c) 2011-2022 The Bitcoin Core developers
+// Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #ifndef BITCOIN_QT_OPTIONSMODEL_H
 #define BITCOIN_QT_OPTIONSMODEL_H
 
-#include "amount.h"
+#include <cstdint>
+#include <qt/bitcoinunits.h>
+#include <qt/guiconstants.h>
 
 #include <QAbstractListModel>
-#include <QSettings>
 
-QT_BEGIN_NAMESPACE
-class QNetworkProxy;
-QT_END_NAMESPACE
+#include <assert.h>
 
-/** Interface from Qt to configuration data structure for DIGIWAGE client.
+struct bilingual_str;
+namespace interfaces {
+class Node;
+}
+
+extern const char *DEFAULT_GUI_PROXY_HOST;
+static constexpr uint16_t DEFAULT_GUI_PROXY_PORT = 9050;
+static const bool DEFAULT_CHECK_FOR_UPDATES = true;
+
+/**
+ * Convert configured prune target MiB to displayed GB. Round up to avoid underestimating max disk usage.
+ */
+static inline int PruneMiBtoGB(int64_t mib) { return (mib * 1024 * 1024 + GB_BYTES - 1) / GB_BYTES; }
+
+/**
+ * Convert displayed prune target GB to configured MiB. Round down so roundtrip GB -> MiB -> GB conversion is stable.
+ */
+static inline int64_t PruneGBtoMiB(int gb) { return gb * GB_BYTES / 1024 / 1024; }
+
+/** Interface from Qt to configuration data structure for Bitcoin client.
    To Qt, the options are presented as a list with the different options
    laid out vertically.
    This can be changed to a tree once the settings become sufficiently
@@ -26,100 +43,123 @@ class OptionsModel : public QAbstractListModel
     Q_OBJECT
 
 public:
-    explicit OptionsModel(QObject* parent = 0);
+    explicit OptionsModel(interfaces::Node& node, QObject *parent = nullptr);
 
     enum OptionID {
-        StartAtStartup,      // bool
-        MinimizeToTray,      // bool
-        MapPortUPnP,         // bool
-        MinimizeOnClose,     // bool
-        ProxyUse,            // bool
-        ProxyIP,             // QString
-        ProxyPort,           // int
-        DisplayUnit,         // BitcoinUnits::Unit
-        ThirdPartyTxUrls,    // QString
-        Digits,              // QString
-        Theme,               // QString
-        Language,            // QString
-        CoinControlFeatures, // bool
-        ThreadsScriptVerif,  // int
-        DatabaseCache,       // int
-        SpendZeroConfChange, // bool
-        HideZeroBalances,    // bool
-        HideOrphans,    // bool
-        ShowMasternodesTab,  // bool
-        Listen,              // bool
-        StakeSplitThreshold, // int
-        ShowColdStakingScreen, // bool
+        StartAtStartup,         // bool
+        ShowTrayIcon,           // bool
+        MinimizeToTray,         // bool
+        MapPortUPnP,            // bool
+        MapPortNatpmp,          // bool
+        MinimizeOnClose,        // bool
+        ProxyUse,               // bool
+        ProxyIP,                // QString
+        ProxyPort,              // int
+        ProxyUseTor,            // bool
+        ProxyIPTor,             // QString
+        ProxyPortTor,           // int
+        DisplayUnit,            // BitcoinUnit
+        ThirdPartyTxUrls,       // QString
+        Language,               // QString
+        UseEmbeddedMonospacedFont, // bool
+        CoinControlFeatures,    // bool
+        SubFeeFromAmount,       // bool
+        ThreadsScriptVerif,     // int
+        Prune,                  // bool
+        PruneSize,              // int
+        DatabaseCache,          // int
+        ExternalSignerPath,     // QString
+        LogEvents,              // bool
+        SuperStaking,           // bool
+        SpendZeroConfChange,    // bool
+        ZeroBalanceAddressToken,// bool
+        Listen,                 // bool
+        Server,                 // bool
+        EnablePSBTControls,     // bool
+        MaskValues,             // bool
+        UseChangeAddress,       // bool
+        CheckForUpdates,        // bool
+        ReserveBalance,         // CAmount
+        Appearance,             // QString: "dark" or "light"
+        ReduceMotion,           // bool
+        HWIToolPath,            // QString
+        SignPSBTWithHWITool,    // bool
+        StakeLedgerId,          // QString
         OptionIDRowCount,
     };
 
-    void Init();
+    bool Init(bilingual_str& error);
     void Reset();
 
-    int rowCount(const QModelIndex& parent = QModelIndex()) const;
-    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const;
-    bool setData(const QModelIndex& index, const QVariant& value, int role = Qt::EditRole);
-    void refreshDataView();
-    /** Updates current unit in memory, settings and emits displayUnitChanged(newUnit) signal */
-    void setDisplayUnit(const QVariant& value);
-    /* Update StakeSplitThreshold's value in wallet */
-    void setStakeSplitThreshold(const CAmount value);
+    int rowCount(const QModelIndex & parent = QModelIndex()) const override;
+    QVariant data(const QModelIndex & index, int role = Qt::DisplayRole) const override;
+    bool setData(const QModelIndex & index, const QVariant & value, int role = Qt::EditRole) override;
+    QVariant getOption(OptionID option, const std::string& suffix="") const;
+    bool setOption(OptionID option, const QVariant& value, const std::string& suffix="");
+    /** Updates current unit in memory, settings and emits displayUnitChanged(new_unit) signal */
+    void setDisplayUnit(const QVariant& new_unit);
 
     /* Explicit getters */
-    bool getMinimizeToTray() { return fMinimizeToTray; }
-    bool getMinimizeOnClose() { return fMinimizeOnClose; }
-    int getDisplayUnit() { return nDisplayUnit; }
-    QString getThirdPartyTxUrls() { return strThirdPartyTxUrls; }
-    bool getProxySettings(QNetworkProxy& proxy) const;
-    bool getCoinControlFeatures() { return fCoinControlFeatures; }
+    bool getShowTrayIcon() const { return m_show_tray_icon; }
+    bool getMinimizeToTray() const { return fMinimizeToTray; }
+    bool getMinimizeOnClose() const { return fMinimizeOnClose; }
+    BitcoinUnit getDisplayUnit() const { return m_display_bitcoin_unit; }
+    QString getThirdPartyTxUrls() const { return strThirdPartyTxUrls; }
+    bool getUseEmbeddedMonospacedFont() const { return m_use_embedded_monospaced_font; }
+    bool getCoinControlFeatures() const { return fCoinControlFeatures; }
+    bool getSubFeeFromAmount() const { return m_sub_fee_from_amount; }
+    bool getEnablePSBTControls() const { return m_enable_psbt_controls; }
     const QString& getOverriddenByCommandLine() { return strOverriddenByCommandLine; }
+    bool getCheckForUpdates() const { return fCheckForUpdates; }
+    /** Whether -signer was set or not */
+    bool hasSigner();
+
+    /* Explicit setters */
+    void SetPruneTargetGB(int prune_target_gb);
+    bool getZeroBalanceAddressToken() const { return bZeroBalanceAddressToken; }
 
     /* Restart flag helper */
     void setRestartRequired(bool fRequired);
-    bool isRestartRequired();
-    bool resetSettings;
+    bool isRestartRequired() const;
 
-    bool isColdStakingScreenEnabled() { return showColdStakingScreen; }
-    bool invertColdStakingScreenStatus() {
-        setData(
-                createIndex(ShowColdStakingScreen, 0),
-                !isColdStakingScreenEnabled(),
-                Qt::EditRole
-        );
-        return showColdStakingScreen;
-    }
+    interfaces::Node& node() const { return m_node; }
 
-    // Reset
-    void setMainDefaultOptions(QSettings& settings, bool reset = false);
-    void setWalletDefaultOptions(QSettings& settings, bool reset = false);
-    void setNetworkDefaultOptions(QSettings& settings, bool reset = false);
-    void setWindowDefaultOptions(QSettings& settings, bool reset = false);
-    void setDisplayDefaultOptions(QSettings& settings, bool reset = false);
+    bool getRestartApp() const;
+    void setRestartApp(bool value);
 
 private:
+    interfaces::Node& m_node;
     /* Qt-only settings */
+    bool m_show_tray_icon;
     bool fMinimizeToTray;
     bool fMinimizeOnClose;
     QString language;
-    int nDisplayUnit;
+    BitcoinUnit m_display_bitcoin_unit;
     QString strThirdPartyTxUrls;
+    bool m_use_embedded_monospaced_font;
     bool fCoinControlFeatures;
-    bool showColdStakingScreen;
-    bool fHideZeroBalances;
-    bool fHideOrphans;
-    /* settings that were overriden by command-line */
-    QString strOverriddenByCommandLine;
+    bool m_sub_fee_from_amount;
+    bool m_enable_psbt_controls;
+    bool m_mask_values;
 
-    /// Add option to list of GUI options overridden through command line/config file
-    void addOverriddenOption(const std::string& option);
+    /* settings that were overridden by command-line */
+    QString strOverriddenByCommandLine;
+    bool fCheckForUpdates;
+    bool bZeroBalanceAddressToken;
+    bool restartApp;
+
+    // Add option to list of GUI options overridden through command line/config file
+    void addOverriddenOption(const std::string &option);
+
+    // Check settings version and upgrade default values if required
+    void checkAndMigrate();
 
 Q_SIGNALS:
-    void displayUnitChanged(int unit);
+    void displayUnitChanged(BitcoinUnit unit);
     void coinControlFeaturesChanged(bool);
-    void showHideColdStakingScreen(bool);
-    void hideZeroBalancesChanged(bool);
-    void hideOrphansChanged(bool);
+    void showTrayIconChanged(bool);
+    void useEmbeddedMonospacedFontChanged(bool);
+    void zeroBalanceAddressTokenChanged(bool);
 };
 
 #endif // BITCOIN_QT_OPTIONSMODEL_H

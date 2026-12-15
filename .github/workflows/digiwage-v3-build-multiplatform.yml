@@ -1,0 +1,1144 @@
+name: Multi-Platform DigiWage Builds
+
+on:
+  push:
+    branches:
+      - digiwage-v3
+      - release-workflow-validation-v3
+    tags:
+      - 'v3.*'
+  pull_request:
+    branches:
+      - digiwage-v3
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run-tests:
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/digiwage-v3' && vars.DIGIWAGE_APPROVED_RELEASE_TAG != '' && github.sha == vars.DIGIWAGE_APPROVED_RELEASE_SHA) }}
+    name: Run all Core unit suites individually
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          submodules: recursive
+
+      - name: Initialize regression evidence and exact source snapshot
+        run: |
+          set -euo pipefail
+          mkdir -p src/regression-evidence release-source-snapshot
+          git rev-parse HEAD > src/regression-evidence/source-commit.txt
+          python3 contrib/release/capture-release-source.py release-source-snapshot
+
+      - name: Preserve exact tracked source snapshot
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: release-source-snapshot
+          path: release-source-snapshot/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Install Base Toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential libtool autotools-dev automake pkg-config \
+            bsdmainutils python3 cmake curl zip unzip
+
+      - name: Pre-fetch missing dependency sources
+        run: |
+          if [ -d "depends" ]; then
+            mkdir -p depends/sources
+            if [ ! -f "depends/sources/gmp-6.3.0.tar.xz" ]; then
+              curl -fsSL https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz \
+                -o depends/sources/gmp-6.3.0.tar.xz || \
+              curl -fsSL https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz \
+                -o depends/sources/gmp-6.3.0.tar.xz
+            fi
+          fi
+
+      - name: Build In-Tree Dependencies
+        run: |
+          set -euo pipefail
+          cd depends
+          make -j"$(nproc)" HOST="x86_64-pc-linux-gnu" NO_QT=1 NO_UPNP=1 NO_NATPMP=1 2>&1 | tee ../src/regression-evidence/dependency-build.log
+
+      - name: Autogen & Configure
+        run: |
+          ./autogen.sh
+          DEPENDS_PREFIX="$PWD/depends/x86_64-pc-linux-gnu"
+          export CONFIG_SITE="$DEPENDS_PREFIX/share/config.site"
+          ./configure --prefix="$DEPENDS_PREFIX" \
+                      --disable-maintainer-mode \
+                      --disable-dependency-tracking \
+                      --enable-static \
+                      --disable-shared \
+                      --with-gui=no
+
+      - name: Compile test binary
+        working-directory: src
+        run: |
+          make -j"$(nproc)" test/test_digiwage
+
+      - name: Run all discovered suites individually
+        working-directory: src
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p regression-evidence
+          git rev-parse HEAD > regression-evidence/source-commit.txt
+          ./test/test_digiwage --list_content > regression-evidence/discovery.txt 2>&1
+          grep -oP '^\S+(?=\*)' regression-evidence/discovery.txt | sort -u > regression-evidence/suites.txt
+          test -s regression-evidence/suites.txt
+          REQUIRED="Evmone_tests addrman_tests allocator_tests amount_tests argsman_tests arith_uint256_tests banman_tests base32_tests base58_tests base64_tests bech32_tests bip32_tests blockchain_tests blockencodings_tests blockfilter_index_tests blockfilter_tests blockmanager_tests bloom_tests bswap_tests btcecrecoverfork_tests bytecodeexec_tests checkqueue_tests coins_tests coinselector_tests coinstatsindex_tests compilerbug_tests compress_tests condensingtransaction_tests constantinoplefork_tests crypto_tests cuckoocache_tests db_tests dbwrapper_tests delegations_tests denialofservice_tests descriptor_tests dgp_tests digiwage_hardening_tests digiwage_header_tests digiwagetxconverter_tests extension_signature_compatibility_tests feebumper_tests flatfile_tests fs_tests getarg_tests group_outputs_tests hash_tests headers_sync_chainwork_tests httpserver_tests i2p_tests init_tests interfaces_tests ismine_tests istanbulfork_tests key_io_tests key_tests logging_tests londonfork_tests mempool_tests merkle_tests merkleblock_tests miner_tests miniscript_tests minisketch_tests multisig_tests net_peer_eviction_tests net_tests netbase_tests orphanage_tests pmt_tests policy_fee_tests policyestimator_tests pow_tests prevector_tests psbt_wallet_tests raii_event_tests random_tests rbf_tests rest_tests result_tests reverselock_tests rpc_tests sanity_tests scheduler_tests script_p2sh_tests script_parse_tests script_segwit_tests script_standard_tests script_tests scriptnum_tests scriptpubkeyman_tests serfloat_tests serialize_tests settings_tests shanghaifork_tests sighash_tests sigopcount_tests skiplist_tests sock_tests spend_tests streams_tests sync_tests system_tests timedata_tests torcontrol_tests transaction_tests translation_tests txindex_tests txpackage_tests txreconciliation_tests txrequest_tests txvalidation_tests txvalidationcache_tests uint256_tests util_tests util_threadnames_tests validation_block_tests validation_chainstate_tests validation_chainstatemanager_tests validation_flush_tests validation_tests validationinterface_tests versionbits_tests wallet_crypto_tests wallet_tests wallet_transaction_tests wallet_util_tests walletdb_tests walletload_tests wrc20_rpc_conversion_tests xoroshiro128plusplus_tests"
+          FAIL=0
+          for suite in $REQUIRED; do
+            if ! grep -Fxq "$suite" regression-evidence/suites.txt; then
+              printf '%s\tNOT_DISCOVERED\n' "$suite" >> regression-evidence/results.tsv
+              FAIL=1
+            fi
+          done
+          while IFS= read -r suite; do
+            [[ "$suite" =~ ^[A-Za-z0-9_]+$ ]] || exit 2
+            if timeout 600 ./test/test_digiwage --run_test="$suite" > "regression-evidence/$suite.log" 2>&1; then
+              printf '%s\tPASS\n' "$suite" >> regression-evidence/results.tsv
+            else
+              rc=$?
+              printf '%s\tNONPASS_EXIT_%s\n' "$suite" "$rc" >> regression-evidence/results.tsv
+              FAIL=1
+            fi
+          done < regression-evidence/suites.txt
+          cat regression-evidence/results.tsv
+          cat regression-evidence/results.tsv >> "$GITHUB_STEP_SUMMARY"
+          exit "$FAIL"
+
+      - name: Preserve consolidated regression evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: consolidated-regression-evidence
+          path: src/regression-evidence/
+          if-no-files-found: error
+          retention-days: 30
+
+  build-linux-windows:
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/digiwage-v3' && vars.DIGIWAGE_APPROVED_RELEASE_TAG != '' && github.sha == vars.DIGIWAGE_APPROVED_RELEASE_SHA) }}
+    name: Build (${{ matrix.target.name }})
+    runs-on: ubuntu-22.04
+
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - name: "Linux x86_64"
+            host: "x86_64-pc-linux-gnu"
+            packages: "g++-x86-64-linux-gnu"
+            artifact_ext: ".tar.gz"
+
+          - name: "Linux ARM64"
+            host: "aarch64-linux-gnu"
+            packages: "g++-aarch64-linux-gnu binutils-aarch64-linux-gnu"
+            artifact_ext: ".tar.gz"
+
+          - name: "Windows x86_64"
+            host: "x86_64-w64-mingw32"
+            packages: "g++-mingw-w64-x86-64 mingw-w64-x86-64-dev nsis"
+            artifact_ext: ".zip"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          submodules: recursive
+
+      - name: Install Base Toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential libtool autotools-dev automake pkg-config \
+            bsdmainutils python3 cmake curl zip unzip \
+            ${{ matrix.target.packages }}
+
+      - name: Configure MinGW POSIX Threading (Windows Only)
+        if: matrix.target.host == 'x86_64-w64-mingw32'
+        run: |
+          sudo update-alternatives --set x86_64-w64-mingw32-g++ /usr/bin/x86_64-w64-mingw32-g++-posix
+          sudo update-alternatives --set x86_64-w64-mingw32-gcc /usr/bin/x86_64-w64-mingw32-gcc-posix
+
+      - name: Pre-fetch missing dependency sources
+        run: |
+          if [ -d "depends" ]; then
+            mkdir -p depends/sources
+            if [ ! -f "depends/sources/gmp-6.3.0.tar.xz" ]; then
+              curl -fsSL https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz \
+                -o depends/sources/gmp-6.3.0.tar.xz || \
+              curl -fsSL https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz \
+                -o depends/sources/gmp-6.3.0.tar.xz
+            fi
+          fi
+
+      - name: Build In-Tree Dependencies
+        run: |
+          set -euo pipefail
+          mkdir -p target-build-evidence
+          git rev-parse HEAD > target-build-evidence/source-commit.txt
+          cd depends
+          make -j"$(nproc)" HOST="${{ matrix.target.host }}" 2>&1 | tee ../target-build-evidence/dependency-build.log
+
+      - name: Verify Target Qt5 Dependencies
+        run: |
+          DEPENDS_PREFIX="$PWD/depends/${{ matrix.target.host }}"
+
+          echo "Target: ${{ matrix.target.host }}"
+          echo "Depends prefix: $DEPENDS_PREFIX"
+
+          test -d "$DEPENDS_PREFIX"
+
+          echo "=== Qt5Svg files ==="
+          find "$DEPENDS_PREFIX" \
+            \( -name 'Qt5SvgConfig.cmake' \
+               -o -name 'Qt5Svg.pc' \
+               -o -name 'libQt5Svg*' \) \
+            -print
+
+          if ! find "$DEPENDS_PREFIX" \
+            \( -name 'Qt5SvgConfig.cmake' \
+               -o -name 'Qt5Svg.pc' \
+               -o -name 'libQt5Svg*' \) \
+            -print -quit | grep -q .; then
+            echo "::error::Qt5Svg was not installed into $DEPENDS_PREFIX"
+            exit 1
+          fi
+
+          echo "Qt5Svg target files detected."
+
+      - name: Autogen & Configure
+        run: |
+          ./autogen.sh
+
+          DEPENDS_PREFIX="$PWD/depends/${{ matrix.target.host }}"
+
+          export CONFIG_SITE="$DEPENDS_PREFIX/share/config.site"
+
+          echo "Using CONFIG_SITE=$CONFIG_SITE"
+
+          ./configure --prefix="$DEPENDS_PREFIX" \
+                      --disable-maintainer-mode \
+                      --disable-dependency-tracking \
+                      --enable-static \
+                      --disable-shared \
+                      --with-gui=qt5
+
+      - name: Compile Binaries
+        id: compile_dist
+        run: |
+          set -euo pipefail
+          make V=1 -j"$(nproc)" 2>&1 | tee target-build-evidence/compile.log
+
+      - name: Verify tracked source integrity after compilation
+        id: verify_source
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git status --porcelain=v2 --untracked-files=all --ignore-submodules=none > target-build-evidence/full-source-status.txt
+          git diff --binary HEAD -- > target-build-evidence/full-tracked-diff.patch
+          git submodule foreach --recursive 'git status --porcelain=v2 --untracked-files=all; git diff --binary HEAD --' > target-build-evidence/submodule-post-build.txt
+          git status --porcelain --untracked-files=no --ignore-submodules=untracked | tee target-build-evidence/tracked-source-status.txt
+          test ! -s target-build-evidence/tracked-source-status.txt
+          git submodule foreach --recursive 'test "$sha1" = "$(git rev-parse HEAD)" && git diff --exit-code --ignore-submodules=untracked HEAD -- && git diff --cached --exit-code --ignore-submodules=untracked HEAD --'
+          git diff --cached --exit-code --ignore-submodules=untracked HEAD --
+
+      - name: Preserve exact compiled target executables
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          python3 contrib/release/capture-target-binaries.py "${{ matrix.target.host }}" target-build-evidence
+
+      - name: WRC20 real regtest RPC acceptance
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' && steps.verify_source.outcome == 'success' && matrix.target.host == 'x86_64-pc-linux-gnu' }}
+        run: |
+          bash contrib/release/run-release-functional.sh digiwage_wrc20
+
+      - name: Production release functional activation checks
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' && steps.verify_source.outcome == 'success' && matrix.target.host == 'x86_64-pc-linux-gnu' && github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v3.') || github.ref == 'refs/heads/release-workflow-validation-v3') }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for suite in digiwage_segwit_activation digiwage_evm_constantinople_activation digiwage_evm_london_activation digiwage_evm_shanghai_activation; do
+            bash contrib/release/run-release-functional.sh "$suite"
+          done
+
+      - name: Record Linux ELF dynamic requirements
+        if: matrix.target.host == 'x86_64-pc-linux-gnu' || matrix.target.host == 'aarch64-linux-gnu'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p linux-runtime-evidence
+          git rev-parse HEAD > linux-runtime-evidence/source-commit.txt
+          for bin in src/digiwaged src/digiwage-cli src/qt/digiwage-qt; do
+            test -x "$bin"
+            readelf -d "$bin" > "linux-runtime-evidence/$(basename "$bin")-dynamic.txt"
+          done
+
+      - name: Verify native Linux runtime closure and versions
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' && steps.verify_source.outcome == 'success' && matrix.target.host == 'x86_64-pc-linux-gnu' }}
+        run: bash contrib/release/check-linux-runtime.sh linux-runtime-evidence
+
+      - name: Verify HTTPS release checker against controlled TLS endpoints
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' && matrix.target.host == 'x86_64-pc-linux-gnu' }}
+        shell: bash
+        run: python3 contrib/release/test-release-https.py linux-runtime-evidence
+
+      - name: Preserve Linux runtime evidence
+        if: ${{ always() && (matrix.target.host == 'x86_64-pc-linux-gnu' || matrix.target.host == 'aarch64-linux-gnu') }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: linux-runtime-evidence-${{ matrix.target.host }}
+          path: linux-runtime-evidence/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Capture exact dependency source archives
+        id: capture_dependency_sources
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' && steps.verify_source.outcome == 'success' && (github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v3.') || github.ref == 'refs/heads/release-workflow-validation-v3')) }}
+        run: python3 contrib/release/stage-release-materials.py capture "${{ matrix.target.host }}"
+      - name: Upload exact dependency source archives
+        if: ${{ !cancelled() && steps.capture_dependency_sources.outcome == 'success' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: release-dependency-sources-${{ matrix.target.host }}
+          path: release-dependency-sources/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+      - name: Preserve candidate relinking inputs
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 contrib/release/capture-relink-materials.py --host "${{ matrix.target.host }}" --output relink-materials
+          cp target-build-evidence/compile.log relink-materials/compile.log
+          python3 contrib/release/capture-target-metadata.py "${{ matrix.target.host }}" relink-materials
+
+      - name: Upload candidate relinking inputs
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: relink-materials-${{ matrix.target.host }}
+          path: relink-materials/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Preserve target build and exact executable evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: target-build-evidence-${{ matrix.target.host }}
+          path: target-build-evidence/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Package Release Binaries
+        id: package_dist
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' && steps.verify_source.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p release
+          python3 contrib/release/collect-licenses.py release/LICENSES.txt
+          python3 contrib/release/collect-third-party.py --sources depends/sources --host "${{ matrix.target.host }}" --output release/THIRD_PARTY_NOTICES.tmp
+          cat release/THIRD_PARTY_NOTICES.tmp >> release/LICENSES.txt
+          rm release/THIRD_PARTY_NOTICES.tmp
+
+          if [[ "${{ matrix.target.host }}" == *"mingw"* ]]; then
+            if [[ -f src/digiwaged.exe ]]; then
+              cp src/digiwaged.exe release/
+            elif [[ -f src/bitcoind.exe ]]; then
+              cp src/bitcoind.exe release/
+            else
+              echo "::error::Daemon executable was not produced."
+              exit 1
+            fi
+
+            if [[ -f src/digiwage-cli.exe ]]; then
+              cp src/digiwage-cli.exe release/
+            elif [[ -f src/bitcoin-cli.exe ]]; then
+              cp src/bitcoin-cli.exe release/
+            else
+              echo "::error::CLI executable was not produced."
+              exit 1
+            fi
+
+            if [[ -f src/qt/digiwage-qt.exe ]]; then
+              cp src/qt/digiwage-qt.exe release/
+            elif [[ -f src/qt/bitcoin-qt.exe ]]; then
+              cp src/qt/bitcoin-qt.exe release/
+            else
+              echo "::error::Qt executable was not produced."
+              exit 1
+            fi
+
+            cd release
+            zip -r "digiwage-v3-${{ matrix.target.host }}.zip" ./*.exe LICENSES.txt
+
+          else
+            if [[ -f src/digiwaged ]]; then
+              cp src/digiwaged release/
+            elif [[ -f src/bitcoind ]]; then
+              cp src/bitcoind release/
+            else
+              echo "::error::Daemon executable was not produced."
+              exit 1
+            fi
+
+            if [[ -f src/digiwage-cli ]]; then
+              cp src/digiwage-cli release/
+            elif [[ -f src/bitcoin-cli ]]; then
+              cp src/bitcoin-cli release/
+            else
+              echo "::error::CLI executable was not produced."
+              exit 1
+            fi
+
+            if [[ -f src/qt/digiwage-qt ]]; then
+              cp src/qt/digiwage-qt release/
+            elif [[ -f src/qt/bitcoin-qt ]]; then
+              cp src/qt/bitcoin-qt release/
+            else
+              echo "::error::Qt executable was not produced."
+              exit 1
+            fi
+
+            cd release
+            tar -czvf "digiwage-v3-${{ matrix.target.host }}.tar.gz" ./*
+          fi
+
+      - name: Upload Artifacts
+        if: ${{ !cancelled() && steps.package_dist.outcome == 'success' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: digiwage-v3-${{ matrix.target.host }}
+          path: release/digiwage-v3-*${{ matrix.target.artifact_ext }}
+          if-no-files-found: error
+          retention-days: 30
+
+  build-macos:
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/digiwage-v3' && vars.DIGIWAGE_APPROVED_RELEASE_TAG != '' && github.sha == vars.DIGIWAGE_APPROVED_RELEASE_SHA) }}
+    name: Build (${{ matrix.target.name }})
+    runs-on: ${{ matrix.target.runner }}
+    timeout-minutes: 180
+
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - name: "macOS x86_64 (Intel)"
+            host: "x86_64-apple-darwin"
+            runner: "macos-15-intel"
+
+          - name: "macOS ARM64 (Apple Silicon)"
+            host: "arm64-apple-darwin"
+            runner: "macos-15"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          submodules: recursive
+
+      # Refresh Homebrew with bounded retries and fail explicitly
+      # if the package metadata cannot be updated.
+      # Resolve OpenSSL linking before installing curl.
+      - name: Install macOS Build Tools
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          set -euo pipefail
+
+          brew --version
+
+          updated=0
+
+          for attempt in 1 2 3; do
+            echo "Homebrew update attempt ${attempt}/3"
+
+            if brew update; then
+              updated=1
+              break
+            fi
+
+            echo "::warning::Homebrew update attempt ${attempt} failed"
+
+            if [ "$attempt" -lt 3 ]; then
+              sleep 15
+            fi
+          done
+
+          if [ "$updated" -ne 1 ]; then
+            echo "::error::Homebrew update failed after three attempts"
+            exit 1
+          fi
+
+          if [ -n "$(brew list --versions openssl@1.1 2>/dev/null || true)" ]; then
+            brew unlink openssl@1.1
+          fi
+
+          ensure_formula() {
+            local formula="$1"
+
+            if [ -z "$(brew list --versions "$formula" 2>/dev/null || true)" ]; then
+              echo "Installing ${formula}"
+              brew install "$formula"
+            fi
+
+            local installed
+            installed="$(brew list --versions "$formula")"
+
+            if [ -z "$installed" ]; then
+              echo "::error::Missing required formula: ${formula}"
+              exit 1
+            fi
+
+            echo "Verified: ${installed}"
+          }
+
+          # Install all other dependencies before restoring OpenSSL 3.
+          # Homebrew may install OpenSSL 4 as a dependency and replace
+          # the globally linked OpenSSL executable.
+          for formula in autoconf automake libtool pkg-config cmake coreutils gnu-sed curl zip unzip; do
+            ensure_formula "$formula"
+          done
+
+          ensure_formula openssl@3
+
+          for tool in autoconf automake glibtool pkg-config cmake gdate gsed zip unzip; do
+            command -v "$tool"
+          done
+
+          CURL_BIN="$(brew --prefix curl)/bin/curl"
+
+          test -x "$CURL_BIN"
+          "$CURL_BIN" --version
+
+          # Restore OpenSSL 3 only after all installations are complete.
+          echo "Restoring OpenSSL 3 after dependency installation"
+
+          brew link --overwrite --force openssl@3
+
+          OPENSSL_BIN="$(brew --prefix openssl@3)/bin"
+
+          test -x "$OPENSSL_BIN/openssl"
+
+          # Select OpenSSL 3 explicitly, independently of global links.
+          export PATH="$OPENSSL_BIN:$PATH"
+          hash -r
+
+          RESOLVED_OPENSSL="$(command -v openssl)"
+
+          echo "Expected OpenSSL: $OPENSSL_BIN/openssl"
+          echo "Resolved OpenSSL: $RESOLVED_OPENSSL"
+
+          if [ "$RESOLVED_OPENSSL" != "$OPENSSL_BIN/openssl" ]; then
+            echo "::error::Incorrect OpenSSL executable resolved"
+            exit 1
+          fi
+
+          OPENSSL_VERSION="$(openssl version)"
+          echo "$OPENSSL_VERSION"
+
+          case "$OPENSSL_VERSION" in
+            "OpenSSL 3."*)
+              echo "OpenSSL 3 executable verified"
+              ;;
+            *)
+              echo "::error::Unexpected OpenSSL version: $OPENSSL_VERSION"
+              exit 1
+              ;;
+          esac
+
+          # Persist OpenSSL selection for subsequent GitHub Actions steps.
+          printf '%s\n' "$OPENSSL_BIN" >> "$GITHUB_PATH"
+
+          echo "All macOS build dependencies verified."
+
+      # CHANGED: the original wrote two "PATH=..." lines to GITHUB_ENV, and the
+      # second overwrote the first (coreutils was lost). GITHUB_PATH prepends
+      # each entry properly.
+      - name: Configure macOS Build Environment
+        run: |
+          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix gnu-sed)/libexec/gnubin" >> "$GITHUB_PATH"
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun --show-sdk-version
+
+      # The macOS libpng compatibility edit is now in the tracked Qt recipe.
+      - name: Confirm tracked source before dependency build
+        run: git diff --exit-code HEAD --
+
+      - name: Pre-fetch missing dependency sources
+        run: |
+          if [ -d "depends" ]; then
+            mkdir -p depends/sources
+            if [ ! -f "depends/sources/gmp-6.3.0.tar.xz" ]; then
+              curl -fsSL https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz \
+                -o depends/sources/gmp-6.3.0.tar.xz || \
+              curl -fsSL https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz \
+                -o depends/sources/gmp-6.3.0.tar.xz
+            fi
+          fi
+
+      # CHANGED: also install the modules macdeployqtplus needs for a fancy DMG.
+      - name: Setup Python Build Environment
+        run: |
+          python3 -m venv "$RUNNER_TEMP/digiwage-python"
+          "$RUNNER_TEMP/digiwage-python/bin/python" -m pip install --upgrade pip setuptools wheel
+          "$RUNNER_TEMP/digiwage-python/bin/python" -m pip install ds_store mac_alias
+          echo "$RUNNER_TEMP/digiwage-python/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/digiwage-python/bin/python" -c "import setuptools; print('setuptools', setuptools.__version__)"
+
+      - name: Build In-Tree Dependencies
+        run: |
+          set -euo pipefail
+          mkdir -p target-build-evidence
+          git rev-parse HEAD > target-build-evidence/source-commit.txt
+          cd depends
+          make -j"$(sysctl -n hw.ncpu)" HOST="${{ matrix.target.host }}" 2>&1 | tee ../target-build-evidence/dependency-build.log
+
+      - name: Verify Target Qt5 Dependencies
+        run: |
+          DEPENDS_PREFIX="$PWD/depends/${{ matrix.target.host }}"
+
+          echo "Target: ${{ matrix.target.host }}"
+          echo "Depends prefix: $DEPENDS_PREFIX"
+
+          test -d "$DEPENDS_PREFIX"
+
+          echo "=== Qt5Svg files ==="
+          find "$DEPENDS_PREFIX" \
+            \( -name 'Qt5SvgConfig.cmake' \
+               -o -name 'Qt5Svg.pc' \
+               -o -name 'libQt5Svg*' \) \
+            -print
+
+      - name: Autogen & Configure
+        run: |
+          ./autogen.sh
+
+          DEPENDS_PREFIX="$PWD/depends/${{ matrix.target.host }}"
+
+          export CONFIG_SITE="$DEPENDS_PREFIX/share/config.site"
+
+          echo "Using CONFIG_SITE=$CONFIG_SITE"
+
+          ./configure --prefix="$DEPENDS_PREFIX" \
+                      --disable-maintainer-mode \
+                      --disable-dependency-tracking \
+                      --enable-static \
+                      --disable-shared \
+                      --with-gui=qt5
+
+      - name: Compile Binaries
+        id: compile_dist
+        run: |
+          set -euo pipefail
+          make V=1 -j"$(sysctl -n hw.ncpu)" 2>&1 | tee target-build-evidence/compile.log
+
+      - name: Verify tracked source integrity after compilation
+        id: verify_source
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git status --porcelain=v2 --untracked-files=all --ignore-submodules=none > target-build-evidence/full-source-status.txt
+          git diff --binary HEAD -- > target-build-evidence/full-tracked-diff.patch
+          git submodule foreach --recursive 'git status --porcelain=v2 --untracked-files=all; git diff --binary HEAD --' > target-build-evidence/submodule-post-build.txt
+          git status --porcelain --untracked-files=no --ignore-submodules=untracked | tee target-build-evidence/tracked-source-status.txt
+          test ! -s target-build-evidence/tracked-source-status.txt
+          git submodule foreach --recursive 'test "$sha1" = "$(git rev-parse HEAD)" && git diff --exit-code --ignore-submodules=untracked HEAD -- && git diff --cached --exit-code --ignore-submodules=untracked HEAD --'
+          git diff --cached --exit-code --ignore-submodules=untracked HEAD --
+
+      - name: Preserve exact compiled target executables
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          python3 contrib/release/capture-target-binaries.py "${{ matrix.target.host }}" target-build-evidence
+
+      - name: Capture exact dependency source archives
+        id: capture_dependency_sources
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' && steps.verify_source.outcome == 'success' && (github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v3.') || github.ref == 'refs/heads/release-workflow-validation-v3')) }}
+        run: python3 contrib/release/stage-release-materials.py capture "${{ matrix.target.host }}"
+      - name: Upload exact dependency source archives
+        if: ${{ !cancelled() && steps.capture_dependency_sources.outcome == 'success' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: release-dependency-sources-${{ matrix.target.host }}
+          path: release-dependency-sources/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+      - name: Preserve candidate relinking inputs
+        id: capture_relink
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 contrib/release/capture-relink-materials.py --host "${{ matrix.target.host }}" --output relink-materials
+          cp target-build-evidence/compile.log relink-materials/compile.log
+          python3 contrib/release/capture-target-metadata.py "${{ matrix.target.host }}" relink-materials
+
+      - name: Package Release Binaries (tar.gz)
+        id: package_dist
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' && steps.verify_source.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p release
+          python3 contrib/release/collect-licenses.py release/LICENSES.txt
+          python3 contrib/release/collect-third-party.py --sources depends/sources --host "${{ matrix.target.host }}" --output release/THIRD_PARTY_NOTICES.tmp
+          cat release/THIRD_PARTY_NOTICES.tmp >> release/LICENSES.txt
+          rm release/THIRD_PARTY_NOTICES.tmp
+
+          if [[ -f src/digiwaged ]]; then
+            cp src/digiwaged release/
+          elif [[ -f src/bitcoind ]]; then
+            cp src/bitcoind release/
+          else
+            echo "::error::Daemon executable was not produced."
+            exit 1
+          fi
+
+          if [[ -f src/digiwage-cli ]]; then
+            cp src/digiwage-cli release/
+          elif [[ -f src/bitcoin-cli ]]; then
+            cp src/bitcoin-cli release/
+          else
+            echo "::error::CLI executable was not produced."
+            exit 1
+          fi
+
+          if [[ -f src/qt/digiwage-qt ]]; then
+            cp src/qt/digiwage-qt release/
+          elif [[ -f src/qt/bitcoin-qt ]]; then
+            cp src/qt/bitcoin-qt release/
+          else
+            echo "::error::Qt executable was not produced."
+            exit 1
+          fi
+
+          cd release
+          tar -czvf "digiwage-v3-${{ matrix.target.host }}.tar.gz" ./*
+
+      # NEW: produce the DMG. Try the repo's own `make deploy` first; if it
+      # doesn't yield a .dmg, wrap the (statically linked) Qt binary in a
+      # minimal .app bundle and build the DMG with hdiutil.
+      - name: Create DMG
+        id: package_dmg
+        if: ${{ !cancelled() && steps.package_dist.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          HOST="${{ matrix.target.host }}"
+          OUT="release/digiwage-v3-${HOST}.dmg"
+
+          if [[ "$GITHUB_REF" == refs/tags/v3.* || "$GITHUB_REF" == refs/heads/release-workflow-validation-v3 ]]; then
+            make deploy
+          else
+            make deploy || echo "::warning::make deploy failed; using hdiutil fallback"
+          fi
+
+          DMG="$(find . -maxdepth 2 -name '*.dmg' -type f -not -path './release/*' | head -n 1 || true)"
+
+          if [[ -n "$DMG" ]]; then
+            echo "make deploy produced: $DMG"
+            cp "$DMG" "$OUT"
+          else
+            if [[ "$GITHUB_REF" == refs/tags/v3.* || "$GITHUB_REF" == refs/heads/release-workflow-validation-v3 ]]; then
+              echo "::error::Production DMG not produced by make deploy"
+              exit 1
+            fi
+            echo "Building DMG with hdiutil fallback"
+            APP="$(find . -maxdepth 3 -name '*.app' -type d -not -path './depends/*' | head -n 1 || true)"
+
+            if [[ -z "$APP" ]]; then
+              QT_BIN=""
+              for c in src/qt/digiwage-qt src/qt/bitcoin-qt; do
+                [[ -f "$c" ]] && QT_BIN="$c" && break
+              done
+              [[ -n "$QT_BIN" ]] || { echo "::error::No Qt binary to bundle."; exit 1; }
+
+              APP="DigiWage-Qt.app"
+              EXE="$(basename "$QT_BIN")"
+              mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+              cp "$QT_BIN" "$APP/Contents/MacOS/$EXE"
+
+              ICNS="$(find . -name '*.icns' -not -path './depends/*' | head -n 1 || true)"
+              ICON_KEY=""
+              if [[ -n "$ICNS" ]]; then
+                cp "$ICNS" "$APP/Contents/Resources/app.icns"
+                ICON_KEY="<key>CFBundleIconFile</key><string>app</string>"
+              fi
+
+              cat > "$APP/Contents/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleName</key><string>DigiWage-Qt</string>
+            <key>CFBundleDisplayName</key><string>DigiWage Core</string>
+            <key>CFBundleIdentifier</key><string>org.digiwage.DigiWage-Qt</string>
+            <key>CFBundleExecutable</key><string>${EXE}</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleVersion</key><string>3</string>
+            <key>NSHighResolutionCapable</key><true/>
+            ${ICON_KEY}
+          </dict></plist>
+          PLIST
+            fi
+
+            hdiutil create -volname "DigiWage-Qt" -srcfolder "$APP" \
+              -ov -format UDZO "$OUT"
+          fi
+
+          ls -la release
+
+      - name: Upload distributions (attempt 1/3)
+        id: dist_upload_1
+        if: ${{ !cancelled() && steps.package_dist.outcome == 'success' && steps.package_dmg.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: digiwage-v3-${{ matrix.target.host }}
+          path: |
+            release/digiwage-v3-*.dmg
+            release/digiwage-v3-*.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Backoff before Upload distributions retry 1
+        if: ${{ !cancelled() && steps.package_dist.outcome == 'success' && steps.package_dmg.outcome == 'success' && steps.dist_upload_1.outcome == 'failure' }}
+        run: sleep 20
+
+      - name: Upload distributions (attempt 2/3)
+        id: dist_upload_2
+        if: ${{ !cancelled() && steps.package_dist.outcome == 'success' && steps.package_dmg.outcome == 'success' && steps.dist_upload_1.outcome == 'failure' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: digiwage-v3-${{ matrix.target.host }}
+          path: |
+            release/digiwage-v3-*.dmg
+            release/digiwage-v3-*.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+      - name: Backoff before Upload distributions retry 2
+        if: ${{ !cancelled() && steps.package_dist.outcome == 'success' && steps.package_dmg.outcome == 'success' && steps.dist_upload_1.outcome == 'failure' && steps.dist_upload_2.outcome == 'failure' }}
+        run: sleep 40
+
+      - name: Upload distributions (attempt 3/3)
+        id: dist_upload_3
+        if: ${{ !cancelled() && steps.package_dist.outcome == 'success' && steps.package_dmg.outcome == 'success' && steps.dist_upload_1.outcome == 'failure' && steps.dist_upload_2.outcome == 'failure' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: digiwage-v3-${{ matrix.target.host }}
+          path: |
+            release/digiwage-v3-*.dmg
+            release/digiwage-v3-*.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+      - name: Upload target build evidence (attempt 1/3)
+        id: target_upload_1
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: target-build-evidence-${{ matrix.target.host }}
+          path: target-build-evidence/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Backoff before Upload target build evidence retry 1
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' && steps.target_upload_1.outcome == 'failure' }}
+        run: sleep 20
+
+      - name: Upload target build evidence (attempt 2/3)
+        id: target_upload_2
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' && steps.target_upload_1.outcome == 'failure' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: target-build-evidence-${{ matrix.target.host }}
+          path: target-build-evidence/
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+      - name: Backoff before Upload target build evidence retry 2
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' && steps.target_upload_1.outcome == 'failure' && steps.target_upload_2.outcome == 'failure' }}
+        run: sleep 40
+
+      - name: Upload target build evidence (attempt 3/3)
+        id: target_upload_3
+        if: ${{ !cancelled() && steps.compile_dist.outcome == 'success' && steps.target_upload_1.outcome == 'failure' && steps.target_upload_2.outcome == 'failure' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: target-build-evidence-${{ matrix.target.host }}
+          path: target-build-evidence/
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+      - name: Upload relinking materials (attempt 1/3)
+        id: relink_upload_1
+        if: ${{ !cancelled() && steps.capture_relink.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: relink-materials-${{ matrix.target.host }}
+          path: relink-materials/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Backoff before Upload relinking materials retry 1
+        if: ${{ !cancelled() && steps.capture_relink.outcome == 'success' && steps.relink_upload_1.outcome == 'failure' }}
+        run: sleep 20
+
+      - name: Upload relinking materials (attempt 2/3)
+        id: relink_upload_2
+        if: ${{ !cancelled() && steps.capture_relink.outcome == 'success' && steps.relink_upload_1.outcome == 'failure' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: relink-materials-${{ matrix.target.host }}
+          path: relink-materials/
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+      - name: Backoff before Upload relinking materials retry 2
+        if: ${{ !cancelled() && steps.capture_relink.outcome == 'success' && steps.relink_upload_1.outcome == 'failure' && steps.relink_upload_2.outcome == 'failure' }}
+        run: sleep 40
+
+      - name: Upload relinking materials (attempt 3/3)
+        id: relink_upload_3
+        if: ${{ !cancelled() && steps.capture_relink.outcome == 'success' && steps.relink_upload_1.outcome == 'failure' && steps.relink_upload_2.outcome == 'failure' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: relink-materials-${{ matrix.target.host }}
+          path: relink-materials/
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+      - name: Preserve early failure build evidence
+        if: ${{ !cancelled() && steps.compile_dist.outcome != 'success' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: target-build-evidence-${{ matrix.target.host }}
+          path: target-build-evidence/
+          if-no-files-found: warn
+          retention-days: 30
+
+  release-signature-compatibility:
+    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v3.') || github.ref == 'refs/heads/release-workflow-validation-v3')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/core-signature-compatibility.yml
+
+  stage-release-assets:
+    name: Stage wallets, source and relinking materials (no release write)
+    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v3.') || github.ref == 'refs/heads/release-workflow-validation-v3')
+    needs: [run-tests, build-linux-windows, build-macos, release-signature-compatibility]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    concurrency:
+      group: digiwage-draft-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - name: Verify authorised release identity
+        if: startsWith(github.ref, 'refs/tags/v3.')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          APPROVED_TAG: ${{ vars.DIGIWAGE_APPROVED_RELEASE_TAG }}
+          APPROVED_SHA: ${{ vars.DIGIWAGE_APPROVED_RELEASE_SHA }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v3\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          test "$GITHUB_REF_NAME" = "$APPROVED_TAG"
+          test "$GITHUB_SHA" = "$APPROVED_SHA"
+          RELEASE_VERSION=$(gh api "repos/$GH_REPO/contents/configure.ac?ref=$GITHUB_SHA" --jq .content | base64 -d | sed -n 's/^define(_DIGIWAGE_RELEASE_VERSION, \[\([^]]*\)\])$/\1/p')
+          test "$GITHUB_REF_NAME" = "v$RELEASE_VERSION"
+          TAG_SHA=$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha)
+          test "$TAG_SHA" = "$GITHUB_SHA"
+          STATUS=$(gh api "repos/$GH_REPO/compare/$TAG_SHA...digiwage-v3" --jq .status)
+          [[ "$STATUS" == identical || "$STATUS" == ahead ]]
+
+      - name: Checkout exact release or validation source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Set version from exact source
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -n 's/^define(_DIGIWAGE_RELEASE_VERSION, \[\([^]]*\)\])$/\1/p' configure.ac)
+          [[ "$VERSION" =~ ^3\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then test "$GITHUB_REF_NAME" = "v$VERSION"; fi
+          echo "RELEASE_VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Download this run's distribution artifacts
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: digiwage-v3-*
+          path: downloaded-artifacts
+          merge-multiple: false
+
+      - name: Validate inventory and record checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import pathlib
+          import shutil
+          import tarfile
+          import zipfile
+
+          root = pathlib.Path('downloaded-artifacts')
+          out = pathlib.Path('release-assets')
+          out.mkdir()
+          prefix = 'digiwage-v3-'
+          targets = {
+              'x86_64-w64-mingw32': ('.zip',),
+              'x86_64-pc-linux-gnu': ('.tar.gz',),
+              'aarch64-linux-gnu': ('.tar.gz',),
+              'x86_64-apple-darwin': ('.tar.gz', '.dmg'),
+              'arm64-apple-darwin': ('.tar.gz', '.dmg'),
+          }
+          bins = {'digiwaged', 'digiwage-cli', 'digiwage-qt'}
+          def require(ok, msg):
+              if not ok:
+                  raise RuntimeError(msg)
+          require({p.name for p in root.iterdir()} ==
+                  {prefix + t for t in targets}, 'Unexpected artifact inventory')
+          records = []
+          for target, extensions in targets.items():
+              folder = root / (prefix + target)
+              require(folder.is_dir() and not folder.is_symlink(), 'Invalid artifact folder')
+              expected = {prefix + target + ext for ext in extensions}
+              require({p.name for p in folder.iterdir()} == expected,
+                      'Unexpected package inventory: ' + target)
+              for p in sorted(folder.iterdir()):
+                  require(p.is_file() and not p.is_symlink() and p.stat().st_size > 0,
+                          'Invalid package: ' + p.name)
+                  if p.suffix == '.zip':
+                      with zipfile.ZipFile(p) as z:
+                          members = z.infolist()
+                          require(len(members) == 4 and
+                                  {m.filename for m in members} == ({b + '.exe' for b in bins} | {'LICENSES.txt'}),
+                                  'Unexpected Windows executables')
+                          require(all(m.file_size > 0 for m in members) and z.testzip() is None,
+                                  'Invalid Windows package')
+                  elif p.name.endswith('.tar.gz'):
+                      with tarfile.open(p, 'r:gz') as t:
+                          members = t.getmembers()
+                          require(len(members) == 4 and
+                                  {m.name.removeprefix('./') for m in members} == (bins | {'LICENSES.txt'}),
+                                  'Unexpected TAR executables')
+                          require(all(m.isfile() and m.size > 0 for m in members),
+                                  'Invalid TAR members')
+                  version = os.environ['RELEASE_VERSION']
+                  dest = out / ('digiwage-' + version + '-' + target + ('.tar.gz' if p.name.endswith('.tar.gz') else p.suffix))
+                  shutil.copyfile(p, dest)
+                  h = hashlib.sha256()
+                  with dest.open('rb') as f:
+                      for chunk in iter(lambda: f.read(1048576), b''):
+                          h.update(chunk)
+                  records.append({'name': dest.name, 'sha256': h.hexdigest(),
+                                  'size': dest.stat().st_size})
+          require(len(records) == 7, 'Expected seven packages')
+          records.sort(key=lambda r: r['name'])
+          (out / 'SHA256SUMS.txt').write_text(''.join(
+              r['sha256'] + '  ' + r['name'] + '\n' for r in records))
+          provenance = {k: os.environ[k] for k in (
+              'GITHUB_REPOSITORY', 'GITHUB_SHA', 'GITHUB_REF',
+              'GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT', 'GITHUB_WORKFLOW_REF')}
+          provenance['packages'] = records
+          provenance['validation_scope'] = 'same-run distribution inventory; native platform, corresponding source, security, licensing and historical mainnet acceptance pending'
+          (out / 'BUILD_PROVENANCE.json').write_text(json.dumps(provenance, indent=2) + '\n')
+          PY
+          cd release-assets
+          sha256sum -c SHA256SUMS.txt
+
+      - name: Download exact tracked source
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: release-source-snapshot
+          path: downloaded-source
+      - name: Download dependency source archives
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: release-dependency-sources-*
+          path: downloaded-dependencies
+      - name: Download per-target relinking inputs
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: relink-materials-*
+          path: downloaded-relink
+      - name: Assemble and verify all release materials
+        run: |
+          set -euo pipefail
+          python3 contrib/release/stage-release-materials.py assemble
+          cd release-assets
+          sha256sum -c SHA256SUMS.txt
+      - name: Preserve staged release distributions and materials
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: staged-release-assets
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 30
+  create-release-draft:
+    name: Create verified GitHub draft (manual publication)
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v3.') && github.ref_name != 'v3.0.0' && github.ref_name != 'v3.0.1' }}
+    needs: [stage-release-assets]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    concurrency:
+      group: digiwage-draft-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: staged-release-assets
+          path: release-assets
+      - name: Create and verify draft assets only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          APPROVED_TAG: ${{ vars.DIGIWAGE_APPROVED_RELEASE_TAG }}
+          APPROVED_SHA: ${{ vars.DIGIWAGE_APPROVED_RELEASE_SHA }}
+        run: python3 contrib/release/create-release-draft.py

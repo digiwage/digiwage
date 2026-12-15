@@ -1,131 +1,137 @@
-// Copyright (c) 2011-2014 The Bitcoin developers
-// Copyright (c) 2014-2015 The Dash developers
-// Copyright (c) 2015-2019 The DIGIWAGE developers
-// Distributed under the MIT/X11 software license, see the accompanying
+// Copyright (c) 2011-2022 The Bitcoin Core developers
+// Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #ifndef BITCOIN_QT_CLIENTMODEL_H
 #define BITCOIN_QT_CLIENTMODEL_H
 
-#include "uint256.h"
-#include "chain.h"
 #include <QObject>
 #include <QDateTime>
 
-class AddressTableModel;
+#include <atomic>
+#include <memory>
+#include <sync.h>
+#include <uint256.h>
+
 class BanTableModel;
+class CBlockIndex;
 class OptionsModel;
 class PeerTableModel;
-class TransactionTableModel;
+class PeerTableSortProxy;
+enum class SynchronizationState;
 
-class CWallet;
+namespace interfaces {
+class Handler;
+class Node;
+struct BlockTip;
+}
 
 QT_BEGIN_NAMESPACE
-class QDateTime;
 class QTimer;
 QT_END_NAMESPACE
 
-enum BlockSource {
-    BLOCK_SOURCE_NONE,
-    BLOCK_SOURCE_REINDEX,
-    BLOCK_SOURCE_DISK,
-    BLOCK_SOURCE_NETWORK
+enum class BlockSource {
+    NONE,
+    DISK,
+    NETWORK
+};
+
+enum class SyncType {
+    HEADER_PRESYNC,
+    HEADER_SYNC,
+    BLOCK_SYNC
 };
 
 enum NumConnections {
     CONNECTIONS_NONE = 0,
-    CONNECTIONS_IN = (1U << 0),
-    CONNECTIONS_OUT = (1U << 1),
-    CONNECTIONS_ALL = (CONNECTIONS_IN | CONNECTIONS_OUT),
+    CONNECTIONS_IN   = (1U << 0),
+    CONNECTIONS_OUT  = (1U << 1),
+    CONNECTIONS_ALL  = (CONNECTIONS_IN | CONNECTIONS_OUT),
 };
 
-/** Model for DIGIWAGE network client. */
+/** Model for Bitcoin network client. */
 class ClientModel : public QObject
 {
     Q_OBJECT
 
 public:
-    explicit ClientModel(OptionsModel* optionsModel, QObject* parent = 0);
+    explicit ClientModel(interfaces::Node& node, OptionsModel *optionsModel, QObject *parent = nullptr);
     ~ClientModel();
 
-    OptionsModel* getOptionsModel();
-    PeerTableModel* getPeerTableModel();
+    interfaces::Node& node() const { return m_node; }
+    OptionsModel *getOptionsModel();
+    PeerTableModel *getPeerTableModel();
+    PeerTableSortProxy* peerTableSortProxy();
     BanTableModel *getBanTableModel();
 
     //! Return number of connections, default is in- and outbound (total)
     int getNumConnections(unsigned int flags = CONNECTIONS_ALL) const;
-    int getNumBlocksAtStartup();
-    QString getMasternodeCountString() const;
+    int getNumBlocks() const;
+    uint256 getBestBlockHash() EXCLUSIVE_LOCKS_REQUIRED(!m_cached_tip_mutex);
+    int getHeaderTipHeight() const;
+    int64_t getHeaderTipTime() const;
 
-    // from cached block index
-    int getNumBlocks();
-    QDateTime getLastBlockDate() const;
-    QString getLastBlockHash() const;
-    double getVerificationProgress() const;
-
-    quint64 getTotalBytesRecv() const;
-    quint64 getTotalBytesSent() const;
-
-    //! Return true if core is doing initial block download
-    bool inInitialBlockDownload() const;
-    //! Return true if core is importing blocks
-    enum BlockSource getBlockSource() const;
+    //! Returns the block source of the current importing/syncing state
+    BlockSource getBlockSource() const;
     //! Return warnings to be displayed in status bar
     QString getStatusBarWarnings() const;
 
     QString formatFullVersion() const;
-    QString formatFullVersionWithCodename() const;
-    QString formatBuildDate() const;
+    QString formatSubVersion() const;
     bool isReleaseVersion() const;
-    QString clientName() const;
     QString formatClientStartupTime() const;
     QString dataDir() const;
+    QString blocksDir() const;
 
-    void setCacheTip(const CBlockIndex* const tip) { cacheTip = tip; }
-    void setCacheReindexing(bool reindex) { cachedReindexing = reindex; }
-    void setCacheImporting(bool import) { cachedImporting = import; }
-    void setCacheInitialSync(bool _initialSync) { cachedInitialSync = _initialSync; }
+    bool getProxyInfo(std::string& ip_port) const;
 
-    bool getTorInfo(std::string& ip_port) const;
+    // caches for the best header: hash, number of blocks and block time
+    mutable std::atomic<int> cachedBestHeaderHeight;
+    mutable std::atomic<int64_t> cachedBestHeaderTime;
+    mutable std::atomic<int> m_cached_num_blocks{-1};
+
+    Mutex m_cached_tip_mutex;
+    uint256 m_cached_tip_blocks GUARDED_BY(m_cached_tip_mutex){};
+    bool fBatchProcessingMode{true};
 
 private:
-    OptionsModel* optionsModel;
-    PeerTableModel* peerTableModel;
-    BanTableModel *banTableModel;
+    interfaces::Node& m_node;
+    std::unique_ptr<interfaces::Handler> m_handler_show_progress;
+    std::unique_ptr<interfaces::Handler> m_handler_notify_num_connections_changed;
+    std::unique_ptr<interfaces::Handler> m_handler_notify_network_active_changed;
+    std::unique_ptr<interfaces::Handler> m_handler_notify_alert_changed;
+    std::unique_ptr<interfaces::Handler> m_handler_banned_list_changed;
+    std::unique_ptr<interfaces::Handler> m_handler_notify_block_tip;
+    std::unique_ptr<interfaces::Handler> m_handler_notify_header_tip;
+    OptionsModel *optionsModel;
+    PeerTableModel* peerTableModel{nullptr};
+    PeerTableSortProxy* m_peer_table_sort_proxy{nullptr};
+    BanTableModel* banTableModel{nullptr};
 
-    const CBlockIndex* cacheTip{nullptr};
-    QString cachedMasternodeCountString;
-    bool cachedReindexing;
-    bool cachedImporting;
-    bool cachedInitialSync;
+    //! A thread to interact with m_node asynchronously
+    QThread* const m_thread;
 
-    int numBlocksAtStartup;
-
-    QTimer* pollTimer;
-    QTimer* pollMnTimer;
-
+    void TipChanged(SynchronizationState sync_state, interfaces::BlockTip tip, double verification_progress, SyncType synctype) EXCLUSIVE_LOCKS_REQUIRED(!m_cached_tip_mutex);
     void subscribeToCoreSignals();
     void unsubscribeFromCoreSignals();
 
 Q_SIGNALS:
     void numConnectionsChanged(int count);
-    void numBlocksChanged(int count);
-    void strMasternodesChanged(const QString& strMasternodes);
-    void alertsChanged(const QString& warnings);
+    void numBlocksChanged(int count, const QDateTime& blockDate, double nVerificationProgress, SyncType header, SynchronizationState sync_state);
+    void mempoolSizeChanged(long count, size_t mempoolSizeInBytes);
+    void networkActiveChanged(bool networkActive);
+    void alertsChanged(const QString &warnings);
     void bytesChanged(quint64 totalBytesIn, quint64 totalBytesOut);
+    void tipChanged();
+    void gasInfoChanged(quint64 blockGasLimit, quint64 minGasPrice, quint64 nGasPrice);
 
     //! Fired when a message should be reported to the user
-    void message(const QString& title, const QString& message, unsigned int style);
+    void message(const QString &title, const QString &message, unsigned int style);
 
     // Show progress dialog e.g. for verifychain
-    void showProgress(const QString& title, int nProgress);
-
+    void showProgress(const QString &title, int nProgress);
 public Q_SLOTS:
-    void updateTimer();
-    void updateMnTimer();
-    void updateNumConnections(int numConnections);
-    void updateAlert();
-    void updateBanlist();
+    void updateTip();
 };
 
 #endif // BITCOIN_QT_CLIENTMODEL_H

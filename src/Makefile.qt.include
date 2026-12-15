@@ -1,625 +1,566 @@
 # Copyright (c) 2013-2016 The Bitcoin Core developers
+# Copyright (c) 2026 The DigiWage developers
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 bin_PROGRAMS += qt/digiwage-qt
+
+if BUILD_BITCOIN_GUI
+  bin_PROGRAMS += digiwage-gui
+endif
+
 EXTRA_LIBRARIES += qt/libbitcoinqt.a
 
-# digiwage qt core #
+# bitcoin qt core #
 include Makefile.qt_locale.include
 
 QT_FORMS_UI = \
+  qt/forms/adddelegationpage.ui \
   qt/forms/addressbookpage.ui \
+  qt/forms/addsuperstakerpage.ui \
+  qt/forms/addtokenpage.ui \
   qt/forms/askpassphrasedialog.ui \
-  qt/forms/startoptionsdialog.ui \
-  qt/forms/startoptions.ui \
-  qt/forms/startoptionsrestore.ui \
-  qt/forms/startoptionssort.ui \
-  qt/forms/startoptionsrevealed.ui \
-  qt/forms/startoptionsmain.ui \
+  qt/forms/callcontract.ui \
   qt/forms/coincontroldialog.ui \
+  qt/forms/createwalletdialog.ui \
+  qt/forms/contractbookpage.ui \
+  qt/forms/contractresult.ui \
+  qt/forms/createcontract.ui \
+  qt/forms/delegationitemwidget.ui \
+  qt/forms/delegationpage.ui \
+  qt/forms/delegationsstakerdialog.ui \
+  qt/forms/derivationpathdialog.ui \
   qt/forms/editaddressdialog.ui \
+  qt/forms/editcontractinfodialog.ui \
+  qt/forms/editsuperstakerdialog.ui \
+  qt/forms/hardwaredevicedialog.ui \
+  qt/forms/hardwarekeystoredialog.ui \
+  qt/forms/hardwaresigntxdialog.ui \
   qt/forms/helpmessagedialog.ui \
   qt/forms/intro.ui \
+  qt/forms/modaloverlay.ui \
   qt/forms/openuridialog.ui \
   qt/forms/optionsdialog.ui \
-  qt/forms/rpcconsole.ui \
-  qt/digiwage/forms/loadingdialog.ui \
-  qt/digiwage/forms/snackbar.ui \
-  qt/digiwage/forms/navmenuwidget.ui \
-  qt/digiwage/forms/lockunlock.ui \
-  qt/digiwage/forms/expandablebutton.ui \
-  qt/digiwage/forms/receivedialog.ui \
-  qt/digiwage/forms/topbar.ui \
-  qt/digiwage/forms/txrow.ui \
-  qt/digiwage/forms/dashboardwidget.ui \
-  qt/digiwage/forms/addresslabelrow.ui \
-  qt/digiwage/forms/contactdropdownrow.ui \
-  qt/digiwage/forms/mninfodialog.ui \
-  qt/digiwage/forms/optionbutton.ui \
-  qt/digiwage/forms/masternodewizarddialog.ui \
-  qt/digiwage/forms/mnrow.ui \
-  qt/digiwage/forms/masternodeswidget.ui \
-  qt/digiwage/forms/myaddressrow.ui \
-  qt/digiwage/forms/csrow.ui \
-  qt/digiwage/forms/sendchangeaddressdialog.ui \
-  qt/digiwage/forms/sendconfirmdialog.ui \
-  qt/digiwage/forms/sendcustomfeedialog.ui \
-  qt/digiwage/forms/sendchangeaddressdialog.ui \
-  qt/digiwage/forms/sendmultirow.ui \
-  qt/digiwage/forms/send.ui \
-  qt/digiwage/forms/addnewaddressdialog.ui \
-  qt/digiwage/forms/addnewcontactdialog.ui \
-  qt/digiwage/forms/requestdialog.ui \
-  qt/digiwage/forms/receivewidget.ui \
-  qt/digiwage/forms/tooltipmenu.ui \
-  qt/digiwage/forms/addresseswidget.ui \
-  qt/digiwage/forms/defaultdialog.ui \
-  qt/digiwage/forms/coldstakingwidget.ui \
-  qt/digiwage/settings/forms/settingsbackupwallet.ui \
-  qt/digiwage/settings/forms/settingsexportcsv.ui \
-  qt/digiwage/settings/forms/settingsbittoolwidget.ui \
-  qt/digiwage/settings/forms/settingsconsolewidget.ui \
-  qt/digiwage/settings/forms/settingsdisplayoptionswidget.ui \
-  qt/digiwage/settings/forms/settingsfaqwidget.ui \
-  qt/digiwage/settings/forms/settingsinformationwidget.ui \
-  qt/digiwage/settings/forms/settingsmainoptionswidget.ui \
-  qt/digiwage/settings/forms/settingsmultisenddialog.ui \
-  qt/digiwage/settings/forms/settingsmultisendwidget.ui \
-  qt/digiwage/settings/forms/settingssignmessagewidgets.ui \
-  qt/digiwage/settings/forms/settingswalletoptionswidget.ui \
-  qt/digiwage/settings/forms/settingswalletrepairwidget.ui \
-  qt/digiwage/settings/forms/settingswidget.ui \
-  qt/digiwage/forms/welcomecontentwidget.ui \
-  qt/digiwage/forms/splash.ui
+  qt/forms/overviewpage.ui \
+  qt/forms/psbtoperationsdialog.ui \
+  qt/forms/wrc20token.ui \
+  qt/forms/receivecoinsdialog.ui \
+  qt/forms/receiverequestdialog.ui \
+  qt/forms/receivetokenpage.ui \
+  qt/forms/removedelegationpage.ui \
+  qt/forms/restoredialog.ui \
+  qt/forms/debugwindow.ui \
+  qt/forms/stakepage.ui \
+  qt/forms/sendcoinsdialog.ui \
+  qt/forms/sendcoinsentry.ui \
+  qt/forms/sendtocontract.ui \
+  qt/forms/sendtokenpage.ui \
+  qt/forms/signverifymessagedialog.ui \
+  qt/forms/splitutxopage.ui \
+  qt/forms/superstakeritemwidget.ui \
+  qt/forms/superstakerconfigdialog.ui \
+  qt/forms/superstakerpage.ui \
+  qt/forms/titlebar.ui \
+  qt/forms/tokendescdialog.ui \
+  qt/forms/tokenitemwidget.ui \
+  qt/forms/transactiondescdialog.ui
 
 QT_MOC_CPP = \
+  qt/moc_styleSheet.cpp \
+  qt/moc_abifunctionfield.cpp \
+  qt/moc_abiparam.cpp \
+  qt/moc_abiparamitem.cpp \
+  qt/moc_abiparamsfield.cpp \
+  qt/moc_adddelegationpage.cpp \
   qt/moc_addressbookpage.cpp \
+  qt/moc_addressfield.cpp \
   qt/moc_addresstablemodel.cpp \
+  qt/moc_addsuperstakerpage.cpp \
+  qt/moc_addtokenpage.cpp \
   qt/moc_askpassphrasedialog.cpp \
-  qt/moc_startoptionsdialog.cpp \
-  qt/moc_startoptions.cpp \
-  qt/moc_startoptionsrestore.cpp \
-  qt/moc_startoptionssort.cpp \
-  qt/moc_startoptionsrevealed.cpp \
-  qt/moc_startoptionsmain.cpp \
+  qt/moc_createwalletdialog.cpp \
   qt/moc_bantablemodel.cpp \
+  qt/moc_bitcoin.cpp \
   qt/moc_bitcoinaddressvalidator.cpp \
-  qt/digiwage/moc_digiwagegui.cpp \
+  qt/moc_bitcoinamountfield.cpp \
+  qt/moc_bitcoingui.cpp \
   qt/moc_bitcoinunits.cpp \
+  qt/moc_callcontract.cpp \
   qt/moc_clientmodel.cpp \
   qt/moc_coincontroldialog.cpp \
   qt/moc_coincontroltreewidget.cpp \
+  qt/moc_contractbookpage.cpp \
+  qt/moc_contractresult.cpp \
+  qt/moc_contracttablemodel.cpp \
+  qt/moc_createcontract.cpp \
   qt/moc_csvmodelwriter.cpp \
+  qt/moc_delegationfilterproxy.cpp \
+  qt/moc_delegationitemmodel.cpp \
+  qt/moc_delegationitemwidget.cpp \
+  qt/moc_delegationlistwidget.cpp \
+  qt/moc_delegationpage.cpp \
+  qt/moc_delegationsstakerdialog.cpp \
+  qt/moc_delegationstakeritemmodel.cpp \
+  qt/moc_derivationpathdialog.cpp \
   qt/moc_editaddressdialog.cpp \
+  qt/moc_editcontractinfodialog.cpp \
+  qt/moc_editsuperstakerdialog.cpp \
+  qt/moc_hardwaredevicedialog.cpp \
+  qt/moc_hardwarekeystoredialog.cpp \
+  qt/moc_hardwaresigntxdialog.cpp \
   qt/moc_guiutil.cpp \
+  qt/moc_initexecutor.cpp \
   qt/moc_intro.cpp \
   qt/moc_macdockiconhandler.cpp \
   qt/moc_macnotificationhandler.cpp \
+  qt/moc_modaloverlay.cpp \
+  qt/moc_navigationbar.cpp \
   qt/moc_notificator.cpp \
   qt/moc_openuridialog.cpp \
   qt/moc_optionsdialog.cpp \
   qt/moc_optionsmodel.cpp \
+  qt/moc_overviewpage.cpp \
   qt/moc_peertablemodel.cpp \
+  qt/moc_peertablesortproxy.cpp \
   qt/moc_paymentserver.cpp \
+  qt/moc_psbtoperationsdialog.cpp \
+  qt/moc_qrimagewidget.cpp \
+  qt/moc_wrc20token.cpp \
+  qt/moc_qswitchcontrol.cpp \
   qt/moc_qvalidatedlineedit.cpp \
+  qt/moc_qvalidatedtextedit.cpp \
   qt/moc_qvaluecombobox.cpp \
+  qt/moc_receivecoinsdialog.cpp \
+  qt/moc_receiverequestdialog.cpp \
+  qt/moc_receivetokenpage.cpp \
   qt/moc_recentrequeststablemodel.cpp \
+  qt/moc_removedelegationpage.cpp \
+  qt/moc_restoredialog.cpp \
   qt/moc_rpcconsole.cpp \
+  qt/moc_stakepage.cpp \
+  qt/moc_stakerdelegationview.cpp \
+  qt/moc_sendcoinsdialog.cpp \
+  qt/moc_sendcoinsentry.cpp \
+  qt/moc_sendtocontract.cpp \
+  qt/moc_sendtokenpage.cpp \
+  qt/moc_signverifymessagedialog.cpp \
   qt/moc_splashscreen.cpp \
+  qt/moc_splitutxopage.cpp \
+  qt/moc_superstakeritemwidget.cpp \
+  qt/moc_superstakerlistwidget.cpp \
+  qt/moc_superstakerconfigdialog.cpp \
+  qt/moc_superstakerpage.cpp \
+  qt/moc_superstakeritemmodel.cpp \
+  qt/moc_tabbarinfo.cpp \
+  qt/moc_titlebar.cpp \
+  qt/moc_tokenamountfield.cpp \
+  qt/moc_tokendescdialog.cpp \
+  qt/moc_tokenitemmodel.cpp \
+  qt/moc_tokenfilterproxy.cpp \
+  qt/moc_tokentransactionview.cpp \
+  qt/moc_tokentransactiontablemodel.cpp \
+  qt/moc_tokentransactiondesc.cpp \
+  qt/moc_tokenitemwidget.cpp \
+  qt/moc_tokenlistwidget.cpp \
   qt/moc_trafficgraphwidget.cpp \
   qt/moc_transactiondesc.cpp \
+  qt/moc_transactiondescdialog.cpp \
   qt/moc_transactionfilterproxy.cpp \
+  qt/moc_transactionoverviewwidget.cpp \
   qt/moc_transactiontablemodel.cpp \
+  qt/moc_transactionview.cpp \
   qt/moc_utilitydialog.cpp \
+  qt/moc_walletcontroller.cpp \
+  qt/moc_digiwageversionchecker.cpp \
+  qt/moc_digiwagehwitool.cpp \
+  qt/moc_waitmessagebox.cpp \
+  qt/moc_hardwaresigntx.cpp \
+  qt/moc_walletframe.cpp \
   qt/moc_walletmodel.cpp \
-  qt/digiwage/moc_loadingdialog.cpp \
-  qt/digiwage/moc_pwidget.cpp \
-  qt/digiwage/moc_snackbar.cpp \
-  qt/digiwage/moc_navmenuwidget.cpp \
-  qt/digiwage/moc_lockunlock.cpp \
-  qt/digiwage/moc_expandablebutton.cpp \
-  qt/digiwage/moc_furabstractlistitemdelegate.cpp \
-  qt/digiwage/moc_receivedialog.cpp \
-  qt/digiwage/moc_pfborderimage.cpp \
-  qt/digiwage/moc_topbar.cpp \
-  qt/digiwage/moc_txrow.cpp \
-  qt/digiwage/moc_dashboardwidget.cpp \
-  qt/digiwage/moc_addresslabelrow.cpp \
-  qt/digiwage/moc_contactdropdownrow.cpp \
-  qt/digiwage/moc_mninfodialog.cpp \
-  qt/digiwage/moc_optionbutton.cpp \
-  qt/digiwage/moc_coldstakingmodel.cpp \
-  qt/digiwage/moc_mnmodel.cpp \
-  qt/digiwage/moc_masternodewizarddialog.cpp \
-  qt/digiwage/moc_mnrow.cpp \
-  qt/digiwage/moc_masternodeswidget.cpp \
-  qt/digiwage/moc_myaddressrow.cpp \
-  qt/digiwage/moc_csrow.cpp \
-  qt/digiwage/moc_contactsdropdown.cpp \
-  qt/digiwage/moc_sendchangeaddressdialog.cpp \
-  qt/digiwage/moc_sendconfirmdialog.cpp \
-  qt/digiwage/moc_sendcustomfeedialog.cpp \
-  qt/digiwage/moc_sendchangeaddressdialog.cpp \
-  qt/digiwage/moc_sendmultirow.cpp \
-  qt/digiwage/moc_send.cpp \
-  qt/digiwage/moc_addnewaddressdialog.cpp \
-  qt/digiwage/moc_addnewcontactdialog.cpp \
-  qt/digiwage/moc_requestdialog.cpp \
-  qt/digiwage/moc_receivewidget.cpp \
-  qt/digiwage/moc_tooltipmenu.cpp \
-  qt/digiwage/moc_addresseswidget.cpp \
-  qt/digiwage/moc_defaultdialog.cpp \
-  qt/digiwage/moc_coldstakingwidget.cpp \
-  qt/digiwage/settings/moc_settingsbackupwallet.cpp \
-  qt/digiwage/settings/moc_settingsexportcsv.cpp \
-  qt/digiwage/settings/moc_settingsbittoolwidget.cpp \
-  qt/digiwage/settings/moc_settingsconsolewidget.cpp \
-  qt/digiwage/settings/moc_settingsdisplayoptionswidget.cpp \
-  qt/digiwage/settings/moc_settingsfaqwidget.cpp \
-  qt/digiwage/settings/moc_settingsinformationwidget.cpp \
-  qt/digiwage/settings/moc_settingsmainoptionswidget.cpp \
-  qt/digiwage/settings/moc_settingsmultisenddialog.cpp \
-  qt/digiwage/settings/moc_settingsmultisendwidget.cpp \
-  qt/digiwage/settings/moc_settingssignmessagewidgets.cpp \
-  qt/digiwage/settings/moc_settingswalletoptionswidget.cpp \
-  qt/digiwage/settings/moc_settingswalletrepairwidget.cpp \
-  qt/digiwage/settings/moc_settingswidget.cpp \
-  qt/digiwage/moc_welcomecontentwidget.cpp \
-  qt/digiwage/moc_splash.cpp
+  qt/moc_walletview.cpp
 
 BITCOIN_MM = \
   qt/macdockiconhandler.mm \
-  qt/macnotificationhandler.mm
+  qt/macnotificationhandler.mm \
+  qt/macos_appnap.mm
 
 QT_MOC = \
-  qt/digiwage.moc \
+  qt/bitcoinamountfield.moc \
   qt/intro.moc \
+  qt/overviewpage.moc \
   qt/rpcconsole.moc \
-  qt/digiwage/settings/moc_settingsconsolewidget.cpp
+  qt/tokenamountfield.moc \
+  qt/tokenitemmodel.moc \
+  qt/delegationitemmodel.moc \
+  qt/superstakeritemmodel.moc \
+  qt/walletmodel.moc
 
-QT_QRC_CPP = qt/qrc_digiwage.cpp
-QT_QRC = qt/digiwage.qrc
-QT_QRC_LOCALE_CPP = qt/qrc_digiwage_locale.cpp
-QT_QRC_LOCALE = qt/digiwage_locale.qrc
-
-PROTOBUF_CC = qt/paymentrequest.pb.cc
-PROTOBUF_H = qt/paymentrequest.pb.h
-PROTOBUF_PROTO = qt/paymentrequest.proto
+QT_QRC_CPP = qt/qrc_bitcoin.cpp
+QT_QRC = qt/bitcoin.qrc
+QT_QRC_LOCALE_CPP = qt/qrc_bitcoin_locale.cpp
+QT_QRC_LOCALE = qt/bitcoin_locale.qrc
 
 BITCOIN_QT_H = \
+  qt/abifunctionfield.h \
+  qt/abiparam.h \
+  qt/abiparamitem.h \
+  qt/abiparamsfield.h \
+  qt/adddelegationpage.h \
   qt/addressbookpage.h \
+  qt/addressfield.h \
   qt/addresstablemodel.h \
+  qt/addsuperstakerpage.h \
+  qt/addtokenpage.h \
   qt/askpassphrasedialog.h \
   qt/bantablemodel.h \
+  qt/bitcoin.h \
   qt/bitcoinaddressvalidator.h \
-  qt/digiwage/digiwagegui.h \
+  qt/bitcoinamountfield.h \
+  qt/bitcoingui.h \
   qt/bitcoinunits.h \
+  qt/callcontract.h \
   qt/clientmodel.h \
   qt/coincontroldialog.h \
   qt/coincontroltreewidget.h \
+  qt/createwalletdialog.h \
+  qt/contractutil.h \
+  qt/contractbookpage.h \
+  qt/contractresult.h \
+  qt/contracttablemodel.h \
+  qt/createcontract.h \
   qt/csvmodelwriter.h \
+  qt/delegationfilterproxy.h \
+  qt/delegationitemwidget.h \
+  qt/delegationlistwidget.h \
+  qt/delegationitemmodel.h \
+  qt/delegationpage.h \
+  qt/delegationsstakerdialog.h \
+  qt/delegationstakeritemmodel.h \
+  qt/derivationpathdialog.h \
   qt/editaddressdialog.h \
+  qt/editcontractinfodialog.h \
+  qt/editsuperstakerdialog.h \
+  qt/eventlog.h \
+  qt/execrpccommand.h \
+  qt/hardwaredevicedialog.h \
+  qt/hardwarekeystoredialog.h \
+  qt/hardwaresigntxdialog.h \
   qt/guiconstants.h \
   qt/guiutil.h \
+  qt/initexecutor.h \
   qt/intro.h \
   qt/macdockiconhandler.h \
   qt/macnotificationhandler.h \
+  qt/macos_appnap.h \
+  qt/modaloverlay.h \
+  qt/navigationbar.h \
   qt/networkstyle.h \
   qt/notificator.h \
   qt/openuridialog.h \
   qt/optionsdialog.h \
   qt/optionsmodel.h \
-  qt/paymentrequestplus.h \
+  qt/overviewpage.h \
   qt/paymentserver.h \
   qt/peertablemodel.h \
+  qt/peertablesortproxy.h \
   qt/platformstyle.h \
+  qt/themedicon.h \
+  qt/uitour.h \
+  qt/psbtoperationsdialog.h \
+  qt/qrimagewidget.h \
+  qt/wrc20token.h \
+  qt/qswitchcontrol.h \
   qt/qvalidatedlineedit.h \
+  qt/qvalidatedtextedit.h \
   qt/qvaluecombobox.h \
+  qt/receivecoinsdialog.h \
+  qt/receiverequestdialog.h \
+  qt/receivetokenpage.h \
   qt/recentrequeststablemodel.h \
+  qt/removedelegationpage.h \
+  qt/restoredialog.h \
   qt/rpcconsole.h \
+  qt/sendcoinsdialog.h \
+  qt/sendcoinsentry.h \
+  qt/sendtocontract.h \
+  qt/sendtokenpage.h \
+  qt/sendcoinsrecipient.h \
+  qt/signverifymessagedialog.h \
   qt/splashscreen.h \
-  qt/startoptionsdialog.h \
-  qt/startoptions.h \
-  qt/startoptionsrestore.h \
-  qt/startoptionssort.h \
-  qt/startoptionsrevealed.h \
-  qt/startoptionsmain.h \
+  qt/splitutxopage.h \
+  qt/stakepage.h \
+  qt/stakerdelegationview.h \
+  qt/styleSheet.h \
+  qt/superstakeritemwidget.h \
+  qt/superstakeritemmodel.h \
+  qt/superstakerlistwidget.h \
+  qt/superstakerconfigdialog.h \
+  qt/superstakerpage.h \
+  qt/tabbarinfo.h \
+  qt/titlebar.h \
+  qt/token.h \
+  qt/tokenamountfield.h \
+  qt/tokendescdialog.h \
+  qt/tokenitemmodel.h \
+  qt/tokenfilterproxy.h \
+  qt/tokentransactionview.h \
+  qt/tokentransactionrecord.h \
+  qt/tokentransactiontablemodel.h \
+  qt/tokentransactiondesc.h \
+  qt/tokenitemwidget.h \
+  qt/tokenlistwidget.h \
   qt/trafficgraphwidget.h \
   qt/transactiondesc.h \
+  qt/transactiondescdialog.h \
   qt/transactionfilterproxy.h \
+  qt/transactionoverviewwidget.h \
   qt/transactionrecord.h \
   qt/transactiontablemodel.h \
+  qt/transactionview.h \
   qt/utilitydialog.h \
+  qt/walletcontroller.h \
+  qt/digiwageversionchecker.h \
+  qt/waitmessagebox.h \
+  qt/walletframe.h \
   qt/walletmodel.h \
   qt/walletmodeltransaction.h \
-  qt/digiwage/prunnable.h \
-  qt/digiwage/pfborderimage.h \
-  qt/digiwage/loadingdialog.h \
+  qt/walletview.h \
   qt/winshutdownmonitor.h \
-  qt/digiwage/pwidget.h \
-  qt/digiwage/guitransactionsutils.h \
-  qt/digiwage/snackbar.h \
-  qt/digiwage/navmenuwidget.h \
-  qt/digiwage/lockunlock.h \
-  qt/digiwage/receivedialog.h \
-  qt/digiwage/furlistrow.h \
-  qt/digiwage/furabstractlistitemdelegate.h \
-  qt/digiwage/txviewholder.h \
-  qt/digiwage/qtutils.h \
-  qt/digiwage/expandablebutton.h \
-  qt/digiwage/topbar.h \
-  qt/digiwage/txrow.h \
-  qt/digiwage/addressholder.h \
-  qt/digiwage/addressfilterproxymodel.h \
-  qt/digiwage/dashboardwidget.h \
-  qt/digiwage/addresslabelrow.h \
-  qt/digiwage/contactdropdownrow.h \
-  qt/digiwage/mninfodialog.h \
-  qt/digiwage/optionbutton.h \
-  qt/digiwage/coldstakingmodel.h \
-  qt/digiwage/mnmodel.h \
-  qt/digiwage/masternodewizarddialog.h \
-  qt/digiwage/mnrow.h \
-  qt/digiwage/masternodeswidget.h \
-  qt/digiwage/myaddressrow.h \
-  qt/digiwage/csrow.h \
-  qt/digiwage/contactsdropdown.h \
-  qt/digiwage/sendchangeaddressdialog.h \
-  qt/digiwage/sendconfirmdialog.h \
-  qt/digiwage/sendcustomfeedialog.h \
-  qt/digiwage/sendchangeaddressdialog.h \
-  qt/digiwage/sendmultirow.h \
-  qt/digiwage/send.h \
-  qt/digiwage/addnewaddressdialog.h \
-  qt/digiwage/addnewcontactdialog.h \
-  qt/digiwage/requestdialog.h \
-  qt/digiwage/receivewidget.h \
-  qt/digiwage/tooltipmenu.h \
-  qt/digiwage/addresseswidget.h \
-  qt/digiwage/defaultdialog.h \
-  qt/digiwage/coldstakingwidget.h \
-  qt/digiwage/settings/settingsbackupwallet.h \
-  qt/digiwage/settings/settingsexportcsv.h \
-  qt/digiwage/settings/settingsbittoolwidget.h \
-  qt/digiwage/settings/settingsconsolewidget.h \
-  qt/digiwage/settings/settingsdisplayoptionswidget.h \
-  qt/digiwage/settings/settingsfaqwidget.h \
-  qt/digiwage/settings/settingsinformationwidget.h \
-  qt/digiwage/settings/settingsmainoptionswidget.h \
-  qt/digiwage/settings/settingsmultisenddialog.h \
-  qt/digiwage/settings/settingsmultisendwidget.h \
-  qt/digiwage/settings/settingssignmessagewidgets.h \
-  qt/digiwage/settings/settingswalletoptionswidget.h \
-  qt/digiwage/settings/settingswalletrepairwidget.h \
-  qt/digiwage/settings/settingswidget.h \
-  qt/digiwage/welcomecontentwidget.h \
-  qt/digiwage/splash.h
+  qt/digiwagepushbutton.h \
+  qt/digiwagehwitool.h \
+  qt/hardwaresigntx.h
 
-RES_ICONS = \
+QT_RES_FONTS = \
+  qt/res/fonts/Inter-Bold.otf \
+  qt/res/fonts/Inter-Medium.otf \
+  qt/res/fonts/Inter-Regular.otf \
+  qt/res/fonts/Inter-SemiBold.otf \
+  qt/res/fonts/InterTabular-Medium.otf \
+  qt/res/fonts/InterTabular-SemiBold.otf \
+  qt/res/fonts/RobotoMono-Regular.ttf
+
+QT_RES_ICONS = \
+  qt/res/icons/arrow_right.svg \
+  qt/res/icons/book.svg \
+  qt/res/icons/check_small.svg \
+  qt/res/icons/chevron_down.svg \
+  qt/res/icons/chevron_up.svg \
+  qt/res/icons/filter.svg \
+  qt/res/icons/help.svg \
+  qt/res/icons/info.svg \
+  qt/res/icons/moon.svg \
+  qt/res/icons/more.svg \
+  qt/res/icons/network.svg \
+  qt/res/icons/search.svg \
+  qt/res/icons/shield_check.svg \
+  qt/res/icons/sidebar.svg \
+  qt/res/icons/sliders.svg \
+  qt/res/icons/sun.svg \
+  qt/res/icons/wallet.svg \
+  qt/res/icons/add.svg \
+  qt/res/icons/address-book.svg \
   qt/res/icons/bitcoin.ico \
-  qt/res/icons/bitcoin.png \
   qt/res/icons/bitcoin_testnet.ico \
-  qt/res/icons/bitcoin_testnet.png \
-  qt/res/icons/bitcoin_regtest.png \
-  qt/res/icons/lock_closed.png \
-  qt/res/icons/lock_open.png \
-  qt/res/icons/overview.png \
-  qt/res/icons/ic-transaction-received.svg \
-  qt/res/icons/ic-transaction-mint.svg \
-  qt/res/icons/ic-transaction-sent.svg \
-  qt/res/icons/ic-transaction-staked.svg \
-  qt/digiwage/res/img/bg-dashboard-banner.png \
-  qt/digiwage/res/img/bg-multi-number-dark.svg \
-  qt/digiwage/res/img/ic-check-locked.svg \
-  qt/digiwage/res/img/ic-nav-address.svg \
-  qt/digiwage/res/img/ic-update.svg \
-  qt/digiwage/res/img/bg-multi-number.svg \
-  qt/digiwage/res/img/ic-check-mint-off.svg \
-  qt/digiwage/res/img/ic-nav-cold-staking.svg \
-  qt/digiwage/res/img/ic-nav-cold-staking-active.svg \
-  qt/digiwage/res/img/ic-nav-dashboard-active.svg \
-  qt/digiwage/res/img/ic-wallet-status-locked.svg \
-  qt/digiwage/res/img/bg-splash.svg \
-  qt/digiwage/res/img/bg-splash.png \
-  qt/digiwage/res/img/ic-check-mint.svg \
-  qt/digiwage/res/img/ic-nav-dashboard-hover.svg \
-  qt/digiwage/res/img/ic-wallet-status-staking.svg \
-  qt/digiwage/res/img/ic-check-peers-off.svg \
-  qt/digiwage/res/img/ic-nav-dashboard.svg \
-  qt/digiwage/res/img/ic-wallet-status-unlocked.svg \
-  qt/digiwage/res/img/ic-check-peers.svg \
-  qt/digiwage/res/img/ic-nav-master-active.svg \
-  qt/digiwage/res/img/ic-watch-password-white.svg \
-  qt/digiwage/res/img/bg-welcome-container.jpg \
-  qt/digiwage/res/img/bg-welcome-container.png \
-  qt/digiwage/res/img/bg-welcome-container.svg \
-  qt/digiwage/res/img/bg-welcome-container@2x.png \
-  qt/digiwage/res/img/bg-welcome-container@3x.png \
-  qt/digiwage/res/img/ic-check-staking-off.svg \
-  qt/digiwage/res/img/ic-check-hd.svg \
-  qt/digiwage/res/img/ic-check-hd-off.svg \
-  qt/digiwage/res/img/ic-nav-master-hover.svg \
-  qt/digiwage/res/img/ic-watch-password.svg \
-  qt/digiwage/res/img/bg-welcome.jpg \
-  qt/digiwage/res/img/bg-welcome.svg \
-  qt/digiwage/res/img/bg-welcome@2x.jpg \
-  qt/digiwage/res/img/bg-welcome@3x.jpg \
-  qt/digiwage/res/img/bg-welcome.png \
-  qt/digiwage/res/img/ic-check-staking.svg \
-  qt/digiwage/res/img/ic-nav-master.svg \
-  qt/digiwage/res/img/bg-dashboard-banner.png \
-  qt/digiwage/res/img/bg-copy.png \
-  qt/digiwage/res/img/btn-radio-active.svg \
-  qt/digiwage/res/img/ic-check-sync-off.svg \
-  qt/digiwage/res/img/img-empty-contacts.svg \
-  qt/digiwage/res/img/btn-radio-off.svg \
-  qt/digiwage/res/img/ic-check-sync.svg \
-  qt/digiwage/res/img/img-empty-dark-contacts.svg \
-  qt/digiwage/res/img/ic-contact-arrow-down.svg \
-  qt/digiwage/res/img/ic-contact-arrow-down-white.svg \
-  qt/digiwage/res/img/ic-check-hardfork.svg \
-  qt/digiwage/res/img/ic-check-faq.svg \
-  qt/digiwage/res/img/img-empty-dark-error.svg \
-  qt/digiwage/res/img/ic-add-label.svg \
-  qt/digiwage/res/img/ic-pending.svg \
-  qt/digiwage/res/img/ic-check-theme-dark.svg \
-  qt/digiwage/res/img/ic-nav-receive-active.svg \
-  qt/digiwage/res/img/img-empty-dark-masternode.svg \
-  qt/digiwage/res/img/ic-add-liliac.svg \
-  qt/digiwage/res/img/ic-check-theme-light.svg \
-  qt/digiwage/res/img/ic-nav-receive-hover.svg \
-  qt/digiwage/res/img/img-empty-dark-multisend.svg \
-  qt/digiwage/res/img/ic-add-purple.svg \
-  qt/digiwage/res/img/ic-check-white.svg \
-  qt/digiwage/res/img/ic-nav-receive.svg \
-  qt/digiwage/res/img/img-empty-dark-peers.svg \
-  qt/digiwage/res/img/ic-add.svg \
-  qt/digiwage/res/img/ic-check.svg \
-  qt/digiwage/res/img/ic-nav-send-active.svg \
-  qt/digiwage/res/img/img-empty-dark-staking-off.svg \
-  qt/digiwage/res/img/img-empty-dark-staking-on.svg \
-  qt/digiwage/res/img/ic-address-book-grey.svg \
-  qt/digiwage/res/img/ic-chevron-left.svg \
-  qt/digiwage/res/img/ic-nav-send-hover.svg \
-  qt/digiwage/res/img/img-empty-dark-transactions.svg \
-  qt/digiwage/res/img/ic-address-book-white.svg \
-  qt/digiwage/res/img/ic-chevron-right.svg \
-  qt/digiwage/res/img/ic-nav-send.svg \
-  qt/digiwage/res/img/img-empty-error.svg \
-  qt/digiwage/res/img/ic-address-book.svg \
-  qt/digiwage/res/img/ic-clear-liliac.svg \
-  qt/digiwage/res/img/ic-nav-settings-active.svg \
-  qt/digiwage/res/img/img-empty-masternode.svg \
-  qt/digiwage/res/img/ic-address-send-white.svg \
-  qt/digiwage/res/img/ic-clear-purple.svg \
-  qt/digiwage/res/img/ic-nav-settings-hover.svg \
-  qt/digiwage/res/img/img-empty-multisend.svg \
-  qt/digiwage/res/img/ic-address-send.svg \
-  qt/digiwage/res/img/ic-close-white.svg \
-  qt/digiwage/res/img/ic-nav-settings.svg \
-  qt/digiwage/res/img/img-empty-peers.svg \
-  qt/digiwage/res/img/ic-arrow-drop-down-white.svg \
-  qt/digiwage/res/img/ic-close.svg \
-  qt/digiwage/res/img/ic-radio-liliac-on.svg \
-  qt/digiwage/res/img/img-empty-staking-off.svg \
-  qt/digiwage/res/img/ic-arrow-drop-down.svg \
-  qt/digiwage/res/img/ic-receive-off.svg \
-  qt/digiwage/res/img/ic-arrow-drop-up-white.svg \
-  qt/digiwage/res/img/ic-receive-on.svg \
-  qt/digiwage/res/img/ic-arrow-drop-up.svg \
-  qt/digiwage/res/img/ic-received.svg \
-  qt/digiwage/res/img/img-logo-digiwage.png \
-  qt/digiwage/res/img/ic-arrow-drop-white-down.svg \
-  qt/digiwage/res/img/ic-combo-box.svg \
-  qt/digiwage/res/img/ic-send.svg \
-  qt/digiwage/res/img/img-logo-digiwage@2x.png \
-  qt/digiwage/res/img/ic-arrow-purple-down.svg \
-  qt/digiwage/res/img/ic-connect.svg \
-  qt/digiwage/res/img/ic-submenu-lock.svg \
-  qt/digiwage/res/img/img-logo-digiwage@3x.png \
-  qt/digiwage/res/img/img-logo-digiwage.svg \
-  qt/digiwage/res/img/ic-arrow-right-white.svg \
-  qt/digiwage/res/img/ic-arrow-left-white.svg \
-  qt/digiwage/res/img/ic-arrow-left.svg \
-  qt/digiwage/res/img/ic-copy-liliac.svg \
-  qt/digiwage/res/img/ic-submenu-staking.svg \
-  qt/digiwage/res/img/img-nav-logo-digiwage.png \
-  qt/digiwage/res/img/ic-arrow-right.svg \
-  qt/digiwage/res/img/ic-copy.svg \
-  qt/digiwage/res/img/ic-copy-big.svg \
-  qt/digiwage/res/img/ic-copy-big-white.svg \
-  qt/digiwage/res/img/ic-submenu-unlock.svg \
-  qt/digiwage/res/img/img-nav-logo.png \
-  qt/digiwage/res/img/ic-arrow-white-left.svg \
-  qt/digiwage/res/img/ic-exit.svg \
-  qt/digiwage/res/img/ic-switch-liliac-on.svg \
-  qt/digiwage/res/img/img-nav-logo.svg \
-  qt/digiwage/res/img/ic-arrow-white-right.svg \
-  qt/digiwage/res/img/ic-expand.svg \
-  qt/digiwage/res/img/ic-switch-off.svg \
-  qt/digiwage/res/img/img-qr-test-big.png \
-  qt/digiwage/res/img/ic-check-active.svg \
-  qt/digiwage/res/img/ic-folder.svg \
-  qt/digiwage/res/img/ic-switch-on.svg \
-  qt/digiwage/res/img/img-qr-test.png \
-  qt/digiwage/res/img/ic-check-box.svg \
-  qt/digiwage/res/img/ic-check-box-dark-active.svg \
-  qt/digiwage/res/img/ic-check-box-indeterminate.svg \
-  qt/digiwage/res/img/ic-check-box-liliac-indeterminate.svg \
-  qt/digiwage/res/img/ic-label-liliac.svg \
-  qt/digiwage/res/img/ic-transaction-warning.svg \
-  qt/digiwage/res/img/ic-transaction-mint.svg \
-  qt/digiwage/res/img/ic-transaction-mint-inactive.svg \
-  qt/digiwage/res/img/ic-check-cold-staking.svg \
-  qt/digiwage/res/img/ic-check-cold-staking-off.svg \
-  qt/digiwage/res/img/ic-check-cold-staking-enabled.svg \
-  qt/digiwage/res/img/dark/ic-transaction-cs-contract.svg \
-  qt/digiwage/res/img/dark/ic-transaction-cs-contract-inactive.svg \
-  qt/digiwage/res/img/img-qr.svg \
-  qt/digiwage/res/img/ic-check-connect-off.svg \
-  qt/digiwage/res/img/ic-check-tor-off.svg \
-  qt/digiwage/res/img/ic-check-tor.svg \
-  qt/digiwage/res/img/ic-label.svg \
-  qt/digiwage/res/img/ic-transaction-received.svg \
-  qt/digiwage/res/img/dark/ic-transaction-received.svg \
-  qt/digiwage/res/img/dark/ic-transaction-warning.svg \
-  qt/digiwage/res/img/dark/ic-transaction-mint.svg \
-  qt/digiwage/res/img/dark/ic-transaction-mint-inactive.svg \
-  qt/digiwage/res/img/ic-transaction-received-inactive.svg \
-  qt/digiwage/res/img/dark/ic-transaction-received-inactive.svg \
-  qt/digiwage/res/img/img-welcome-step1.png \
-  qt/digiwage/res/img/ic-check-connect.svg \
-  qt/digiwage/res/img/ic-menu-hover.svg \
-  qt/digiwage/res/img/ic-transaction-sent.svg \
-  qt/digiwage/res/img/ic-transaction-sent-inactive.svg \
-  qt/digiwage/res/img/dark/ic-transaction-sent.svg \
-  qt/digiwage/res/img/dark/ic-transaction-sent-inactive.svg \
-  qt/digiwage/res/img/ic-transaction-burn.svg \
-  qt/digiwage/res/img/ic-transaction-burn-inactive.svg \
-  qt/digiwage/res/img/dark/ic-transaction-burn.svg \
-  qt/digiwage/res/img/dark/ic-transaction-burn-inactive.svg \
-  qt/digiwage/res/img/img-welcome-step2.png \
-  qt/digiwage/res/img/ic-check-dark.svg \
-  qt/digiwage/res/img/ic-mint.svg \
-  qt/digiwage/res/img/ic-transaction-staked.svg \
-  qt/digiwage/res/img/ic-transaction-staked-inactive.svg \
-  qt/digiwage/res/img/dark/ic-transaction-staked.svg \
-  qt/digiwage/res/img/dark/ic-transaction-staked-inactive.svg \
-  qt/digiwage/res/img/img-welcome-step3.png \
-  qt/digiwage/res/img/ic-check-liliac-on.svg \
-  qt/digiwage/res/img/ic-nav-address-active.svg \
-  qt/digiwage/res/img/ic-unlock-staking.svg \
-  qt/digiwage/res/img/img-welcome-step4.png \
-  qt/digiwage/res/img/ic-check-locked-off.svg \
-  qt/digiwage/res/img/ic-nav-address-hover.svg \
-  qt/digiwage/res/img/ic-update-liliac.svg \
-  qt/digiwage/res/img/ic-arrow-drop-down-purple.svg \
-  qt/digiwage/res/img/ic-arrow-drop-up-purple.svg \
-  qt/digiwage/res/img/ic-check-liliac-indeterminate.svg \
-  qt/digiwage/res/img/ic-check-box-liliac-indeterminate.svg \
-  qt/digiwage/res/img/ic-transaction-stake-delegated.svg \
-  qt/digiwage/res/img/ic-transaction-stake-delegated-inactive.svg \
-  qt/digiwage/res/img/ic-transaction-stake-hot.svg \
-  qt/digiwage/res/img/ic-transaction-stake-hot-inactive.svg \
-  qt/digiwage/res/img/dark/ic-transaction-stake-hot.svg \
-  qt/digiwage/res/img/dark/ic-transaction-stake-hot-inactive.svg \
-  qt/digiwage/res/img/dark/ic-transaction-stake-delegated.svg \
-  qt/digiwage/res/img/dark/ic-transaction-stake-delegated-inactive.svg \
-  qt/digiwage/res/img/ic-transaction-cs-contract.svg \
-  qt/digiwage/res/img/ic-transaction-cs-contract-inactive.svg \
-  qt/digiwage/res/img/ic-check-box-indeterminate.svg \
-  qt/digiwage/res/img/ani-loading-dark.gif \
-  qt/digiwage/res/img/ani-loading.gif
-
-
+  qt/res/icons/bitcoin.png \
+  qt/res/icons/chevron.svg \
+  qt/res/icons/clock1.svg \
+  qt/res/icons/clock2.svg \
+  qt/res/icons/clock3.svg \
+  qt/res/icons/clock4.svg \
+  qt/res/icons/clock5.svg \
+  qt/res/icons/connect0.svg \
+  qt/res/icons/connect1.svg \
+  qt/res/icons/connect2.svg \
+  qt/res/icons/connect3.svg \
+  qt/res/icons/connect4.svg \
+  qt/res/icons/configure.svg \
+  qt/res/icons/edit.svg \
+  qt/res/icons/editcopy.svg \
+  qt/res/icons/editpaste.svg \
+  qt/res/icons/export.svg \
+  qt/res/icons/import.svg \
+  qt/res/icons/eye.svg \
+  qt/res/icons/eye_minus.svg \
+  qt/res/icons/eye_plus.svg \
+  qt/res/icons/filesave.svg \
+  qt/res/icons/fontbigger.svg \
+  qt/res/icons/fontsmaller.svg \
+  qt/res/icons/hd_disabled.svg \
+  qt/res/icons/hd_enabled.svg \
+  qt/res/icons/history.svg \
+  qt/res/icons/lock_closed.svg \
+  qt/res/icons/lock_open.svg \
+  qt/res/icons/logo.png \
+  qt/res/icons/network_disabled.svg \
+  qt/res/icons/overview.svg \
+  qt/res/icons/proxy.svg \
+  qt/res/icons/quit.svg \
+  qt/res/icons/receive.svg \
+  qt/res/icons/remove.svg \
+  qt/res/icons/send.svg \
+  qt/res/icons/synced.svg \
+  qt/res/icons/transaction0.svg \
+  qt/res/icons/transaction2.svg \
+  qt/res/icons/transaction_abandoned.svg \
+  qt/res/icons/transaction_conflicted.svg \
+  qt/res/icons/tx_inout.svg \
+  qt/res/icons/tx_input.svg \
+  qt/res/icons/tx_output.svg \
+  qt/res/icons/tx_mined.svg \
+  qt/res/icons/warning.svg \
+  qt/res/icons/verify.svg \
+  qt/res/icons/staking_on.svg \
+  qt/res/icons/staking_off.svg \
+  qt/res/icons/contract_input.svg \
+  qt/res/icons/contract_output.svg \
+  qt/res/icons/smart_contract.svg \
+  qt/res/icons/lock_staking.svg \
+  qt/res/icons/wrc20token.svg \
+  qt/res/icons/add_recipient.svg \
+  qt/res/icons/encrypt.svg \
+  qt/res/icons/receive_from.svg \
+  qt/res/icons/remove_entry.svg \
+  qt/res/icons/request_payment.svg \
+  qt/res/icons/restore.svg \
+  qt/res/icons/send_to.svg \
+  qt/res/icons/show.svg \
+  qt/res/icons/token.svg \
+  qt/res/icons/backup_wallet.svg \
+  qt/res/icons/add_token.svg \
+  qt/res/icons/plus_full.svg \
+  qt/res/icons/split.svg \
+  qt/res/icons/delegate.svg \
+  qt/res/icons/superstake.svg \
+  qt/res/icons/ledger_on.svg \
+  qt/res/icons/ledger_off.svg
 
 BITCOIN_QT_BASE_CPP = \
   qt/bantablemodel.cpp \
+  qt/bitcoin.cpp \
   qt/bitcoinaddressvalidator.cpp \
-  qt/digiwage/digiwagegui.cpp \
+  qt/bitcoinamountfield.cpp \
+  qt/bitcoingui.cpp \
   qt/bitcoinunits.cpp \
   qt/clientmodel.cpp \
   qt/csvmodelwriter.cpp \
+  qt/delegationitemmodel.cpp \
+  qt/delegationstakeritemmodel.cpp \
   qt/guiutil.cpp \
+  qt/initexecutor.cpp \
   qt/intro.cpp \
+  qt/modaloverlay.cpp \
+  qt/navigationbar.cpp \
   qt/networkstyle.cpp \
   qt/notificator.cpp \
   qt/optionsdialog.cpp \
   qt/optionsmodel.cpp \
   qt/peertablemodel.cpp \
+  qt/peertablesortproxy.cpp \
   qt/platformstyle.cpp \
+  qt/themedicon.cpp \
+  qt/uitour.cpp \
+  qt/qswitchcontrol.cpp \
   qt/qvalidatedlineedit.cpp \
+  qt/qvalidatedtextedit.cpp \
   qt/qvaluecombobox.cpp \
   qt/rpcconsole.cpp \
   qt/splashscreen.cpp \
+  qt/splitutxopage.cpp \
+  qt/styleSheet.cpp \
+  qt/tabbarinfo.cpp \
+  qt/titlebar.cpp \
+  qt/token.cpp \
+  qt/tokenamountfield.cpp \
+  qt/tokenitemmodel.cpp \
+  qt/superstakeritemmodel.cpp \
   qt/trafficgraphwidget.cpp \
-  qt/startoptionsdialog.cpp \
-  qt/startoptions.cpp \
-  qt/startoptionsrestore.cpp \
-  qt/startoptionssort.cpp \
-  qt/startoptionsrevealed.cpp \
-  qt/startoptionsmain.cpp \
-  qt/utilitydialog.cpp
+  qt/utilitydialog.cpp \
+  qt/digiwageversionchecker.cpp \
+  qt/digiwagepushbutton.cpp \
+  qt/digiwagehwitool.cpp \
+  qt/hardwaresigntx.cpp
 
 BITCOIN_QT_WINDOWS_CPP = qt/winshutdownmonitor.cpp
 
 BITCOIN_QT_WALLET_CPP = \
+  qt/abifunctionfield.cpp \
+  qt/abiparam.cpp \
+  qt/abiparamitem.cpp \
+  qt/abiparamsfield.cpp \
+  qt/adddelegationpage.cpp \
   qt/addressbookpage.cpp \
+  qt/addressfield.cpp \
   qt/addresstablemodel.cpp \
+  qt/addsuperstakerpage.cpp \
+  qt/addtokenpage.cpp \
   qt/askpassphrasedialog.cpp \
+  qt/callcontract.cpp \
   qt/coincontroldialog.cpp \
   qt/coincontroltreewidget.cpp \
+  qt/contractutil.cpp \
+  qt/contractbookpage.cpp \
+  qt/contractresult.cpp \
+  qt/contracttablemodel.cpp \
+  qt/createcontract.cpp \
+  qt/delegationfilterproxy.cpp \
+  qt/delegationitemwidget.cpp \
+  qt/delegationlistwidget.cpp \
+  qt/delegationpage.cpp \
+  qt/delegationsstakerdialog.cpp \
+  qt/derivationpathdialog.cpp \
+  qt/eventlog.cpp \
+  qt/execrpccommand.cpp \
+  qt/createwalletdialog.cpp \
   qt/editaddressdialog.cpp \
+  qt/editcontractinfodialog.cpp \
+  qt/editsuperstakerdialog.cpp \
+  qt/hardwaredevicedialog.cpp \
+  qt/hardwarekeystoredialog.cpp \
+  qt/hardwaresigntxdialog.cpp \
   qt/openuridialog.cpp \
-  qt/paymentrequestplus.cpp \
+  qt/overviewpage.cpp \
   qt/paymentserver.cpp \
+  qt/psbtoperationsdialog.cpp \
+  qt/wrc20token.cpp \
+  qt/qrimagewidget.cpp \
+  qt/receivecoinsdialog.cpp \
+  qt/receiverequestdialog.cpp \
+  qt/receivetokenpage.cpp \
   qt/recentrequeststablemodel.cpp \
+  qt/removedelegationpage.cpp \
+  qt/restoredialog.cpp \
+  qt/stakepage.cpp \
+  qt/stakerdelegationview.cpp \
+  qt/sendcoinsdialog.cpp \
+  qt/sendcoinsentry.cpp \
+  qt/sendtocontract.cpp \
+  qt/sendtokenpage.cpp \
+  qt/signverifymessagedialog.cpp \
+  qt/superstakeritemwidget.cpp \
+  qt/superstakerlistwidget.cpp \
+  qt/superstakerconfigdialog.cpp \
+  qt/superstakerpage.cpp \
+  qt/tokendescdialog.cpp \
+  qt/tokenfilterproxy.cpp \
+  qt/tokentransactionview.cpp \
+  qt/tokentransactionrecord.cpp \
+  qt/tokentransactiontablemodel.cpp \
+  qt/tokentransactiondesc.cpp \
   qt/transactiondesc.cpp \
+  qt/transactiondescdialog.cpp \
   qt/transactionfilterproxy.cpp \
+  qt/transactionoverviewwidget.cpp \
   qt/transactionrecord.cpp \
   qt/transactiontablemodel.cpp \
+  qt/transactionview.cpp \
+  qt/tokenitemwidget.cpp \
+  qt/tokenlistwidget.cpp \
+  qt/walletcontroller.cpp \
+  qt/waitmessagebox.cpp \
+  qt/walletframe.cpp \
   qt/walletmodel.cpp \
   qt/walletmodeltransaction.cpp \
-  qt/digiwage/loadingdialog.cpp \
-  qt/digiwage/pwidget.cpp \
-  qt/digiwage/guitransactionsutils.cpp \
-  qt/digiwage/snackbar.cpp \
-  qt/digiwage/navmenuwidget.cpp \
-  qt/digiwage/lockunlock.cpp \
-  qt/digiwage/receivedialog.cpp \
-  qt/digiwage/furabstractlistitemdelegate.cpp \
-  qt/digiwage/txviewholder.cpp \
-  qt/digiwage/qtutils.cpp \
-  qt/digiwage/expandablebutton.cpp \
-  qt/digiwage/topbar.cpp \
-  qt/digiwage/txrow.cpp \
-  qt/digiwage/addressholder.cpp \
-  qt/digiwage/addressfilterproxymodel.cpp \
-  qt/digiwage/dashboardwidget.cpp \
-  qt/digiwage/addresslabelrow.cpp \
-  qt/digiwage/contactdropdownrow.cpp \
-  qt/digiwage/contactsdropdown.cpp \
-  qt/digiwage/optionbutton.cpp \
-  qt/digiwage/mninfodialog.cpp \
-  qt/digiwage/coldstakingmodel.cpp \
-  qt/digiwage/mnmodel.cpp \
-  qt/digiwage/masternodewizarddialog.cpp \
-  qt/digiwage/mnrow.cpp \
-  qt/digiwage/masternodeswidget.cpp \
-  qt/digiwage/myaddressrow.cpp \
-  qt/digiwage/csrow.cpp \
-  qt/digiwage/sendchangeaddressdialog.cpp \
-  qt/digiwage/sendconfirmdialog.cpp \
-  qt/digiwage/sendcustomfeedialog.cpp \
-  qt/digiwage/sendchangeaddressdialog.cpp \
-  qt/digiwage/sendmultirow.cpp \
-  qt/digiwage/send.cpp \
-  qt/digiwage/addnewaddressdialog.cpp \
-  qt/digiwage/addnewcontactdialog.cpp \
-  qt/digiwage/requestdialog.cpp \
-  qt/digiwage/receivewidget.cpp \
-  qt/digiwage/tooltipmenu.cpp \
-  qt/digiwage/addresseswidget.cpp \
-  qt/digiwage/defaultdialog.cpp \
-  qt/digiwage/coldstakingwidget.cpp \
-  qt/digiwage/settings/settingsbackupwallet.cpp \
-  qt/digiwage/settings/settingsexportcsv.cpp \
-  qt/digiwage/settings/settingsbittoolwidget.cpp \
-  qt/digiwage/settings/settingsconsolewidget.cpp \
-  qt/digiwage/settings/settingsdisplayoptionswidget.cpp \
-  qt/digiwage/settings/settingsfaqwidget.cpp \
-  qt/digiwage/settings/settingsinformationwidget.cpp \
-  qt/digiwage/settings/settingsmainoptionswidget.cpp \
-  qt/digiwage/settings/settingsmultisenddialog.cpp \
-  qt/digiwage/settings/settingsmultisendwidget.cpp \
-  qt/digiwage/settings/settingssignmessagewidgets.cpp \
-  qt/digiwage/settings/settingswalletoptionswidget.cpp \
-  qt/digiwage/settings/settingswalletrepairwidget.cpp \
-  qt/digiwage/settings/settingswidget.cpp \
-  qt/digiwage/welcomecontentwidget.cpp \
-  qt/digiwage/splash.cpp
-
+  qt/walletview.cpp
 
 BITCOIN_QT_CPP = $(BITCOIN_QT_BASE_CPP)
 if TARGET_WINDOWS
@@ -627,34 +568,174 @@ BITCOIN_QT_CPP += $(BITCOIN_QT_WINDOWS_CPP)
 endif
 if ENABLE_WALLET
 BITCOIN_QT_CPP += $(BITCOIN_QT_WALLET_CPP)
-endif
+endif # ENABLE_WALLET
 
-RES_IMAGES = \
-  qt/res/images/about.png \
-  qt/res/images/splash.png \
-  qt/res/images/splash_testnet.png \
-  qt/res/images/splash_regtest.png
+QT_RES_ANIMATION = $(wildcard $(srcdir)/qt/res/animation/spinner-*.png)
 
-RES_CSS = \
-  qt/res/css/default.css \
-  qt/digiwage/res/css/style_dark.css \
-  qt/digiwage/res/css/style_light.css
+QT_RES_TOKENS =
 
-BITCOIN_RC = qt/res/digiwage-qt-res.rc
+QT_RES_STYLES = qt/res/styles/dark.ini \
+qt/res/styles/light.ini \
+qt/res/styles/dark/arrow_down_small.svg \
+qt/res/styles/dark/checkbox_checked.svg \
+qt/res/styles/dark/checkbox_checked.png \
+qt/res/styles/dark/checkbox_checked@2x.png \
+qt/res/styles/dark/checkbox_checked_disabled.svg \
+qt/res/styles/dark/checkbox_checked_disabled.png \
+qt/res/styles/dark/checkbox_checked_disabled@2x.png \
+qt/res/styles/dark/checkbox_checked_hover.svg \
+qt/res/styles/dark/checkbox_checked_hover.png \
+qt/res/styles/dark/checkbox_checked_hover@2x.png \
+qt/res/styles/dark/checkbox_indeterminate.svg \
+qt/res/styles/dark/checkbox_indeterminate.png \
+qt/res/styles/dark/checkbox_indeterminate@2x.png \
+qt/res/styles/dark/checkbox_indeterminate_disabled.svg \
+qt/res/styles/dark/checkbox_indeterminate_hover.svg \
+qt/res/styles/dark/checkbox_indeterminate_hover.png \
+qt/res/styles/dark/checkbox_indeterminate_hover@2x.png \
+qt/res/styles/dark/checkbox_unchecked.svg \
+qt/res/styles/dark/checkbox_unchecked.png \
+qt/res/styles/dark/checkbox_unchecked@2x.png \
+qt/res/styles/dark/checkbox_unchecked_disabled.svg \
+qt/res/styles/dark/checkbox_unchecked_disabled.png \
+qt/res/styles/dark/checkbox_unchecked_disabled@2x.png \
+qt/res/styles/dark/checkbox_unchecked_hover.svg \
+qt/res/styles/dark/checkbox_unchecked_hover.png \
+qt/res/styles/dark/checkbox_unchecked_hover@2x.png \
+qt/res/styles/dark/down_arrow.svg \
+qt/res/styles/dark/down_arrow.png \
+qt/res/styles/dark/down_arrow@2x.png \
+qt/res/styles/dark/down_disabled.svg \
+qt/res/styles/dark/down_hover.svg \
+qt/res/styles/dark/down_hover.png \
+qt/res/styles/dark/down_hover@2x.png \
+qt/res/styles/dark/message_critical.svg \
+qt/res/styles/dark/message_info.svg \
+qt/res/styles/dark/message_question.svg \
+qt/res/styles/dark/message_warning.svg \
+qt/res/styles/dark/radiobutton_checked.svg \
+qt/res/styles/dark/radiobutton_checked.png \
+qt/res/styles/dark/radiobutton_checked@2x.png \
+qt/res/styles/dark/radiobutton_checked_disabled.svg \
+qt/res/styles/dark/radiobutton_checked_disabled.png \
+qt/res/styles/dark/radiobutton_checked_disabled@2x.png \
+qt/res/styles/dark/radiobutton_checked_hover.svg \
+qt/res/styles/dark/radiobutton_checked_hover.png \
+qt/res/styles/dark/radiobutton_checked_hover@2x.png \
+qt/res/styles/dark/radiobutton_unchecked.svg \
+qt/res/styles/dark/radiobutton_unchecked.png \
+qt/res/styles/dark/radiobutton_unchecked@2x.png \
+qt/res/styles/dark/radiobutton_unchecked_disabled.svg \
+qt/res/styles/dark/radiobutton_unchecked_disabled.png \
+qt/res/styles/dark/radiobutton_unchecked_disabled@2x.png \
+qt/res/styles/dark/radiobutton_unchecked_hover.svg \
+qt/res/styles/dark/radiobutton_unchecked_hover.png \
+qt/res/styles/dark/radiobutton_unchecked_hover@2x.png \
+qt/res/styles/dark/right.svg \
+qt/res/styles/dark/up_arrow.svg \
+qt/res/styles/dark/up_arrow.png \
+qt/res/styles/dark/up_arrow@2x.png \
+qt/res/styles/dark/up_disabled.svg \
+qt/res/styles/dark/up_disabled.png \
+qt/res/styles/dark/up_disabled@2x.png \
+qt/res/styles/dark/up_hover.svg \
+qt/res/styles/dark/up_hover.png \
+qt/res/styles/dark/up_hover@2x.png \
+qt/res/styles/light/arrow_down_small.svg \
+qt/res/styles/light/checkbox_checked.svg \
+qt/res/styles/light/checkbox_checked.png \
+qt/res/styles/light/checkbox_checked@2x.png \
+qt/res/styles/light/checkbox_checked_disabled.svg \
+qt/res/styles/light/checkbox_checked_disabled.png \
+qt/res/styles/light/checkbox_checked_disabled@2x.png \
+qt/res/styles/light/checkbox_checked_hover.svg \
+qt/res/styles/light/checkbox_checked_hover.png \
+qt/res/styles/light/checkbox_checked_hover@2x.png \
+qt/res/styles/light/checkbox_indeterminate.svg \
+qt/res/styles/light/checkbox_indeterminate.png \
+qt/res/styles/light/checkbox_indeterminate@2x.png \
+qt/res/styles/light/checkbox_indeterminate_disabled.svg \
+qt/res/styles/light/checkbox_indeterminate_hover.svg \
+qt/res/styles/light/checkbox_indeterminate_hover.png \
+qt/res/styles/light/checkbox_indeterminate_hover@2x.png \
+qt/res/styles/light/checkbox_unchecked.svg \
+qt/res/styles/light/checkbox_unchecked.png \
+qt/res/styles/light/checkbox_unchecked@2x.png \
+qt/res/styles/light/checkbox_unchecked_disabled.svg \
+qt/res/styles/light/checkbox_unchecked_disabled.png \
+qt/res/styles/light/checkbox_unchecked_disabled@2x.png \
+qt/res/styles/light/checkbox_unchecked_hover.svg \
+qt/res/styles/light/checkbox_unchecked_hover.png \
+qt/res/styles/light/checkbox_unchecked_hover@2x.png \
+qt/res/styles/light/down_arrow.svg \
+qt/res/styles/light/down_arrow.png \
+qt/res/styles/light/down_arrow@2x.png \
+qt/res/styles/light/down_disabled.svg \
+qt/res/styles/light/down_hover.svg \
+qt/res/styles/light/down_hover.png \
+qt/res/styles/light/down_hover@2x.png \
+qt/res/styles/light/message_critical.svg \
+qt/res/styles/light/message_info.svg \
+qt/res/styles/light/message_question.svg \
+qt/res/styles/light/message_warning.svg \
+qt/res/styles/light/radiobutton_checked.svg \
+qt/res/styles/light/radiobutton_checked.png \
+qt/res/styles/light/radiobutton_checked@2x.png \
+qt/res/styles/light/radiobutton_checked_disabled.svg \
+qt/res/styles/light/radiobutton_checked_disabled.png \
+qt/res/styles/light/radiobutton_checked_disabled@2x.png \
+qt/res/styles/light/radiobutton_checked_hover.svg \
+qt/res/styles/light/radiobutton_checked_hover.png \
+qt/res/styles/light/radiobutton_checked_hover@2x.png \
+qt/res/styles/light/radiobutton_unchecked.svg \
+qt/res/styles/light/radiobutton_unchecked.png \
+qt/res/styles/light/radiobutton_unchecked@2x.png \
+qt/res/styles/light/radiobutton_unchecked_disabled.svg \
+qt/res/styles/light/radiobutton_unchecked_disabled.png \
+qt/res/styles/light/radiobutton_unchecked_disabled@2x.png \
+qt/res/styles/light/radiobutton_unchecked_hover.svg \
+qt/res/styles/light/radiobutton_unchecked_hover.png \
+qt/res/styles/light/radiobutton_unchecked_hover@2x.png \
+qt/res/styles/light/right.svg \
+qt/res/styles/light/up_arrow.svg \
+qt/res/styles/light/up_arrow.png \
+qt/res/styles/light/up_arrow@2x.png \
+qt/res/styles/light/up_disabled.svg \
+qt/res/styles/light/up_disabled.png \
+qt/res/styles/light/up_disabled@2x.png \
+qt/res/styles/light/up_hover.svg \
+qt/res/styles/light/up_hover.png \
+qt/res/styles/light/up_hover@2x.png \
+qt/res/styles/templates/app.qss \
+qt/res/styles/templates/button_ghost.qss \
+qt/res/styles/templates/button_outline.qss \
+qt/res/styles/templates/button_outline_small.qss \
+qt/res/styles/templates/button_primary.qss \
+qt/res/styles/templates/button_secondary.qss \
+qt/res/styles/templates/invalid.qss \
+qt/res/styles/templates/navbutton.qss \
+qt/res/styles/templates/navgroupbutton.qss \
+qt/res/styles/templates/navsubgroupbutton.qss \
+qt/res/styles/templates/scrollbar.qss \
+qt/res/styles/templates/tableview.qss \
+qt/res/styles/templates/treeview.qss
 
-BITCOIN_QT_INCLUDES = -I$(builddir)/qt -I$(srcdir)/qt -I$(srcdir)/qt/forms \
-  -I$(builddir)/qt/forms -DQT_NO_KEYWORDS
+BITCOIN_QT_RC = qt/res/bitcoin-qt-res.rc
+
+BITCOIN_QT_INCLUDES = -DQT_NO_KEYWORDS -DQT_USE_QSTRINGBUILDER
 
 qt_libbitcoinqt_a_CPPFLAGS = $(AM_CPPFLAGS) $(BITCOIN_INCLUDES) $(BITCOIN_QT_INCLUDES) \
-  $(QT_INCLUDES) $(QT_DBUS_INCLUDES) $(PROTOBUF_CFLAGS) $(QR_CFLAGS) $(SVG_CFLAGS) $(CHARTS_CFLAGS)
+  $(QT_INCLUDES) $(QT_DBUS_INCLUDES) $(QR_CFLAGS)
 qt_libbitcoinqt_a_CXXFLAGS = $(AM_CXXFLAGS) $(QT_PIE_FLAGS)
 qt_libbitcoinqt_a_OBJCXXFLAGS = $(AM_OBJCXXFLAGS) $(QT_PIE_FLAGS)
 
 qt_libbitcoinqt_a_SOURCES = $(BITCOIN_QT_CPP) $(BITCOIN_QT_H) $(QT_FORMS_UI) \
-  $(QT_QRC) $(QT_QRC_LOCALE) $(QT_TS) $(PROTOBUF_PROTO) $(RES_ICONS) $(RES_IMAGES) $(RES_CSS)
+  $(QT_QRC) $(QT_QRC_LOCALE) $(QT_TS) $(QT_RES_FONTS) $(QT_RES_ICONS) $(QT_RES_ANIMATION) $(QT_RES_TOKENS) $(QT_RES_STYLES)
+if TARGET_DARWIN
+  qt_libbitcoinqt_a_SOURCES += $(BITCOIN_MM)
+endif
 
-nodist_qt_libbitcoinqt_a_SOURCES = $(QT_MOC_CPP) $(QT_MOC) $(PROTOBUF_CC) \
-  $(PROTOBUF_H) $(QT_QRC_CPP) $(QT_QRC_LOCALE_CPP)
+nodist_qt_libbitcoinqt_a_SOURCES = $(QT_MOC_CPP) $(QT_MOC) $(QT_QRC_CPP) $(QT_QRC_LOCALE_CPP)
 
 # forms/foo.h -> forms/ui_foo.h
 QT_FORMS_H=$(join $(dir $(QT_FORMS_UI)),$(addprefix ui_, $(notdir $(QT_FORMS_UI:.ui=.h))))
@@ -662,64 +743,74 @@ QT_FORMS_H=$(join $(dir $(QT_FORMS_UI)),$(addprefix ui_, $(notdir $(QT_FORMS_UI:
 # Most files will depend on the forms and moc files as includes. Generate them
 # before anything else.
 $(QT_MOC): $(QT_FORMS_H)
-$(qt_libbitcoinqt_a_OBJECTS) $(qt_digiwage_qt_OBJECTS) : | $(QT_MOC)
+$(qt_libbitcoinqt_a_OBJECTS) $(qt_digiwage_qt_OBJECTS) $(digiwage_gui_OBJECTS) : | $(QT_MOC)
 
-#Generating these with a half-written protobuf header leads to wacky results.
-#This makes sure it's done.
-$(QT_MOC): $(PROTOBUF_H)
-$(QT_MOC_CPP): $(PROTOBUF_H)
+# digiwage-qt and digiwage-gui binaries #
+digiwage_qt_cppflags = $(AM_CPPFLAGS) $(BITCOIN_INCLUDES) $(BITCOIN_QT_INCLUDES) \
+  $(QT_INCLUDES) $(QR_CFLAGS)
+digiwage_qt_cxxflags = $(AM_CXXFLAGS) $(QT_PIE_FLAGS)
 
-# digiwage-qt binary #
-qt_digiwage_qt_CPPFLAGS = $(AM_CPPFLAGS) $(BITCOIN_INCLUDES) $(BITCOIN_QT_INCLUDES) \
-  $(QT_INCLUDES) $(PROTOBUF_CFLAGS) $(QR_CFLAGS) $(SVG_CFLAGS) $(CHARTS_CFLAGS)
-qt_digiwage_qt_CXXFLAGS = $(AM_CXXFLAGS) $(QT_PIE_FLAGS)
-
-qt_digiwage_qt_SOURCES = qt/digiwage.cpp
-if TARGET_DARWIN
-  qt_digiwage_qt_SOURCES += $(BITCOIN_MM)
-endif
+digiwage_qt_sources = qt/main.cpp
 if TARGET_WINDOWS
-  qt_digiwage_qt_SOURCES += $(BITCOIN_RC)
+  digiwage_qt_sources += $(BITCOIN_QT_RC)
 endif
-qt_digiwage_qt_LDADD = qt/libbitcoinqt.a $(LIBBITCOIN_SERVER)
+digiwage_qt_ldadd = qt/libbitcoinqt.a $(LIBBITCOIN_NODE)
 if ENABLE_WALLET
-qt_digiwage_qt_LDADD += $(LIBBITCOIN_UTIL) $(LIBBITCOIN_WALLET)
+digiwage_qt_ldadd += $(LIBBITCOIN_UTIL) $(LIBBITCOIN_WALLET) $(LIBBITCOIN_NODE)
 endif
 if ENABLE_ZMQ
-qt_digiwage_qt_LDADD += $(LIBBITCOIN_ZMQ) $(ZMQ_LIBS)
+digiwage_qt_ldadd += $(LIBBITCOIN_ZMQ) $(ZMQ_LIBS)
 endif
-qt_digiwage_qt_LDADD += $(LIBBITCOIN_CLI) $(LIBBITCOIN_COMMON) $(LIBBITCOIN_UTIL) $(LIBBITCOIN_CRYPTO) $(LIBUNIVALUE) $(LIBBITCOIN_ZEROCOIN) $(LIBLEVELDB) $(LIBLEVELDB_SSE42) $(LIBMEMENV) \
-  $(BOOST_LIBS) $(QT_LIBS) $(QT_DBUS_LIBS) $(QR_LIBS) $(PROTOBUF_LIBS) $(SVG_LIBS) $(CHARTS_LIBS) $(BDB_LIBS) $(SSL_LIBS) $(CRYPTO_LIBS) $(MINIUPNPC_LIBS) $(LIBSECP256K1) \
-  $(EVENT_PTHREADS_LIBS) $(EVENT_LIBS)
-qt_digiwage_qt_LDFLAGS = $(RELDFLAGS) $(AM_LDFLAGS) $(QT_LDFLAGS) $(LIBTOOL_APP_LDFLAGS)
-qt_digiwage_qt_LIBTOOLFLAGS = $(AM_LIBTOOLFLAGS) --tag CXX
+digiwage_qt_ldadd += $(LIBBITCOIN_CLI) $(LIBBITCOIN_COMMON) $(LIBBITCOIN_UTIL) $(LIBBITCOIN_CONSENSUS) $(LIBBITCOIN_CRYPTO) $(LIBUNIVALUE) $(LIBLEVELDB) $(LIBMEMENV) \
+  $(BOOST_LIBS) $(QT_LIBS) $(QT_DBUS_LIBS) $(QR_LIBS) $(BDB_LIBS) $(SSL_LIBS) $(CRYPTO_LIBS) $(MINIUPNPC_LIBS) $(NATPMP_LIBS) $(LIBSECP256K1) $(LIBCRYPTOPP) \
+  $(EVENT_PTHREADS_LIBS) $(EVENT_LIBS) $(SQLITE_LIBS) $(LIBFF) $(GMP_LIBS) $(GMPXX_LIBS)
+digiwage_qt_ldflags = $(RELDFLAGS) $(AM_LDFLAGS) $(QT_LDFLAGS) $(LIBTOOL_APP_LDFLAGS) $(PTHREAD_FLAGS)
+digiwage_qt_libtoolflags = $(AM_LIBTOOLFLAGS) --tag CXX
+
+qt_digiwage_qt_CPPFLAGS = $(digiwage_qt_cppflags)
+qt_digiwage_qt_CXXFLAGS = $(digiwage_qt_cxxflags)
+qt_digiwage_qt_SOURCES = $(digiwage_qt_sources) init/bitcoin-qt.cpp
+qt_digiwage_qt_LDADD = $(digiwage_qt_ldadd)
+qt_digiwage_qt_LDFLAGS = $(digiwage_qt_ldflags)
+qt_digiwage_qt_LIBTOOLFLAGS = $(digiwage_qt_libtoolflags)
+
+digiwage_gui_CPPFLAGS = $(digiwage_qt_cppflags)
+digiwage_gui_CXXFLAGS = $(digiwage_qt_cxxflags)
+digiwage_gui_SOURCES = $(digiwage_qt_sources) init/bitcoin-gui.cpp
+digiwage_gui_LDADD = $(digiwage_qt_ldadd) $(LIBBITCOIN_IPC) $(LIBBITCOIN_UTIL) $(LIBMULTIPROCESS_LIBS)
+digiwage_gui_LDFLAGS = $(digiwage_qt_ldflags)
+digiwage_gui_LIBTOOLFLAGS = $(digiwage_qt_libtoolflags)
 
 #locale/foo.ts -> locale/foo.qm
 QT_QM=$(QT_TS:.ts=.qm)
 
 SECONDARY: $(QT_QM)
 
-$(srcdir)/qt/digiwagestrings.cpp: $(libbitcoin_server_a_SOURCES) $(libbitcoin_wallet_a_SOURCES) $(libbitcoin_common_a_SOURCES) $(libbitcoin_zmq_a_SOURCES) $(libbitcoin_util_a_SOURCES)
+$(srcdir)/qt/bitcoinstrings.cpp: FORCE
 	@test -n $(XGETTEXT) || echo "xgettext is required for updating translations"
-	$(AM_V_GEN) cd $(srcdir); XGETTEXT=$(XGETTEXT) PACKAGE_NAME="$(PACKAGE_NAME)" $(PYTHON) ../share/qt/extract_strings_qt.py $^
+	$(AM_V_GEN) cd $(srcdir); XGETTEXT=$(XGETTEXT) COPYRIGHT_HOLDERS="$(COPYRIGHT_HOLDERS)" $(PYTHON) ../share/qt/extract_strings_qt.py $(libbitcoin_node_a_SOURCES) $(libbitcoin_wallet_a_SOURCES) $(libbitcoin_common_a_SOURCES) $(libbitcoin_zmq_a_SOURCES) $(libbitcoin_consensus_a_SOURCES) $(libbitcoin_util_a_SOURCES)
 
-translate: $(srcdir)/qt/digiwagestrings.cpp $(QT_FORMS_UI) $(QT_FORMS_UI) $(BITCOIN_QT_BASE_CPP) qt/digiwage.cpp $(BITCOIN_QT_WINDOWS_CPP) $(BITCOIN_QT_WALLET_CPP) $(BITCOIN_QT_H) $(BITCOIN_MM)
+# The resulted bitcoin_en.xlf source file should follow Transifex requirements.
+# See: https://docs.transifex.com/formats/xliff#how-to-distinguish-between-a-source-file-and-a-translation-file
+translate: $(srcdir)/qt/bitcoinstrings.cpp $(QT_FORMS_UI) $(QT_FORMS_UI) $(BITCOIN_QT_BASE_CPP) qt/bitcoin.cpp $(BITCOIN_QT_WINDOWS_CPP) $(BITCOIN_QT_WALLET_CPP) $(BITCOIN_QT_H) $(BITCOIN_MM)
 	@test -n $(LUPDATE) || echo "lupdate is required for updating translations"
-	$(AM_V_GEN) QT_SELECT=$(QT_SELECT) $(LUPDATE) $^ -locations relative -no-obsolete -ts $(srcdir)/qt/locale/digiwage_en.ts
+	$(AM_V_GEN) QT_SELECT=$(QT_SELECT) $(LUPDATE) -no-obsolete -I $(srcdir) -locations relative $^ -ts $(srcdir)/qt/locale/bitcoin_en.ts
+	@test -n $(LCONVERT) || echo "lconvert is required for updating translations"
+	$(AM_V_GEN) QT_SELECT=$(QT_SELECT) $(LCONVERT) -drop-translations -o $(srcdir)/qt/locale/bitcoin_en.xlf -i $(srcdir)/qt/locale/bitcoin_en.ts
+	@$(SED) -i.old -e 's|source-language="en" target-language="en"|source-language="en"|' -e '/<target xml:space="preserve"><\/target>/d' $(srcdir)/qt/locale/bitcoin_en.xlf
+	@rm -f $(srcdir)/qt/locale/bitcoin_en.xlf.old
 
 $(QT_QRC_LOCALE_CPP): $(QT_QRC_LOCALE) $(QT_QM)
 	@test -f $(RCC)
 	@cp -f $< $(@D)/temp_$(<F)
-	$(AM_V_GEN) QT_SELECT=$(QT_SELECT) $(RCC) -name digiwage_locale $(@D)/temp_$(<F) | \
-	  $(SED) -e '/^\*\*.*Created:/d' -e '/^\*\*.*by:/d' > $@
+	$(AM_V_GEN) QT_SELECT=$(QT_SELECT) $(RCC) -name bitcoin_locale --format-version 1 $(@D)/temp_$(<F) > $@
 	@rm $(@D)/temp_$(<F)
 
-$(QT_QRC_CPP): $(QT_QRC) $(QT_FORMS_H) $(RES_ICONS) $(RES_IMAGES) $(RES_CSS) $(PROTOBUF_H)
+$(QT_QRC_CPP): $(QT_QRC) $(QT_FORMS_H) $(QT_RES_FONTS) $(QT_RES_ICONS) $(QT_RES_ANIMATION) $(QT_RES_TOKENS) $(QT_RES_STYLES)
 	@test -f $(RCC)
-	$(AM_V_GEN) QT_SELECT=$(QT_SELECT) $(RCC) -name digiwage $< | \
-	  $(SED) -e '/^\*\*.*Created:/d' -e '/^\*\*.*by:/d' > $@
+	$(AM_V_GEN) QT_SELECT=$(QT_SELECT) $(RCC) -name bitcoin --format-version 1 $< > $@
 
-CLEAN_QT = $(nodist_qt_libbitcoinqt_a_SOURCES) $(QT_QM) $(QT_FORMS_H) qt/*.gcda qt/*.gcno qt/temp_digiwage_locale.qrc
+CLEAN_QT = $(nodist_qt_libbitcoinqt_a_SOURCES) $(QT_QM) $(QT_FORMS_H) qt/*.gcda qt/*.gcno qt/temp_bitcoin_locale.qrc
 
 CLEANFILES += $(CLEAN_QT)
 
@@ -728,18 +819,30 @@ digiwage_qt_clean: FORCE
 
 digiwage_qt : qt/digiwage-qt$(EXEEXT)
 
+APK_LIB_DIR = qt/android/libs/$(ANDROID_ARCH)
+QT_BASE_VERSION = $(lastword $(shell $(MOC) --version))
+QT_BASE_PATH = $(shell find ../depends/sources/ -maxdepth 1 -type f -regex ".*qtbase.*$(QT_BASE_VERSION)\.tar.xz")
+QT_BASE_TLD = $(shell tar tf $(QT_BASE_PATH) --exclude='*/*')
+
+digiwage_qt_apk: FORCE
+	mkdir -p $(APK_LIB_DIR)
+	cp $(dir $(lastword $(CC)))../sysroot/usr/lib/$(host_alias)/libc++_shared.so $(APK_LIB_DIR)
+	tar xf $(QT_BASE_PATH) -C qt/android/src/ $(QT_BASE_TLD)src/android/jar/src --strip-components=5
+	tar xf $(QT_BASE_PATH) -C qt/android/src/ $(QT_BASE_TLD)src/android/java/src --strip-components=5
+	cp qt/digiwage-qt $(APK_LIB_DIR)/libbitcoin-qt_$(ANDROID_ARCH).so
+	cd qt/android && gradle wrapper --gradle-version=6.6.1
+	cd qt/android && ./gradlew build
+
 ui_%.h: %.ui
 	@test -f $(UIC)
 	@$(MKDIR_P) $(@D)
 	$(AM_V_GEN) QT_SELECT=$(QT_SELECT) $(UIC) -o $@ $< || (echo "Error creating $@"; false)
 
 %.moc: %.cpp
-	$(AM_V_GEN) QT_SELECT=$(QT_SELECT) $(MOC) $(DEFAULT_INCLUDES) $(QT_INCLUDES) $(MOC_DEFS) $< | \
-	  $(SED) -e '/^\*\*.*Created:/d' -e '/^\*\*.*by:/d' > $@
+	$(AM_V_GEN) QT_SELECT=$(QT_SELECT) $(MOC) $(DEFAULT_INCLUDES) $(QT_INCLUDES_UNSUPPRESSED) $(MOC_DEFS) $< > $@
 
 moc_%.cpp: %.h
-	$(AM_V_GEN) QT_SELECT=$(QT_SELECT) $(MOC) $(DEFAULT_INCLUDES) $(QT_INCLUDES) $(MOC_DEFS) $< | \
-	  $(SED) -e '/^\*\*.*Created:/d' -e '/^\*\*.*by:/d' > $@
+	$(AM_V_GEN) QT_SELECT=$(QT_SELECT) $(MOC) $(DEFAULT_INCLUDES) $(QT_INCLUDES_UNSUPPRESSED) $(MOC_DEFS) $< > $@
 
 %.qm: %.ts
 	@test -f $(LRELEASE)

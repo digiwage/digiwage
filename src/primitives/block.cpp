@@ -1,52 +1,159 @@
 // Copyright (c) 2009-2010 Satoshi Nakamoto
-// Copyright (c) 2009-2014 The Bitcoin developers
-// Copyright (c) 2015-2019 The DIGIWAGE developers
-// Distributed under the MIT/X11 software license, see the accompanying
+// Copyright (c) 2009-2019 The Bitcoin Core developers
+// Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#include "primitives/block.h"
+#include <primitives/block.h>
 
-#include "hash.h"
-#include "script/standard.h"
-#include "script/sign.h"
-#include "tinyformat.h"
-#include "utilstrencodings.h"
-#include "util.h"
+#include <hash.h>
+#include <tinyformat.h>
+#include <util/strencodings.h>
+#include <crypto/common.h>
+#include <pubkey.h>
+#include <streams.h>
+
+// Used to serialize the header without signature
+// Workaround due to removing serialization templates in Bitcoin Core 0.18
+class CBlockHeaderSign
+{
+public:
+    CBlockHeaderSign(const CBlockHeader& header)
+    {
+        fHasProofOfDelegation = header.HasProofOfDelegation();
+        nVersion = header.nVersion;
+        hashPrevBlock = header.hashPrevBlock;
+        hashMerkleRoot = header.hashMerkleRoot;
+        nTime = header.nTime;
+        nBits = header.nBits;
+        nNonce = header.nNonce;
+        hashStateRoot = header.hashStateRoot;
+        hashUTXORoot = header.hashUTXORoot;
+        prevoutStake = header.prevoutStake;
+        vchBlockDlgt = header.GetProofOfDelegation();
+    }
+
+    SERIALIZE_METHODS(CBlockHeaderSign, obj) { 
+        READWRITE(obj.nVersion, obj.hashPrevBlock, obj.hashMerkleRoot, obj.nTime, obj.nBits, obj.nNonce, obj.hashStateRoot, obj.hashUTXORoot, obj.prevoutStake);
+        if(obj.fHasProofOfDelegation)
+        {
+            READWRITE(obj.vchBlockDlgt);
+        }
+    }
+
+private:
+    bool fHasProofOfDelegation;
+
+    // header without signature
+    int32_t nVersion;
+    uint256 hashPrevBlock;
+    uint256 hashMerkleRoot;
+    uint32_t nTime;
+    uint32_t nBits;
+    uint32_t nNonce;
+    uint256 hashStateRoot;
+    uint256 hashUTXORoot;
+    COutPoint prevoutStake;
+    std::vector<unsigned char> vchBlockDlgt;
+};
 
 uint256 CBlockHeader::GetHash() const
 {
-    if (nVersion < 4)
-        return HashQuark(BEGIN(nVersion), END(nNonce));
+    if (nVersion < 4) {
+        // Digiwage's original PoW and early PoS headers use Quark.
+        std::vector<unsigned char> bytes;
+        CVectorWriter writer(SER_GETHASH, PROTOCOL_VERSION, bytes, 0);
+        writer << *this;
+        return HashQuark(bytes.begin(), bytes.end());
+    }
+    // Version 4 includes the accumulator checkpoint. Later historical
+    // versions hash the original 80-byte Digiwage header.
+    return SerializeHash(*this);
+}
 
-    if (nVersion == 4)
-        return Hash(BEGIN(nVersion), END(nAccumulatorCheckpoint));
+uint256 CBlockHeader::GetHashWithoutSign() const
+{
+    // Historical Digiwage signatures cover the deployed 80-byte header and
+    // live in the block body. Version 6 moves the signature into the header,
+    // so omit it while retaining every consensus commitment being signed.
+    if (nVersion >= 6) return SerializeHash(CBlockHeaderSign(*this), SER_GETHASH);
+    return GetHash();
+}
 
-    return Hash(BEGIN(nVersion), END(nNonce));
+std::string CBlockHeader::GetWithoutSign() const
+{
+    CDataStream ss(SER_NETWORK, PROTOCOL_VERSION);
+    ss << CBlockHeaderSign(*this);
+    return EncodeBase64(ss.str());
 }
 
 std::string CBlock::ToString() const
 {
     std::stringstream s;
-    s << strprintf("CBlock(hash=%s, ver=%d, hashPrevBlock=%s, hashMerkleRoot=%s, nTime=%u, nBits=%08x, nNonce=%u, vtx=%u)\n",
+    s << strprintf("CBlock(hash=%s, ver=0x%08x, hashPrevBlock=%s, hashMerkleRoot=%s, nTime=%u, nBits=%08x, nNonce=%u, hashStateRoot=%s, hashUTXORoot=%s, blockSig=%s, proof=%s, prevoutStake=%s, vtx=%u)\n",
         GetHash().ToString(),
         nVersion,
         hashPrevBlock.ToString(),
         hashMerkleRoot.ToString(),
         nTime, nBits, nNonce,
+        hashStateRoot.ToString(), // digiwage
+        hashUTXORoot.ToString(), // digiwage
+        HexStr(vchBlockSigDlgt),
+        IsProofOfStake() ? "PoS" : "PoW",
+        prevoutStake.ToString(),
         vtx.size());
-    for (unsigned int i = 0; i < vtx.size(); i++)
-    {
-        s << "  " << vtx[i].ToString() << "\n";
+    for (const auto& tx : vtx) {
+        s << "  " << tx->ToString() << "\n";
     }
     return s.str();
 }
 
-void CBlock::print() const
+std::vector<unsigned char> CBlockHeader::GetBlockSignature() const
 {
-    LogPrintf("%s", ToString());
+    if(vchBlockSigDlgt.size() < 2 * CPubKey::COMPACT_SIGNATURE_SIZE)
+    {
+        return vchBlockSigDlgt;
+    }
+
+    return std::vector<unsigned char>(vchBlockSigDlgt.begin(), vchBlockSigDlgt.end() - CPubKey::COMPACT_SIGNATURE_SIZE );
 }
 
-bool CBlock::IsZerocoinStake() const
+std::vector<unsigned char> CBlockHeader::GetProofOfDelegation() const
 {
-    return IsProofOfStake() && vtx[1].HasZerocoinSpendInputs();
+    if(vchBlockSigDlgt.size() < 2 * CPubKey::COMPACT_SIGNATURE_SIZE)
+    {
+        return std::vector<unsigned char>();
+    }
+
+    return std::vector<unsigned char>(vchBlockSigDlgt.begin() + vchBlockSigDlgt.size() - CPubKey::COMPACT_SIGNATURE_SIZE, vchBlockSigDlgt.end());
+
+}
+
+bool CBlockHeader::HasProofOfDelegation() const
+{
+    return vchBlockSigDlgt.size() >= 2 * CPubKey::COMPACT_SIGNATURE_SIZE;
+}
+
+void CBlockHeader::SetBlockSignature(const std::vector<unsigned char> &vchSign)
+{
+    if(HasProofOfDelegation())
+    {
+        std::vector<unsigned char> vchPoD = GetProofOfDelegation();
+        vchBlockSigDlgt = vchSign;
+        vchBlockSigDlgt.insert(vchBlockSigDlgt.end(), vchPoD.begin(), vchPoD.end());
+    }
+    else
+    {
+        vchBlockSigDlgt = vchSign;
+    }
+}
+
+void CBlockHeader::SetProofOfDelegation(const std::vector<unsigned char> &vchPoD)
+{
+    std::vector<unsigned char> vchSign = GetBlockSignature();
+    if(vchSign.size() != CPubKey::COMPACT_SIGNATURE_SIZE)
+    {
+        vchSign.resize(CPubKey::COMPACT_SIGNATURE_SIZE, 0);
+    }
+    vchBlockSigDlgt = vchSign;
+    vchBlockSigDlgt.insert(vchBlockSigDlgt.end(), vchPoD.begin(), vchPoD.end());
 }

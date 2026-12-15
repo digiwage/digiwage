@@ -1,12 +1,10 @@
-// Copyright (c) 2011-2014 The Bitcoin developers
-// Copyright (c) 2014-2015 The Dash developers
-// Copyright (c) 2015-2017 The DIGIWAGE developers
-// Distributed under the MIT/X11 software license, see the accompanying
+// Copyright (c) 2011-2018 The Bitcoin Core developers
+// Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#include "bitcoinaddressvalidator.h"
+#include <qt/bitcoinaddressvalidator.h>
 
-#include "base58.h"
+#include <key_io.h>
 
 /* Base58 characters are:
      "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
@@ -17,11 +15,12 @@
   - All lower-case letters except for 'l'
 */
 
-BitcoinAddressEntryValidator::BitcoinAddressEntryValidator(QObject* parent) : QValidator(parent)
+BitcoinAddressEntryValidator::BitcoinAddressEntryValidator(QObject *parent) :
+    QValidator(parent)
 {
 }
 
-QValidator::State BitcoinAddressEntryValidator::validate(QString& input, int& pos) const
+QValidator::State BitcoinAddressEntryValidator::validate(QString &input, int &pos) const
 {
     Q_UNUSED(pos);
 
@@ -30,13 +29,15 @@ QValidator::State BitcoinAddressEntryValidator::validate(QString& input, int& po
         return QValidator::Intermediate;
 
     // Correction
-    for (int idx = 0; idx < input.size();) {
+    for (int idx = 0; idx < input.size();)
+    {
         bool removeChar = false;
         QChar ch = input.at(idx);
         // Corrections made are very conservative on purpose, to avoid
         // users unexpectedly getting away with typos that would normally
         // be detected, and thus sending to the wrong address.
-        switch (ch.unicode()) {
+        switch(ch.unicode())
+        {
         // Qt categorizes these as "Other_Format" not "Separator_Space"
         case 0x200B: // ZERO WIDTH SPACE
         case 0xFEFF: // ZERO WIDTH NO-BREAK SPACE
@@ -59,15 +60,19 @@ QValidator::State BitcoinAddressEntryValidator::validate(QString& input, int& po
 
     // Validation
     QValidator::State state = QValidator::Acceptable;
-    for (int idx = 0; idx < input.size(); ++idx) {
+    for (int idx = 0; idx < input.size(); ++idx)
+    {
         int ch = input.at(idx).unicode();
 
-        if (((ch >= '0' && ch <= '9') ||
-                (ch >= 'a' && ch <= 'z') ||
-                (ch >= 'A' && ch <= 'Z')) &&
-            ch != 'l' && ch != 'I' && ch != '0' && ch != 'O') {
+        if (((ch >= '0' && ch<='9') ||
+            (ch >= 'a' && ch<='z') ||
+            (ch >= 'A' && ch<='Z')) &&
+            ch != 'I' && ch != 'O') // Characters invalid in both Base58 and Bech32
+        {
             // Alphanumeric and not a 'forbidden' character
-        } else {
+        }
+        else
+        {
             state = QValidator::Invalid;
         }
     }
@@ -75,17 +80,27 @@ QValidator::State BitcoinAddressEntryValidator::validate(QString& input, int& po
     return state;
 }
 
-BitcoinAddressCheckValidator::BitcoinAddressCheckValidator(QObject* parent) : QValidator(parent)
+BitcoinAddressCheckValidator::BitcoinAddressCheckValidator(QObject *parent, bool senderAddress) :
+    QValidator(parent),
+    m_senderAddress(senderAddress)
+
 {
 }
 
-QValidator::State BitcoinAddressCheckValidator::validate(QString& input, int& pos) const
+QValidator::State BitcoinAddressCheckValidator::validate(QString &input, int &pos) const
 {
     Q_UNUSED(pos);
-    // Validate the passed DIGIWAGE address
-    CBitcoinAddress addr(input.toStdString());
-    if (addr.IsValid())
+
+    if(m_senderAddress &&
+            !IsValidContractSenderAddressString(input.toStdString()))
+    {
+        return QValidator::Invalid;
+    }
+
+    // Validate the passed Bitcoin address
+    if (IsValidDestinationString(input.toStdString())) {
         return QValidator::Acceptable;
+    }
 
     return QValidator::Invalid;
 }

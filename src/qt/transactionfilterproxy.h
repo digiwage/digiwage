@@ -1,15 +1,16 @@
-// Copyright (c) 2011-2013 The Bitcoin developers
-// Copyright (c) 2017-2019 The DIGIWAGE developers
+// Copyright (c) 2011-2021 The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #ifndef BITCOIN_QT_TRANSACTIONFILTERPROXY_H
 #define BITCOIN_QT_TRANSACTIONFILTERPROXY_H
 
-#include "amount.h"
+#include <consensus/amount.h>
 
 #include <QDateTime>
 #include <QSortFilterProxyModel>
+
+#include <optional>
 
 /** Filter the transaction list according to pre-specified rules. */
 class TransactionFilterProxy : public QSortFilterProxyModel
@@ -17,32 +18,23 @@ class TransactionFilterProxy : public QSortFilterProxyModel
     Q_OBJECT
 
 public:
-    explicit TransactionFilterProxy(QObject* parent = 0);
+    explicit TransactionFilterProxy(QObject *parent = nullptr);
 
-    /** Earliest date that can be represented (far in the past) */
-    static const QDateTime MIN_DATE;
-    /** Last date that can be represented (far in the future) */
-    static const QDateTime MAX_DATE;
     /** Type filter bit field (all types) */
     static const quint32 ALL_TYPES = 0xFFFFFFFF;
-    /** Type filter bit field (all types but Obfuscation-SPAM ... enum 0-14 are common) */
-    static const quint32 COMMON_TYPES = 0x0005FFFF;
 
-    static quint32 TYPE(int type) { return 1 << type; }
+    static quint32 TYPE(int type) { return 1<<type; }
 
-    enum WatchOnlyFilter {
+    enum WatchOnlyFilter
+    {
         WatchOnlyFilter_All,
         WatchOnlyFilter_Yes,
         WatchOnlyFilter_No
     };
 
-    void setDateRange(const QDateTime& from, const QDateTime& to);
-    void clearDateRange() {
-        if (dateFrom != MIN_DATE || dateTo == MAX_DATE)
-            setDateRange(MIN_DATE, MAX_DATE);
-    }
-
-    void setAddressPrefix(const QString& addrPrefix);
+    /** Filter transactions between date range. Use std::nullopt for open range. */
+    void setDateRange(const std::optional<QDateTime>& from, const std::optional<QDateTime>& to);
+    void setSearchString(const QString &);
     /**
       @note Type filter takes a bit field created with TYPE() or ALL_TYPES
      */
@@ -50,45 +42,20 @@ public:
     void setMinAmount(const CAmount& minimum);
     void setWatchOnlyFilter(WatchOnlyFilter filter);
 
-    /** Set maximum number of rows returned, -1 if unlimited. */
-    void setLimit(int limit);
-
     /** Set whether to show conflicted transactions. */
     void setShowInactive(bool showInactive);
 
-    /** Set whether to hide orphan stakes. */
-    void setHideOrphans(bool fHide);
-
-    /** Only stakes and masternode reward txes **/
-    void setOnlyStakesandMNTxes(bool fOnlyStakesandMN);
-
-    /** Shows only p2cs-p2cs && xxx-p2cs **/
-    void setOnlyColdStakes(bool fOnlyColdStakes);
-
-    int rowCount(const QModelIndex& parent = QModelIndex()) const;
-    static bool isOrphan(const int status, const int type);
-
-    //QVariant dataFromSourcePos(int sourceRow, int role) const;
-
 protected:
-    bool filterAcceptsRow(int source_row, const QModelIndex& source_parent) const;
+    bool filterAcceptsRow(int source_row, const QModelIndex & source_parent) const override;
 
 private:
-    QDateTime dateFrom;
-    QDateTime dateTo;
-    QString addrPrefix;
+    std::optional<QDateTime> dateFrom;
+    std::optional<QDateTime> dateTo;
+    QString m_search_string;
     quint32 typeFilter;
-    WatchOnlyFilter watchOnlyFilter;
-    CAmount minAmount;
-    int limitRows;
-    bool showInactive;
-    bool fHideOrphans = true;
-    bool fOnlyStakesandMN = false;
-    bool fOnlyColdStaking = false;
-
-    bool isStakeTx(int type) const;
-    bool isMasternodeRewardTx(int type) const;
-    bool isColdStake(int type) const;
+    WatchOnlyFilter watchOnlyFilter{WatchOnlyFilter_All};
+    CAmount minAmount{0};
+    bool showInactive{true};
 };
 
 #endif // BITCOIN_QT_TRANSACTIONFILTERPROXY_H
