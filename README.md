@@ -10,10 +10,12 @@ of by a middleman.
 This repository contains DigiWage Core: the full node (`digiwaged`), the
 command-line client (`digiwage-cli`) and the desktop wallet (`digiwage-qt`).
 
-> **Status:** v3 is in development and has not been released. Mainnet nodes
-> should keep running the current v2 release until a v3 release is published
-> on the [releases page](https://github.com/digiwage/digiwage/releases).
-> Upgrade notes: [doc/digiwage-v3-upgrade.md](doc/digiwage-v3-upgrade.md).
+> **Status:** v3 is live on mainnet. The v3 rules took effect at block
+> 3,580,000, so every mainnet node and wallet must run v3.0.1 or newer; v2
+> nodes are no longer on the main chain. Download the
+> [latest release](https://github.com/digiwage/digiwage/releases/tag/v3.0.1)
+> and see [doc/digiwage-v3-upgrade.md](doc/digiwage-v3-upgrade.md) for how to
+> upgrade. Wallet files from v2 load unchanged.
 
 What v3 adds
 ------------
@@ -28,8 +30,10 @@ What v3 adds
 - **The same chain and the same coins.** v3 validates the full v2 history.
   Wallets, addresses and signed messages from v2 keep working.
 
-Planned on top of v3: escrow contracts that hold a client's payment and
-release it to the freelancer when the work is accepted.
+Built on top of v3: [FreelanceHub](https://digiwage.org/freelancehub/),
+escrow contracts that hold a client's payment and release it to the
+freelancer when the work is accepted. It is running on the public testnet
+at https://freelance-testnet.digiwage.org.
 
 Network at a glance
 -------------------
@@ -43,15 +47,31 @@ Network at a glance
 | Addresses             | `D...`, `dw1...`     | `t...`, `tdw1...`     | `rgtd1...`             |
 | EVM chain ID          | 46003                | 46103                 | 46203                  |
 
-Mainnet targets one block every 60 seconds. From the v3 fork the block
-reward halves every 985,500 blocks (about 1.9 years). Delegated (offline) staking is switched off on mainnet at launch.
+Mainnet targets one block every 60 seconds. The block reward is 7.5 WAGE
+and, counting from the v3 fork at block 3,580,000, halves every 985,500
+blocks (about 1.9 years). Staked coins mature after 100 blocks. Delegated
+(offline) staking is switched off on mainnet.
 
 Using DigiWage Core
 -------------------
 
-Download a release from the
-[releases page](https://github.com/digiwage/digiwage/releases), or build it
-yourself (below). Then start the desktop wallet:
+Download the build for your system from the
+[v3.0.1 release](https://github.com/digiwage/digiwage/releases/tag/v3.0.1),
+or build it yourself (below):
+
+| System                | File                                                |
+|-----------------------|-----------------------------------------------------|
+| Windows (64-bit)      | `digiwage-3.0.1-x86_64-w64-mingw32.zip`             |
+| macOS (Apple Silicon) | `digiwage-3.0.1-arm64-apple-darwin.dmg`             |
+| macOS (Intel)         | `digiwage-3.0.1-x86_64-apple-darwin.dmg`            |
+| Linux (x86_64)        | `digiwage-3.0.1-x86_64-pc-linux-gnu.tar.gz`         |
+| Linux (ARM64)         | `digiwage-3.0.1-aarch64-linux-gnu.tar.gz`           |
+
+Check your download against
+[SHA256SUMS.txt](https://github.com/digiwage/digiwage/releases/download/v3.0.1/SHA256SUMS.txt).
+macOS `.tar.gz` builds are also on the release page.
+
+Then start the desktop wallet:
 
     digiwage-qt
 
@@ -84,6 +104,10 @@ Smart contracts from the command line
     digiwage-cli wrc20transfer <token contract> <from address> <to address> <amount>
 
 Run `digiwage-cli help <command>` for the full arguments of each command.
+Contracts can also be written, compiled and deployed in the browser with the
+[contract IDE](https://explorer.digiwage.org/ide), and verified on the
+[explorer](https://explorer.digiwage.org/verify-contract). The developer
+guides are at https://digiwage.org/developers/.
 
 Things to know when writing contracts:
 
@@ -133,6 +157,18 @@ Functional tests (Python 3):
 For a private test network, start the node with `-regtest`. Please test
 changes on regtest or testnet, never against mainnet funds.
 
+Public testnet
+--------------
+
+Start the node with `-testnet` (data goes in the `testnet2` folder). Test
+coins have no value.
+
+- Testnet explorer: https://testnet2.digiwage.org
+- Faucet: https://faucet2.digiwage.org
+- Web wallet: https://testnet-wallet.digiwage.org
+- FreelanceHub: https://freelance-testnet.digiwage.org
+- Guide: https://digiwage.org/developers/testnet/
+
 Contributing
 ------------
 
@@ -146,10 +182,15 @@ Please report security issues privately as described in
 Links
 -----
 
+- Website: https://digiwage.org
 - Source code and releases: https://github.com/digiwage/digiwage
 - Block explorer: https://explorer.digiwage.org
-- Decentralized freelancing: https://coin.digiwage.org
-- Website: https://digiwage.org
+- Contract IDE: https://explorer.digiwage.org/ide
+- Developer docs: https://digiwage.org/developers/
+- Staking guide: https://digiwage.org/staking/
+- Upgrading to v3: https://digiwage.org/upgrade/
+- Discord: https://discord.gg/822ezXx
+- X: https://x.com/digiwage
 
 License
 -------
