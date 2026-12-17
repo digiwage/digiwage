@@ -3,13 +3,13 @@ name: Multi-Platform DigiWage Builds
 on:
   push:
     branches:
-      - digiwage-v3
+      - master
       - release-workflow-validation-v3
     tags:
       - 'v3.*'
   pull_request:
     branches:
-      - digiwage-v3
+      - master
   workflow_dispatch:
 
 permissions:
@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   run-tests:
-    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/digiwage-v3' && vars.DIGIWAGE_APPROVED_RELEASE_TAG != '' && github.sha == vars.DIGIWAGE_APPROVED_RELEASE_SHA) }}
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.DIGIWAGE_APPROVED_RELEASE_TAG != '' && github.sha == vars.DIGIWAGE_APPROVED_RELEASE_SHA) }}
     name: Run all Core unit suites individually
     runs-on: ubuntu-22.04
     timeout-minutes: 150
@@ -127,7 +127,7 @@ jobs:
           retention-days: 30
 
   build-linux-windows:
-    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/digiwage-v3' && vars.DIGIWAGE_APPROVED_RELEASE_TAG != '' && github.sha == vars.DIGIWAGE_APPROVED_RELEASE_SHA) }}
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.DIGIWAGE_APPROVED_RELEASE_TAG != '' && github.sha == vars.DIGIWAGE_APPROVED_RELEASE_SHA) }}
     name: Build (${{ matrix.target.name }})
     runs-on: ubuntu-22.04
 
@@ -430,7 +430,7 @@ jobs:
           retention-days: 30
 
   build-macos:
-    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/digiwage-v3' && vars.DIGIWAGE_APPROVED_RELEASE_TAG != '' && github.sha == vars.DIGIWAGE_APPROVED_RELEASE_SHA) }}
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.DIGIWAGE_APPROVED_RELEASE_TAG != '' && github.sha == vars.DIGIWAGE_APPROVED_RELEASE_SHA) }}
     name: Build (${{ matrix.target.name }})
     runs-on: ${{ matrix.target.runner }}
     timeout-minutes: 180
